@@ -1,0 +1,70 @@
+IRON FRONT COMMAND    /    V11    /    OFFLINE EDITION
+=======================================================
+
+Why a local server? Browsers block ES modules, local fonts, and video seeking when an
+HTML file is opened directly from file://. A tiny local server on your own machine
+solves that in one step. Nothing is uploaded or sent over the internet.
+
+Windows: extract fully, double-click start-local.bat (Python 3 required).
+macOS / Linux: extract, then run:  python3 start-local.py
+Open the printed http://127.0.0.1:<port>/ address in a modern browser (Chrome, Edge,
+Firefox, or Safari with WebGL2 support).
+
+The game runs locally. No account, asset downloads or build step are needed.
+Use a desktop browser with hardware acceleration. On slower machines open
+Pause > Preferences and choose Performance for graphics.
+
+PLAYING V11
+-----------
+Choose Campaigns or Single missions, select a difficulty and pick a turn system.
+In WEGO, plot orders and press Enter to execute both sides together. In
+Sequential PG, issue individual actions and end your side's turn with Enter.
+
+V             Inspect friendly units. Drag to orbit and scroll to zoom.
+Left / Right  During inspection, step through the force.
+V or Escape   Exit inspection and restore your tactical camera.
+G             Show the wider battlefield.
+F             Centre on the selected unit.
+L             Toggle unit labels.
+WASD          Pan the map.
+Q / E         Rotate the camera.
+Space         Select the next ready unit during play.
+
+Inspection is view-only. To issue orders, return to the map first.
+The two campaigns, six scenarios, turn systems and combat rules carry over
+from v10. The title artwork is illustrative. The replay archive includes one
+legacy sample clearly marked v10. New replays use the updated renderer.
+
+- WEGO simultaneous turns (default for new operations): both sides plot orders first
+  with zero combat rolls during planning, then execute together over 12 five-second
+  pulses (60 simulated seconds) with a shared T+XXs cinematic replay.
+    * Click a highlighted hex to plot a move; click a spotted enemy to plot fire
+      (auto-plots Advance & fire to a reachable firing hex if out of range).
+    * Fortify / Resupply / Plot turn queue stance orders. Backspace/Delete or the
+      inspector button cancels one order; Clear wipes all plotted orders.
+    * Press Execute turn or Enter to run. Units hold and defend if unplotted.
+    * Turn review button re-watches the combined simultaneous replay; Record WebM
+      exports a VP9 video file locally.
+- Two selectable systems, two selectable combat models:
+    * Turn system: WEGO simultaneous or Sequential PG (classic I-go-you-go) on the
+      title screen or Pause -> Preferences -> Turn system (new ops).
+    * Combat model: Hybrid (CMxPG) (default) or Classic PG in Pause -> Preferences.
+
+INCLUDED: 2 three-mission campaigns (6 maps) with veteran core carry-over, articulated
+3D models, sequential end-of-turn field reviews (Sequential mode) and combined WEGO
+battle reviews (WEGO mode), combat cinematics, and offline VP9 WebM video export.
+
+Honest rules notes: WEGO uses Panzer General's one deliberate engagement per unit per
+round spread over readiness pulses (not continuous bullet ballistics), and within a
+5-second pulse engagements resolve in initiative order. Terrain textures and the sky are
+bundled locally. Unit models and vegetation are built procedurally.
+
+Downloads from the web build: browser downloads (WebM videos) go to your browser's
+normal download folder (typically Downloads).
+
+Storage note (local-only saves): saves, campaign progress, and settings live in browser
+localStorage on this machine only (keyed by host:port). They do NOT sync across devices
+or browsers, and are erased if you clear browser site data. APK saves are separate from
+browser saves. Existing v9 sequential saves still load and keep Sequential PG turns.
+
+Licence note: includes Mediabunny (MPL-2.0) - see licenses/Mediabunny-LICENSE.txt.
