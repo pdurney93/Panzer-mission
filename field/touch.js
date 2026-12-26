@@ -64,6 +64,10 @@ export function installMapInput(game, on) {
 }
 
 export function androidBack(game) {
+  if (game.labOpen) {
+    document.querySelector(".film-lab [data-fl=exit]")?.click();
+    return true;
+  }
   if (!game.topModal && !game.playback && !game.inspection) {
     const close = document.querySelector(
       ".home-back, .mobile-quickbar [aria-expanded=true], .unit-toggle[aria-expanded=true]",

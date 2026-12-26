@@ -1,3 +1,4 @@
+import { openFilmLab } from "../field/filmLab.js";
 import { plumeLayer } from "../field/filmFX.js";
 import { armourWorkshop, showArmour } from "../field/armour.js";
 import { fitRig, fieldScale } from "../field/scale.js";
@@ -64701,6 +64702,7 @@ class c8 {
       (this.loop = new Da({
         update: (r) => this.update(r),
         render: () => {
+          if (this.labOpen) return;
           if (this.basePhase === "title") {
             window.__GAME_READY__ = true;
             return;
@@ -64876,7 +64878,7 @@ class c8 {
       e(window, "keydown", (i) => this.handleKeyDown(i)));
   }
   handleKeyDown(e) {
-    if (this.disposed) return;
+    if (this.disposed || this.labOpen) return;
     if (e.code === "Tab") {
       this.pointerModality = !1;
       return;
@@ -70159,6 +70161,12 @@ function f8() {
                                 children: t.cinema.directed
                                   ? "Tactical view"
                                   : "Cinematic view",
+                              }),
+                            t.cinema.hasFilm &&
+                              M.jsx("button", {
+                                "data-testid": "film-lab",
+                                onClick: () => openFilmLab(d),
+                                children: "Film lab",
                               }),
                             t.canRecordVideo &&
                               M.jsxs("button", {

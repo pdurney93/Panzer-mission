@@ -1,8 +1,18 @@
-# Iron Front Command · v19
+# Iron Front Command · v20
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Film Lab in v20
+
+Open **Turn review → Film lab → Render MP4** to save one shot or the entire directed turn at 24 fps. On a desktop you can also select **Film lab → Open MP4** at the title screen. The original stays available beside the processed version. An AI edit cannot affect battle results.
+
+- **Local 2×** runs a small neural upscaler on the CPU. The model ships in the desktop ZIP. Install OpenCV contrib and FFmpeg to enable it.
+- **Wan restyle** uses a separately installed Wan 2.1 video model and CUDA. It stays offline.
+- **Aleph 2** uses a Runway API key configured on the desktop launcher. Check the estimated credit cost and optionally attach an edited reference frame before choosing to send. When the service or balance is unavailable, the launcher tries the installed local models.
+
+The Android app can record and save MP4 on WebViews with WebCodecs H.264 support. Move the file to a desktop for enhancement. See [Film Lab setup, costs and privacy](film_lab/README.md).
 
 ## Cinematic replay in v19
 
@@ -90,14 +100,14 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v19.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v20.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
 - Tap **Execute turn** in WEGO. Use Android Back to close a panel, exit inspection or pause. On the main menu Back minimizes the game.
 - The app saves locally when you leave during planning, including pending orders. Choose **Continue operation** to resume. Clearing app storage or uninstalling deletes these saves. Browser saves are separate.
 
-Performance graphics are the default on touch devices. Switch to High in Preferences if your device runs comfortably. Turn replays work in the app. WebM export is available in supported desktop browsers.
+Performance graphics are the default on touch devices. Switch to High in Preferences if your device runs comfortably. Turn replays work in the app. The separate WebM recorder is available in supported desktop browsers.
 
 ![Havel Gate on a simulated 892 × 412 Android screen](docs/android.png)
 
@@ -130,7 +140,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v19.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v20.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

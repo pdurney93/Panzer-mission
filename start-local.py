@@ -24,7 +24,12 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
         '.json': 'application/json',
     }
 
+    def do_POST(self):
+        from film_lab.http_api import handle
+        handle(self)
+
     def end_headers(self):
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header('Accept-Ranges', 'bytes')
         super().end_headers()
 

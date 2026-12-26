@@ -1,4 +1,5 @@
-import { handheld } from "./touch.js";
+import { openFilmLab } from "./filmLab.js";
+import { inApp, handheld } from "./touch.js";
 export function createMenu(React, { jsx: h, jsxs: hs }) {
   const paths = {
     flag: "M5 21V4m0 1C10 0 14 9 20 4v10c-6 5-10-4-15 1",
@@ -90,7 +91,13 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
         hs("div", {
           className: "edition",
           children: [
-            h("b", { children: "V.19" }),
+            !inApp &&
+              h("button", {
+                className: "fl-link",
+                onClick: () => openFilmLab(),
+                children: "Film lab",
+              }),
+            h("b", { children: "V.20" }),
             h("i", {}),
             "Offline edition",
           ],

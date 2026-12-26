@@ -71,3 +71,11 @@ Noto Sans Condensed is carried over from v10. Anton is used for the title. Both 
 ## Archive sample
 
 The original build credits its own combat renderer for `media/operation-havel-sample.webm`. This sample shows the previous graphics and is marked v10 in the replay archive.
+
+## Film Lab
+
+The MP4 writer is [mp4-muxer 5.2.2](https://github.com/Vanilagy/mp4-muxer) by Vanilagy, distributed under the [MIT license](licenses/mp4-muxer.txt).
+
+The desktop package contains the unchanged [FSRCNN ×2 model](https://github.com/Saafke/FSRCNN_Tensorflow/blob/master/models/FSRCNN_x2.pb) from Saafke’s FSRCNN TensorFlow project under [Apache 2.0](licenses/FSRCNN.txt). The model runs in OpenCV. The Android package does not include the model. Wan weights and third-party API access are separate.
+
+For shared replay footage, credit the tank models and link this file. The game uses adaptations of Joanthan To’s models under CC BY 4.0. AI edits may change the depicted vehicles.
