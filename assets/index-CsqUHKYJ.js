@@ -50368,7 +50368,6 @@ class k1 {
     ((this.engineRef = e),
       (this.faction = e.state.playerFaction ?? "allies"),
       this.buildGroundAndTiles(e),
-      this.buildBridges(e),
       this.buildObjectives(e),
       this.buildUnits(e),
       this.buildOverlays(),
@@ -50376,6 +50375,7 @@ class k1 {
       this.resetCamera());
   }
   rebuildBattlefield(e) {
+    this.disposeReflection?.();
     ((this.debugRevealAll = !1),
       this.cinema && this.endCinema(),
       this.clearAnimations(),
@@ -50487,91 +50487,6 @@ class k1 {
       }),
     );
     this.battlefieldRoot.add(this.grid);
-  }
-  buildBridges(e) {
-    const t = e.state.tiles.filter((v) => v.bridge);
-    if (!t.length) return;
-    const i = this.material({
-        map: this.textureLib.bridgeWood.map,
-        normalMap: this.textureLib.bridgeWood.normalMap,
-        roughness: 0.88,
-        color: 14207152,
-      }),
-      r = this.material({
-        color: 5130818,
-        roughness: 0.7,
-        metalness: 0.35,
-        vertexColors: !1,
-      }),
-      o = this.material({ color: 7170140, roughness: 0.95 }),
-      l = [];
-    for (const v of [-0.43, 0.43]) {
-      l.push({
-        geo: new Li(0.026, 0.03, 2.26),
-        color: 5130818,
-        x: v,
-        y: 0.15,
-        z: 0,
-      });
-      for (let b = -4; b <= 4; b++)
-        l.push({
-          geo: new Li(0.028, 0.135, 0.028),
-          color: 5130818,
-          x: v,
-          y: 0.103,
-          z: b * 0.25,
-        });
-    }
-    const u = this.geometry(mc(l)),
-      h = this.geometry(
-        mc([
-          {
-            geo: new Li(1.05, 0.24, 0.28),
-            color: 7170140,
-            x: 0,
-            y: -0.08,
-            z: -1.05,
-          },
-          {
-            geo: new Li(1.05, 0.24, 0.28),
-            color: 7170140,
-            x: 0,
-            y: -0.08,
-            z: 1.05,
-          },
-        ]),
-      ),
-      p = this.geometry(new Li(0.86, 0.09, 2.3)),
-      d = new Oi(p, i, t.length),
-      m = new Oi(u, r, t.length),
-      g = new Oi(h, o, t.length);
-    ((d.castShadow = d.receiveShadow = !0),
-      (m.castShadow = !0),
-      (g.receiveShadow = !0),
-      t.forEach((v, b) => {
-        const _ = Wt(v.q, v.r);
-        let w = 0;
-        for (const S of ac(v.q, v.r)) {
-          const E = e.getTileAt(S.q, S.r);
-          if (E?.road) {
-            const T = Wt(E.q, E.r);
-            w = Math.atan2(T.x - _.x, T.z - _.z);
-            break;
-          }
-        }
-        (this.dummy.position.set(_.x, v.height + 0.08, _.z),
-          this.dummy.rotation.set(0, w, 0),
-          this.dummy.scale.set(1, 1, 1),
-          this.dummy.updateMatrix(),
-          d.setMatrixAt(b, this.dummy.matrix),
-          m.setMatrixAt(b, this.dummy.matrix),
-          g.setMatrixAt(b, this.dummy.matrix));
-      }),
-      (d.instanceMatrix.needsUpdate =
-        m.instanceMatrix.needsUpdate =
-        g.instanceMatrix.needsUpdate =
-          !0),
-      this.battlefieldRoot.add(d, m, g));
   }
   makeLabelSprite(e, t, i, r = 3.2) {
     const { texture: o } = QM((u, h, p) => {
@@ -50716,7 +50631,8 @@ class k1 {
         g.add(O));
       const R = e.getTileAt(m.q, m.r),
         P = Wt(m.q, m.r);
-      (g.position.set(P.x, R.height, P.z), this.battlefieldRoot.add(g));
+      (g.position.set(P.x, this.tileSurface(R, P), P.z),
+        this.battlefieldRoot.add(g));
       const L = [];
       b.body.traverse((W) => {
         W instanceof Tt && L.push({ mesh: W, material: W.material });
@@ -51298,7 +51214,7 @@ class k1 {
       ) {
         const _ = e.getTileAt(d.q, d.r),
           w = Wt(d.q, d.r);
-        m.root.position.set(w.x, _.height, w.z);
+        m.root.position.set(w.x, this.tileSurface(_, w), w.z);
       }
     }
     this.selectionUnitId = i.selectedId;
@@ -51528,7 +51444,7 @@ class k1 {
         const g = t.getTile(u.path[u.path.length - 1]);
         if (g) {
           const _ = Wt(g.q, g.r);
-          r.set(h, new B(_.x, g.height, _.z));
+          r.set(h, new B(_.x, this.tileSurface(g, _), _.z));
         }
         const v = Math.max(
             1,
@@ -51563,7 +51479,7 @@ class k1 {
               b &&
               !this.animations.some((_) => _.unitId === p) &&
               (this.setVisualWreckState(v, !0, b),
-              v.root.position.set(g.x, m.height, g.z),
+              v.root.position.set(g.x, this.tileSurface(m, g), g.z),
               (v.root.visible = !0));
           }
         });
@@ -51717,14 +51633,14 @@ class k1 {
   startUnitPath(e, t, i, r, o = 0, l) {
     const u = this.unitVisuals.get(e);
     if (!u) return;
-    const h = [(l ?? u.root.position).clone()];
-    for (const m of t) {
-      const g = i.getTile(m);
-      if (!g) continue;
-      const v = Wt(g.q, g.r),
-        b = new B(v.x, g.height, v.z);
-      b.distanceTo(h[h.length - 1]) > 0.05 && h.push(b);
-    }
+    const origin = (l ?? u.root.position).clone();
+    const tile = wD(origin.x, origin.z);
+    const keys = [lt(tile.q, tile.r), ...t].filter(
+      (k, j, a) => i.getTile(k) && (!j || k !== a[j - 1]),
+    );
+    if (keys.length < 2) return;
+    const h = this.buildPathData(keys, i).path;
+    h[0].copy(origin);
     if (h.length < 2) return;
     const p = [];
     let d = 0;
@@ -51739,7 +51655,7 @@ class k1 {
         lengths: p,
         total: d,
         elapsed: 0,
-        duration: (r ? 0.48 : 0.22) * Math.max(1, h.length - 1),
+        duration: (r ? 0.48 : 0.22) * Math.max(1, keys.length - 1),
         delay: o,
       }));
   }
@@ -51886,7 +51802,7 @@ class k1 {
           }
           const h = t.getTileAt(l.q, l.r),
             p = Wt(l.q, l.r);
-          (u.root.position.set(p.x, h.height, p.z),
+          (u.root.position.set(p.x, this.tileSurface(h, p), p.z),
             (u.root.visible =
               this.debugRevealAll ||
               l.side === 0 ||
@@ -51903,7 +51819,7 @@ class k1 {
           const h = t.getTileAt(l.q, l.r),
             p = Wt(l.q, l.r);
           (Math.hypot(u.root.position.x - p.x, u.root.position.z - p.z) >
-            0.01 && u.root.position.set(p.x, h.height, p.z),
+            0.01 && u.root.position.set(p.x, this.tileSurface(h, p), p.z),
             (u.root.visible =
               this.debugRevealAll ||
               l.side === 0 ||
@@ -52448,23 +52364,32 @@ class k1 {
       r || (this.flashLightB.intensity = 0));
   }
   filmGround(point) {
-    const tile = this.terrainAt(point.x, point.z);
-    if (tile?.bridge) return tile.height + 0.125;
-    return this.groundHeight(point.x, point.z);
+    return this.landscape.travel(point.x, point.z);
+  }
+  tileSurface(tile, point) {
+    return tile.bridge ? this.landscape.travel(point.x, point.z) : tile.height;
   }
   worldForKey(e, t) {
     const i = t.getTile(e),
       r = Wt(i.q, i.r);
-    return new B(r.x, i.height, r.z);
+    return new B(r.x, this.tileSurface(i, r), r.z);
   }
   worldForUnit(e, t) {
     const i = t.getTileAt(e.q, e.r),
       r = Wt(e.q, e.r);
-    return new B(r.x, i.height, r.z);
+    return new B(r.x, this.tileSurface(i, r), r.z);
   }
   buildPathData(e, t) {
-    const i = e.map((u) => this.worldForKey(u, t)),
+    const i = [],
       r = [];
+    for (let idx = 0; idx < e.length; idx++) {
+      const curve = idx && this.landscape.routes.get(e[idx - 1] + "/" + e[idx]);
+      if (curve && curve.length > 2) {
+        i.at(-1).y = this.filmGround(i.at(-1));
+        for (const point of curve.slice(1))
+          i.push(new B(point.x, this.filmGround(point), point.z));
+      } else i.push(this.worldForKey(e[idx], t));
+    }
     for (const u of i)
       (!r.length || r[r.length - 1].distanceTo(u) > 0.05) && r.push(u);
     r.length || r.push(new B());
@@ -53956,7 +53881,9 @@ class k1 {
         const d = this.blasts[l++],
           m = Math.max(0, Math.min(1, p / 0.7));
         (d.mesh.position.copy(h.from),
-          d.mesh.scale.setScalar((0.6 + m * 3.2) * h.scale * 0.65 * t.modelScale),
+          d.mesh.scale.setScalar(
+            (0.6 + m * 3.2) * h.scale * 0.65 * t.modelScale,
+          ),
           (d.material.opacity = (1 - m) * 0.75),
           (d.life = Math.max(0, 0.7 - p)),
           (d.maxLife = 0.7),
@@ -54375,6 +54302,7 @@ class k1 {
       this.sun.target.position.set(a.x, 0, a.z);
       this.sun.target.updateMatrixWorld();
     }
+    this.drawReflection?.();
     (this.renderer.info.reset(),
       this.qualityTier === "high" && this.composer
         ? this.composer.render()
@@ -54518,6 +54446,7 @@ class k1 {
     };
   }
   dispose() {
+    this.disposeReflection?.();
     (this.controls.removeEventListener("start", this.onUserCameraStart),
       this.canvas.removeEventListener("pointerdown", this.onUserCameraStart),
       this.canvas.removeEventListener("wheel", this.onUserCameraStart),
@@ -70890,6 +70819,8 @@ function p8() {
 import { fieldKit } from "../field/renderer.js";
 import { createMenu } from "../field/menu.js";
 const field = fieldKit({
+  RenderTarget: Bs,
+  ClipPlane: Lr,
   Mesh: Tt,
   Instanced: Oi,
   Plane: za,

@@ -1,6 +1,11 @@
+import { landscape } from "./landscape.js";
+import { structures } from "./structures.js";
+import { makeRiver } from "./river.js";
 import { handheld } from "./touch.js";
 // Iron Front field renderer. Uses the Three.js instance already shipped in the game.
 export function fieldKit({
+  RenderTarget,
+  ClipPlane,
   Mesh,
   Instanced,
   Plane,
@@ -49,7 +54,12 @@ export function fieldKit({
     "aerial_grass_rock_diff",
     "aerial_rocks_02_diff",
     "forest_ground_04_diff",
-    "dirt_aerial_02_diff",
+    "brown_mud_02_diff",
+    "brown_mud_02_nor_gl",
+    "grass_path_2_diff",
+    "weathered_brown_planks_diff",
+    "medieval_red_brick_diff",
+    "old_stone_wall_02_diff",
     "clay_roof_tiles_02_diff",
     "clay_roof_tiles_02_nor_gl",
     "rough_plaster_brick_02_diff",
@@ -192,7 +202,7 @@ export function fieldKit({
       const a = axial(x, z);
       return lookup(a.q, a.r);
     }
-    function sample(x, z, p = nearest(x, z)) {
+    function baseHeight(x, z, p = nearest(x, z)) {
       if (!p) return 0.24;
       let w = 0,
         y = 0;
@@ -203,54 +213,53 @@ export function fieldKit({
         w += f;
       }
       const ripple =
-        Math.sin(x * 5 + Math.cos(z * 4)) * Math.sin(z * 3 + x) * 0.017 +
-        Math.sin(13 * x + z * 3) * 0.009;
+        Math.sin(x * 5 + Math.cos(z * 4)) * Math.sin(z * 3 + x) * 0.021 +
+        Math.sin(13 * x + z * 3) * 0.012 +
+        0.007 * Math.sin(z * 19 + x * 16);
       return (
         y / (w || 1) + ripple * clamp(2 * (Math.hypot(p.x - x, p.z - z) - 0.49))
       );
     }
+    v.landscape = landscape(points, nearest, baseHeight, noise);
+    v.riverTiles = points.filter((p) => !p.land);
+    const sample = v.landscape.height;
     v.groundHeight = sample;
-    v.terrainAt = (x, z) => nearest(x, z)?.t;
+
     const skyMat = new Basic({
       map: texture(v, "kloofendal"),
       side: DoubleSide,
       fog: false,
       depthWrite: false,
     });
+    // Fade the distant sky into the mission fog at the horizon.
+    skyMat.onBeforeCompile = (shader) => {
+      shader.uniforms.haze = { value: v.scene.fog.color };
+      shader.vertexShader =
+        "varying float altitude;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n altitude=position.y/119.;",
+        );
+      shader.fragmentShader =
+        "varying float altitude;uniform vec3 haze;\n" +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          "outgoingLight=mix(haze,outgoingLight,smoothstep(.0,.24,altitude));\n#include <opaque_fragment>",
+        );
+    };
     skyMat.map.repeat.set(1, 1.28);
     skyMat.map.offset.set(0, -0.062);
     v.sky = mesh(v, new GeometrySphere(119, 48, 32), skyMat, false);
     v.sky.scale.x = -1;
     v.sky.rotation.y = 2.4;
     v.sky.renderOrder = -20;
-    const N = handheld ? 1024 : 2048,
+    const N = handheld ? 1536 : 2048,
       ctx = canvas(N);
     ctx.fillStyle = "#00ff00";
     ctx.fillRect(0, 0, N, N);
     ctx.scale(N / width, N / depth);
     ctx.translate(width / 2 - cx, depth / 2 - cz);
-    // Paint a single continuous dirt network with verges and wheel ruts.
-    ctx.lineCap = "round";
-    for (const [size, red] of [
-      [0.84, 34],
-      [0.7, 100],
-      [0.57, 182],
-      [0.47, 244],
-      [0.19, 174],
-    ]) {
-      ctx.strokeStyle = "rgb(" + red + ",255,0)";
-      ctx.lineWidth = size;
-      ctx.beginPath();
-      for (const p of points)
-        if (p.t.road) {
-          for (const q of p.near)
-            if (q.t.road && q !== p) {
-              ctx.moveTo(p.x, p.z);
-              ctx.lineTo(q.x, q.z);
-            }
-        }
-      ctx.stroke();
-    }
+    v.landscape.paint(ctx);
     function shade(x, z, r, amount = 0.7, offset = 0.14) {
       const a = ctx.createRadialGradient(
         x + offset,
@@ -265,7 +274,7 @@ export function fieldKit({
       ctx.fillStyle = a;
       ctx.fillRect(x + offset - r, z + offset / 2 - r, 2 * r, 2 * r);
     }
-    const resolution = handheld ? 5 : 7,
+    const resolution = handheld ? 7 : 9,
       nx = Math.ceil(width * resolution),
       nz = Math.ceil(depth * resolution);
     const geo = new Plane(width, depth, nx, nz);
@@ -309,7 +318,9 @@ export function fieldKit({
     const biome = fromCanvas(v, ctx, true);
     const uniforms = {
       worn: { value: texture(v, "aerial_grass_rock_diff") },
-      dirt: { value: texture(v, "dirt_aerial_02_diff") },
+      dirt: { value: texture(v, "brown_mud_02_diff") },
+      mudNormal: { value: texture(v, "brown_mud_02_nor_gl", true) },
+      meadow: { value: texture(v, "grass_path_2_diff") },
       leaf: { value: texture(v, "forest_ground_04_diff") },
       rock: { value: texture(v, "aerial_rocks_02_diff") },
       fieldMask: { value: biome },
@@ -320,36 +331,60 @@ export function fieldKit({
       vertexColors: true,
       roughness: 1,
     });
-    turf.map.repeat.set(width / 2.6, depth / 2.6);
+    turf.map.repeat.set(width / 1.32, depth / 1.32);
     turf.normalMap.repeat.copy(turf.map.repeat);
     turf.normalScale.set(0.42, 0.42);
     turf.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader =
-        "attribute vec3 cover; varying vec3 ground; varying vec2 fieldUV;\n" +
+        "attribute vec3 cover; varying vec3 ground; varying vec2 fieldUV; varying float fieldY;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nground=cover; fieldUV=uv;",
+          "#include <begin_vertex>\nground=cover; fieldUV=uv;fieldY=position.y;",
         );
       shader.fragmentShader =
-        "varying vec3 ground; varying vec2 fieldUV; uniform sampler2D worn,dirt,leaf,rock,fieldMask;\n" +
-        shader.fragmentShader.replace(
-          "#include <map_fragment>",
-          `
+        "varying vec3 ground; varying vec2 fieldUV; varying float fieldY; uniform sampler2D worn,dirt,leaf,rock,fieldMask,mudNormal,meadow;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `
         #include <map_fragment>
         vec2 uv0=vMapUv;
-        vec3 dry=texture2D(worn,uv0*.43).rgb;
-        vec3 mud=texture2D(dirt,uv0*.86).rgb;
-        vec3 route=texture2D(fieldMask,fieldUV+.002*(dry.rg-.16)).rgb;
-        float s=clamp(.07+dry.g*1.15,0.,.65);
-        vec3 grass=mix(diffuseColor.rgb*vec3(.78,1.17,.86),dry*vec3(.74,.86,.95),s);
-        grass*=.76+texture2D(worn,uv0*.17).g*1.65;
-        vec3 col=mix(grass,texture2D(rock,uv0*.61).rgb,smoothstep(.04,.99,ground.r+.6*(dry.r-.2)));
-        col=mix(col,texture2D(leaf,uv0).rgb,ground.g*.91);
-        col=mix(col,mud*1.29,smoothstep(.02,.99,route.r+dry.r*.32));
+        vec3 dry=texture2D(worn,uv0*.22).rgb;
+        vec2 soilUV=uv0*1.09;
+        vec3 mud=texture2D(dirt,soilUV).rgb;
+        vec3 path=texture2D(meadow,uv0*.73).rgb;
+        vec3 route=texture2D(fieldMask,fieldUV+.0011*(dry.rg+path.rg-.32)).rgb;
+        float sod=smoothstep(.047,.27,dry.r+.3*path.g);
+        vec3 grass=mix(diffuseColor.rgb*vec3(.65,.91,.53),path*vec3(.66,.74,.59),.11+.32*sod);
+        grass*=.55+texture2D(worn,uv0*.078).g*2.34;
+        vec3 col=mix(grass,texture2D(rock,uv0*.73).rgb,smoothstep(.12,1.,ground.r+.7*(dry.r-.17)));
+        col=mix(col,texture2D(leaf,uv0*.76).rgb,ground.g*.89);
+        float bank=1.-smoothstep(.115,.2,fieldY+.09*(path.g-.18));
+        float road=smoothstep(.14,.94,route.r+path.r*.47-.06);
+        float wet=max(bank,route.b*smoothstep(.04,.25,dry.r+mud.g));
+        float exposed=max(road,bank);
+        vec3 earth=mix(path*vec3(.97,.8,.68),mud*1.32,clamp(.66+.61*route.b+.44*bank,0.,1.));
+        col=mix(col,earth*(1.-.55*wet),exposed);
         diffuseColor.rgb=col*route.g*mix(vec3(.33,.4,.41),vec3(1.),ground.b);
       `,
-        );
+          )
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `
+          #include <roughnessmap_fragment>
+          roughnessFactor=mix(.97,.39,wet);
+        `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `
+          vec3 micro=mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(mudNormal,soilUV).xyz,max(exposed,ground.r));
+          micro=micro*2.-1.;
+          micro.xy*=mix(.56,.36,wet);
+          normal=normalize(tbn*micro);
+        `,
+          );
     };
     v.fieldSurface = mesh(v, geo, turf, false);
     v.fieldFog = (all, visible, explored) => {
@@ -397,17 +432,6 @@ export function fieldKit({
       if (Math.min(...[0, 1, 2].map((j) => pos.getY(idx[i + j]))) < 0.13)
         ids.push(idx[i], idx[i + 1], idx[i + 2]);
     water.setIndex(ids);
-    const normal = v.textureLib.terrain.river.normalMap;
-    normal.repeat.set(width / 4, depth / 4);
-    const river = v.material({
-      color: 0x3b5355,
-      metalness: 0.18,
-      roughness: 0.29,
-      normalMap: normal,
-      envMapIntensity: 0.55,
-    });
-    river.normalScale.set(0.35, 0.35);
-    mesh(v, water, river, false);
     const linePositions = [];
     for (const p of points)
       for (let j = 0; j < 6; j++) {
@@ -422,6 +446,8 @@ export function fieldKit({
       }
     v.fieldLines(linePositions);
     decorate(v, points, sample, shade);
+    structures(v, { Parts, merge, texture, instances, shade });
+    makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh });
     biome.needsUpdate = true;
   }
   // Branch cards are arranged in whorls, with upward-biased normals for soft foliage lighting.
@@ -448,13 +474,13 @@ export function fieldKit({
             level - 1,
           );
       } else
-        for (let j = 0; j < (pine ? 23 : 12); j++) {
+        for (let j = 0; j < (pine ? 39 : 26); j++) {
           const a = rand() * tau,
-            r = rand() * 29;
-          const light = 19 + rand() * 28 + (1 - Y / 512) * 12;
+            r = Math.sqrt(rand()) * 41;
+          const light = 15 + rand() * 28 + (1 - Y / 512) * 12;
           ctx.fillStyle =
             "hsl(" +
-            (pine ? 87 + rand() * 28 : 54 + rand() * 31) +
+            (pine ? 73 + rand() * 19 : 49 + rand() * 28) +
             ", " +
             (22 + rand() * 24) +
             "%, " +
@@ -464,8 +490,8 @@ export function fieldKit({
           ctx.ellipse(
             X + r * Math.cos(a),
             Y + r * Math.sin(a),
-            pine ? 6 : 4,
-            pine ? 16 : 6,
+            pine ? 5 : 4,
+            pine ? 12 : 6,
             a,
             0,
             tau,
@@ -487,7 +513,7 @@ export function fieldKit({
         branch(256, 500, -PI / 2 + j * 0.46, 138, 4);
     const mat = v.material({
       map: fromCanvas(v, ctx),
-      alphaTest: 0.44,
+      alphaTest: 0.35,
       roughness: 1,
       side: DoubleSide,
       vertexColors: true,
@@ -504,14 +530,14 @@ export function fieldKit({
       const t = j / count,
         a = j * 2.4;
       const dist = pine ? 0.21 * (1 - t) + 0.035 : 0.205 * Math.sqrt(1 - t);
-      const w = pine ? 0.62 * (1 - t) + 0.16 : 0.65;
-      const h = pine ? 0.53 * (1 - t) + 0.12 : 0.68;
+      const w = pine ? 0.68 * (1 - t) + 0.21 : 0.69;
+      const h = pine ? 0.71 * (1 - t) + 0.17 : 0.72;
       const card = new Plane(w, h);
-      card.rotateX(pine ? 0.97 - t * 0.41 : 0.47 + rand() * 0.97);
+      card.rotateX(pine ? 0.94 - t * 0.41 : 0.28 + rand() * 0.79);
       card.rotateY(a);
       card.translate(
         Math.sin(a) * dist,
-        (pine ? 0.32 : 0.56) + t * (pine ? 1.04 : 0.61),
+        (pine ? 0.36 : 0.55) + t * (pine ? 1.04 : 0.61),
         Math.cos(a) * dist,
       );
       const n = card.attributes.normal;
@@ -529,7 +555,7 @@ export function fieldKit({
       oaks = [],
       shrubs = [],
       stones = [],
-      houses = [],
+      reeds = [],
       grass = [],
       stems = [],
       fences = [];
@@ -537,14 +563,22 @@ export function fieldKit({
     let seed = 3886;
     const rnd = () => noise(seed++, 649, 3);
     function plant(x, z, s, pine = false, small = false, far = false) {
-      if (!far) s *= small ? 0.74 : 0.68;
+      if (!far) {
+        if (
+          v.landscape.nearRoute(x, z, small ? 0.38 : 0.49) ||
+          v.landscape.nearLot(x, z, 0.15) ||
+          height(x, z) < 0.156
+        )
+          return;
+        s *= small ? 0.74 : 0.83;
+      }
       const y = far ? -0.18 : height(x, z) - 0.025,
         rot = rnd() * tau,
         c = palette[Math.floor(rnd() * (small ? 5 : 4))];
       (small ? shrubs : pine ? pines : oaks).push({
         x,
         z,
-        y: y - (small ? 0.45 * s : 0),
+        y: y - (small ? 0.39 * s : 0),
         s,
         rot,
         c: pine ? 0xb0b6a7 : c,
@@ -554,17 +588,68 @@ export function fieldKit({
         shade(x, z, s * (small ? 1.24 : 0.91), small ? 0.54 : 0.82, 0.17 * s);
     }
     for (const { t, x, z, land } of points) {
-      if (!land) continue;
+      seed = Math.floor(noise(t.q, t.r, 7789) * 2147483647);
+      // Scatter along both banks of any river. Group rushes into beds and
+      // leave some open reaches, independent of map orientation.
+      if (!land) {
+        for (let j = 0; j < 155; j++) {
+          const a = rnd() * tau,
+            d = 0.84 + rnd() * 0.64,
+            X = x + d * Math.cos(a),
+            Z = z + d * Math.sin(a),
+            y = height(X, Z);
+          if (y < 0.089 || y > 0.225 || v.landscape.nearRoute(X, Z, 0.41))
+            continue;
+          const density =
+            0.5 + 0.28 * Math.sin(X * 4 + Z * 2) + 0.21 * Math.sin(6 * Z - X);
+          if (rnd() < density) {
+            reeds.push({
+              x: X,
+              z: Z,
+              y: y - 0.015,
+              w: 0.65 + rnd() * 0.52,
+              h: 0.98 + rnd() * 1.26,
+              d: 1,
+              rot: rnd() * PI,
+              c: rnd() < 0.5 ? 0xd5bb8d : 0xb6bf83,
+            });
+          } else if (rnd() < 0.55) {
+            const s = 0.028 + rnd() * 0.079;
+            stones.push({
+              x: X,
+              y: y - 0.015,
+              z: Z,
+              w: s,
+              h: s * 0.78,
+              d: s * 1.13,
+              rot: a,
+              c: 0x998b7c,
+            });
+          }
+        }
+        continue;
+      }
+      if (t.type === "forest")
+        for (let j = 0; j < 4; j++) {
+          const angle = rnd() * tau;
+          plant(
+            x + 0.89 * Math.sin(angle),
+            z + 0.89 * Math.cos(angle),
+            0.23 + rnd() * 0.29,
+            false,
+            true,
+          );
+        }
       if (t.type === "forest" || t.type === "hills") {
-        const n = t.type === "forest" ? 6 : 2;
+        const n = t.type === "forest" ? 8 : 2;
         for (let i = 0; i < n; i++) {
           const a = (tau * (i + 0.4 * rnd())) / n,
             d = 0.69 + 0.36 * rnd();
           plant(
             x + d * Math.cos(a),
             z + d * Math.sin(a),
-            (0.72 + rnd() * 0.57) * (n === 2 ? 0.68 : 1),
-            rnd() < 0.54,
+            (0.67 + rnd() * 0.77) * (n === 2 ? 0.68 : 1),
+            rnd() < 0.24,
           );
         }
       }
@@ -576,6 +661,11 @@ export function fieldKit({
           const X = x + Math.cos(a) * rad,
             Z = z + Math.sin(a) * rad,
             s = (0.19 + rnd() * 0.23) * (mountain ? 2.4 : 0.73);
+          if (
+            v.landscape.nearRoute(X, Z, 0.43) ||
+            v.landscape.nearLot(X, Z, 0.15)
+          )
+            continue;
           stones.push({
             x: X,
             z: Z,
@@ -589,34 +679,17 @@ export function fieldKit({
           shade(X, Z, s * 1.35, 0.68);
         }
       }
-      if (t.type === "town") {
-        for (let j = 0; j < 3; j++) {
-          const a = (tau * j) / 3 + 0.54,
-            X = x + 0.88 * Math.cos(a),
-            Z = z + 0.88 * Math.sin(a),
-            rot = j === 1 ? 0 : PI / 2;
-          const w = 0.5 + rnd() * 0.18,
-            h = 0.35 + rnd() * 0.32,
-            d = 0.44 + rnd() * 0.1;
-          houses.push({
-            x: X,
-            z: Z,
-            y: height(X, Z) - 0.055,
-            w,
-            h,
-            d,
-            rot,
-            c: [0xffedca, 0xbcb9ae, 0xede0d3][j],
-          });
-          shade(X, Z, 0.8, 0.86);
-        }
-        plant(x - 0.76, z + 0.48, 0.69);
-      }
       if (t.type === "clear" && rnd() < 0.41) {
         const a = PI / 6 + (PI / 3) * Math.floor(6 * rnd()),
           X = x + Math.sin(a) * 0.98,
           Z = z + Math.cos(a) * 0.98;
-        if (!t.road && rnd() < 0.32)
+        if (
+          !t.road &&
+          rnd() < 0.32 &&
+          !v.landscape.nearRoute(X, Z, 0.76) &&
+          height(X, Z) > 0.222 &&
+          !v.landscape.nearLot(X, Z, 0.38)
+        )
           fences.push({ x: X, y: height(X, Z) - 0.04, z: Z, rot: a, s: 1 });
         else
           for (let j = -2; j <= 2; j++) {
@@ -626,23 +699,46 @@ export function fieldKit({
               plant(dx, dz, 0.23 + rnd() * 0.24, false, true);
           }
       }
-      if (!t.road && t.type === "clear" && rnd() < 0.085)
+      if (!t.road && t.type === "clear" && rnd() < 0.16)
         plant(x + 0.88, z - 0.37, 0.66 + rnd() * 0.38);
-      for (let j = 0; j < (t.type === "clear" ? 35 : 8); j++) {
+      if (t.type === "town") {
+        for (let j = 0; j < 6; j++) {
+          const a = ((j + 0.3) * tau) / 6;
+          plant(
+            x + 1.12 * Math.sin(a),
+            z + 1.12 * Math.cos(a),
+            0.56 + 0.66 * rnd(),
+            false,
+            j % 3 === 0,
+          );
+        }
+      }
+      const amount = handheld ? 17 : 28;
+      for (let j = 0; j < amount; j++) {
         const a = rnd() * tau,
-          d = 0.54 + rnd() * 0.58,
-          X = x + Math.sin(a) * d,
-          Z = z + Math.cos(a) * d,
+          d = Math.sqrt(rnd()) * 1.17,
+          X = x + d * Math.sin(a),
+          Z = z + d * Math.cos(a),
           y = height(X, Z);
-        if (y < 0.12 || (t.road && rnd() < 0.8)) continue;
-        const tall = y < 0.211;
+        if (
+          y < 0.135 ||
+          v.landscape.nearRoute(X, Z, 0.285) ||
+          v.landscape.nearLot(X, Z, 0.007)
+        )
+          continue;
+        const scale =
+          (0.6 + rnd() * 0.65) *
+          (d < 0.37 ? 0.46 : 1) *
+          (t.type === "forest" ? 0.66 : 1);
         grass.push({
           x: X,
           z: Z,
-          y: y - 0.024,
-          s: (0.55 + rnd() * 0.84) * (tall ? 1.65 : 1),
-          rot: rnd() * PI,
-          c: rnd() < 0.32 ? 0xfedd99 : 0xc6cc82,
+          y: y - 0.013,
+          w: 1 + rnd() * 0.46,
+          d: 1,
+          h: scale,
+          rot: a,
+          c: rnd() < 0.3 ? 0xd2b784 : 0xc5cb9a,
         });
       }
     }
@@ -665,52 +761,69 @@ export function fieldKit({
     instances(v, oak, leaves, shrubs, false);
     instances(
       v,
-      new Cylinder(0.009, 0.04, 1.04, 6),
+      new Cylinder(0.009, 0.029, 1.04, 6),
       v.material({ roughness: 1 }),
       stems,
     );
-    const blade = new Parts();
-    for (let j = 0; j < 12; j++) {
-      const y = 0.047 + rnd() * 0.073,
-        x = (rnd() - 0.5) * 0.32,
-        z = (rnd() - 0.5) * 0.32;
-      const g = new Buffer();
-      g.setAttribute(
-        "position",
-        new Attribute(
-          new Float32Array([
-            x - 0.005,
-            0,
-            z,
-            x + 0.005,
-            0,
-            z,
-            x + 0.096 * (rnd() - 0.42),
-            y,
-            z + 0.035,
-          ]),
-          3,
-        ),
-      );
-      g.setAttribute(
-        "normal",
-        new Attribute(
-          new Float32Array([0, 0.91, 0.41, 0, 0.91, 0.41, 0, 1, 0]),
-          3,
-        ),
-      );
-      blade.add(g, j % 2 ? 0x817140 : 0xa19257);
+    // Tapered tufts with darker roots. Split by sector so the frustum can
+    // reject whole areas of the map during the low camera passes.
+    seed = 453;
+    function tufts(sites, number, width, length) {
+      const positions = [],
+        colors = [],
+        normals = [];
+      for (let j = 0; j < number; j++) {
+        const a = rnd() * tau,
+          d = Math.sqrt(rnd()) * 0.104,
+          x = Math.sin(a) * d,
+          z = Math.cos(a) * d;
+        const angle = rnd() * tau,
+          dx = width * Math.cos(angle),
+          dz = width * Math.sin(angle);
+        const y = length * (0.48 + 0.58 * rnd()) * (1 - d * 3.6);
+        positions.push(
+          x - dx,
+          -0.012,
+          z - dz,
+          x + dx,
+          -0.012,
+          z + dz,
+          x * 1.39 + 0.01,
+          y,
+          z * 1.41,
+        );
+        const tint = 0.42 + rnd() * 0.55;
+        for (const k of [0.21, 0.31, 1.22]) {
+          colors.push(0.28 * k * tint, 0.36 * k * tint, 0.13 * k * tint);
+          normals.push(Math.cos(a) * 0.24, 0.94, Math.sin(a) * 0.24);
+        }
+      }
+      const geo = new Buffer();
+      for (const [name, array] of [
+        ["position", positions],
+        ["color", colors],
+        ["normal", normals],
+      ])
+        geo.setAttribute(name, new Attribute(new Float32Array(array), 3));
+      const mat = v.material({
+        vertexColors: true,
+        roughness: 1,
+        metalness: 0,
+        envMapIntensity: 0.09,
+        side: DoubleSide,
+      });
+      mat.onBeforeCompile = leaves.onBeforeCompile;
+      const bins = new Map();
+      for (const item of sites) {
+        const key = Math.floor(item.x / 14) + "/" + Math.floor(item.z / 14);
+        if (!bins.has(key)) bins.set(key, []);
+        bins.get(key).push(item);
+      }
+      for (const bin of bins.values())
+        instances(v, geo, mat, bin, false, false);
     }
-    const grassMat = v.material({ vertexColors: true, side: DoubleSide });
-    grassMat.onBeforeCompile = leaves.onBeforeCompile;
-    instances(
-      v,
-      merge(blade.geos, false),
-      grassMat,
-      handheld ? grass.filter((_, i) => i % 3 === 0) : grass,
-      false,
-      false,
-    );
+    tufts(grass, handheld ? 12 : 19, 0.004, 0.079);
+    tufts(reeds, handheld ? 27 : 43, 0.004, 0.091);
     const stone = new GeometrySphere(0.6, handheld ? 6 : 9, handheld ? 5 : 7),
       sp = stone.attributes.position;
     for (let i = 0; i < sp.count; i++) {
@@ -742,71 +855,6 @@ export function fieldKit({
       v.material({ vertexColors: true }),
       fences,
     );
-    if (houses.length) {
-      const wall = v.material({
-        map: texture(v, "rough_plaster_brick_02_diff"),
-        normalMap: texture(v, "rough_plaster_brick_02_nor_gl", true),
-      });
-      wall.normalScale.set(0.26, 0.26);
-      instances(
-        v,
-        new Box(1, 1, 1),
-        wall,
-        houses.map((a) => ({ ...a, y: a.y + 0.5 * a.h })),
-      );
-      const trim = new Parts(),
-        roof = new Parts();
-      for (const side of [-1, 1]) {
-        roof.box(
-          0xfff6ee,
-          1.15,
-          0.043,
-          0.681,
-          0,
-          1.16,
-          side * 0.28,
-          side * 0.57,
-        );
-        for (const X of [-0.31, 0, 0.31])
-          for (const Y of [0.35, 0.77]) {
-            trim.box(0xe8d6aa, 0.186, 0.31, 0.035, X, Y, side * 0.502);
-            trim.box(0x181f20, 0.148, 0.27, 0.04, X, Y, side * 0.507);
-            trim.box(0x8b8475, 0.016, 0.28, 0.046, X, Y, side * 0.508);
-            trim.box(0x8b8475, 0.15, 0.016, 0.046, X, Y, side * 0.508);
-          }
-        trim.box(0x362c1f, 0.03, 0.54, 0.25, side * 0.501, 0.27, 0);
-        trim.profile(
-          0x94836f,
-          [
-            [-0.52, 0],
-            [0.52, 0],
-            [0, 0.34],
-          ],
-          0.035,
-          side * 0.48,
-          0.99,
-          0,
-        );
-      }
-      trim.box(0x864e34, 0.14, 0.62, 0.16, -0.33, 1.23, -0.15);
-      trim.box(0x44372c, 0.17, 0.06, 0.19, -0.33, 1.54, -0.15);
-      instances(
-        v,
-        merge(trim.geos, false),
-        v.material({ vertexColors: true }),
-        houses,
-      );
-      const tiles = v.material({
-        map: texture(v, "clay_roof_tiles_02_diff"),
-        normalMap: texture(v, "clay_roof_tiles_02_nor_gl", true),
-      });
-      instances(
-        v,
-        merge(roof.geos, false),
-        tiles,
-        houses.map((a, i) => ({ ...a, c: i % 3 === 0 ? 0x919caf : 0xc6b7a4 })),
-      );
-    }
   }
   function wheel(c, r, w, material, tyre = false) {
     const part = new Parts(),

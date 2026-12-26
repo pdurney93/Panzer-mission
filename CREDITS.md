@@ -17,6 +17,18 @@ The following [Poly Haven assets](https://polyhaven.com/license) are CC0. Local 
 | [Rough Plaster Brick 02](https://polyhaven.com/a/rough_plaster_brick_02) | Rob Tuytel | Building walls |
 | [Kloofendal 28d Misty Pure Sky](https://polyhaven.com/a/kloofendal_28d_misty_puresky) | Jenelle van Heerden and Greg Zaal | Sky panorama, scaled to 4096 × 2048 |
 
+### Additional v15 materials
+
+The following 1024 × 1024 photographs and surface maps from Poly Haven are also CC0. The renderer applies them to meshes generated from the active scenario.
+
+| Asset | Artist | Use |
+|---|---|---|
+| [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) | Rob Tuytel | Road and bank colour and OpenGL normal map |
+| [Grass Path 2](https://polyhaven.com/a/grass_path_2) | Rob Tuytel | Meadow breakup and road shoulders |
+| [Medieval Red Brick](https://polyhaven.com/a/medieval_red_brick) | Rob Tuytel | Village brickwork |
+| [Old Stone Wall 02](https://polyhaven.com/a/old_stone_wall_02) | Charlotte Baglioni | Abutments and house footings |
+| [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva and Rico Cilliers | Timber decks and barn siding |
+
 ## Libraries and fonts
 
 The supplied JavaScript bundle includes Three.js r180, React, React Router, Lucide and Mediabunny 1.66.8. The rendered video archive uses the browser’s local WebCodecs API. See the notices in [licenses](licenses).

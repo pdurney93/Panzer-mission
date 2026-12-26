@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setUseWideViewPort(true);
         settings.setTextZoom(100);
-        settings.setUserAgentString(settings.getUserAgentString() + " IronFrontAndroid/14");
+        settings.setUserAgentString(settings.getUserAgentString() + " IronFrontAndroid/15");
         game.setWebViewClient(new LocalClient(getAssets()));
         game.setWebChromeClient(new WebChromeClient());
         setContentView(game);

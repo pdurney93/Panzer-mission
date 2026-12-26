@@ -1,4 +1,4 @@
-"""Browser smoke checks for v14. Run with Python Playwright and Chromium installed."""
+"""Browser smoke checks for v15. Run with Python Playwright and Chromium installed."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -84,13 +84,16 @@ def exercise(page, url):
     ev("dbg.skipPlayback(); game.returnToTitle(); game.continueGame()")
     check("dbg.getState().round===2 && dbg.getPhase()==='playing'")
     print("PASS  Camera, rendering, WEGO plotting, review and save continuation", flush=True)
+    bridge_count = 0
     for mission in MISSIONS:
         ev("id => dbg.startMission(id, 'standard')", mission)
         assert ev("dbg.getState().scenarioId") == mission
         check("dbg.getBattlefieldStats().unitVisuals===dbg.getState().units.length")
         check("v.fieldSurface.geometry.attributes.position.array.every(Number.isFinite)")
+        bridge_count += check_landscape(ev)
         check("dbg.executeWego(true).ok && dbg.getState().round===2")
         print("PASS ", mission, flush=True)
+    print("PASS ",bridge_count,"bridges, approach lanes and building plots",flush=True)
     ev("game.returnToTitle()")
     page.locator(".home nav button").filter(has_text="Single missions").click()
     page.locator('[data-testid="title-turn-sequential"]').click()
@@ -100,6 +103,40 @@ def exercise(page, url):
     check("dbg.getState().round===2")
     assert not errors, errors
     print("PASS  Sequential turn and browser error checks")
+
+
+def check_landscape(ev):
+    return ev("""()=>{
+      const engine=game.engine, map=v.landscape;
+      const bridges=engine.state.tiles.filter(tile=>tile.bridge);
+      if(!bridges.length || bridges.length!==map.crossings.length) throw Error("Missing bridge");
+      if(!map.lots.length || map.lots.some(l=>map.nearRoute(l.x,l.z,.54)||!Number.isFinite(l.y)))
+        throw Error("Invalid building plot");
+      for(const {root} of v.unitVisuals.values())
+        root.traverse(mesh=>{if(mesh.layers.isEnabled(3)) throw Error("Actor in mirror layer")});
+      for(const c of map.crossings){
+        const ends=[...map.routes].filter(([name,curve])=>name.startsWith(c.key+"/")&&map.roads.includes(curve));
+        if(ends.length!==2) throw Error("Unexpected approach count "+c.key);
+        const [a,b]=ends.map(([name])=>name.split('/')[1]);
+        const forward=v.buildPathData([a,c.key,b],engine);
+        const reverse=v.buildPathData([b,c.key,a],engine);
+        if(forward.path.length<10 || Math.abs(forward.total-reverse.total)>.001)
+          throw Error("Inconsistent bridge paths");
+        let low=Infinity,high=-Infinity;
+        for(const point of forward.path){
+          const dx=point.x-c.x,dz=point.z-c.z;
+          const along=dx*c.dx+dz*c.dz, across=dx*c.dz-dz*c.dx;
+          low=Math.min(low,along);
+          high=Math.max(high,along);
+          if(!map.nearRoute(point.x,point.z,.001) || !Number.isFinite(point.y)||point.y<=.11)
+            throw Error("Movement leaves road or enters water at "+c.key);
+          if(Math.abs(along)<c.half && (Math.abs(across)>.1 || Math.abs(point.y-c.y)>.002))
+            throw Error("Vehicle misses deck at "+c.key);
+        }
+        if(low>=-c.half||high<=c.half) throw Error("Both approaches on same bank");
+      }
+      return bridges.length;
+    }""")
 
 
 def main():
