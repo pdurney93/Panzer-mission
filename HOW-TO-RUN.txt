@@ -1,9 +1,9 @@
-IRON FRONT COMMAND    /    V16    /    OFFLINE EDITION
+IRON FRONT COMMAND    /    V17    /    OFFLINE EDITION
 =======================================================
 
 ANDROID
 -------
-Open Iron-Front-Command-v16.apk to install on Android 9 or newer with a current
+Open Iron-Front-Command-v17.apk to install on Android 9 or newer with a current
 Android System WebView and WebGL2. Play in landscape. No server is required.
 Drag to pan and pinch to zoom. Tap a unit, then a highlighted hex or enemy.
 Tap the unit name at the bottom for more orders, or the eye to inspect.
@@ -28,7 +28,7 @@ Pause > Preferences and choose Performance for graphics. Choose High for
 close-up shadows, individual grass blades, camera focus and river reflections.
 Both modes generate the terrain and structures locally for every map.
 
-PLAYING V16
+PLAYING V17
 -----------
 Choose Campaigns or Single missions, select a difficulty and pick a turn system.
 In WEGO, plot orders and press Enter to execute both sides together. In

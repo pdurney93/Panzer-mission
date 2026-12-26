@@ -34,7 +34,7 @@ if [[ -z "${IRON_KEYSTORE:-}" ]]; then
       -dname "CN=Iron Front Local Build")
   fi
 fi
-file="$out/Iron-Front-Command-v16.apk"
+file="$out/Iron-Front-Command-v17.apk"
 "$bt/apksigner" sign --ks "$key" --ks-key-alias "$alias" --ks-pass env:IRON_KEYPASS --out "$file" "$temp/aligned.apk"
 "$bt/apksigner" verify --verbose --print-certs "$file"
 "$bt/zipalign" -c -P 16 4 "$file"

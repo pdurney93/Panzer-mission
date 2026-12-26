@@ -856,7 +856,11 @@ export function fieldKit({
       n.box(c.hull, 0.21, 0.018, L * 0.94, X, H + 0.021, 0);
       n.box(c.trim, 0.014, 0.033, L * 0.94, X + s * 0.1, H + 0.017, 0);
       for (let j = 0; j < num; j++) {
-        const z = ((j - (num - 1) / 2) * (L - 0.22)) / num;
+        // Three paired bogies with daylight between adjacent trucks.
+        const z = sherman
+          ? ((Math.floor(j / 2) - 1) * (L - 0.22)) / 3 +
+            (j % 2 ? 1 : -1) * 0.069
+          : ((j - (num - 1) / 2) * (L - 0.22)) / num;
         const w = wheel(c, r, L === 1.4 ? 0.046 : 0.093, material);
         w.position.set(
           X + s * (L === 1.4 ? (j % 2 ? 0.012 : 0.074) : 0.042),
@@ -1120,7 +1124,7 @@ export function fieldKit({
           );
         }
       }
-      part.cyl(0x252521, 0.012, 0.015, 0.19, -0.184, 0.42, 0.617, PI / 2);
+      part.cyl(0x252521, 0.006, 0.009, 0.135, -0.184, 0.42, 0.597, PI / 2);
       part.sphere(c.hull, 0.059, -0.184, 0.42, 0.535);
     }
     const y = t.hullBaseY + t.hullProfile[4][1],

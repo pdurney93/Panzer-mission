@@ -90,7 +90,7 @@ export function undergrowth(
         const y = v.soilHeight(x, z);
         if (
           y < 0.113 ||
-          v.landscape.nearRoute(x, z, 0.251 + noise(a, b, 22) * 0.051) ||
+          v.landscape.nearRoute(x, z, 0.14 + noise(a, b, 22) * 0.033) ||
           v.landscape.nearLot(x, z, 0.005)
         )
           continue;

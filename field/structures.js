@@ -1,3 +1,4 @@
+import { bridgeClear, worldMetre } from "./scale.js";
 // Local +Z is the house front and the bridge's longitudinal axis.
 // Build each kit once per map, then instance it at every selected site.
 export function structures(v, { Parts, merge, texture, instances, shade }) {
@@ -59,86 +60,65 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
       iron = new Parts();
     const steel = 0x443931,
       rim = 0x625043;
-    // Deck planks are above the longitudinal beams. Each board samples a
-    // different narrow strip of grain, with small expansion joints.
-    for (let j = 0; j < 32; j++) {
+    // Three girder spans. Stations follow the common longitudinal axis.
+    const half = 1.12,
+      edge = bridgeClear / 2,
+      outer = edge + 0.014;
+    const board = (2 * half) / 160;
+    for (let j = 0; j < 160; j++) {
       wood.box(
-        j % 3 ? 0xe8d5b9 : 0xffecd6,
-        0.618,
-        0.031,
-        0.069,
+        j % 3 ? 0xd5c4ab : 0xedddc9,
+        2 * outer,
+        0.007,
+        board - 0.00035,
         0,
-        -0.0155,
-        (j - 15.5) * 0.07,
+        -0.0035,
+        (j + 0.5) * board - half,
       );
       const uv = wood.geos.at(-1).attributes.uv;
-      for (let k = 0; k < uv.count; k++) uv.setY(k, (uv.getY(k) + (j % 9)) / 9);
+      for (let k = 0; k < uv.count; k++)
+        uv.setY(k, (uv.getY(k) + (j % 18)) / 18);
     }
     for (const sign of [-1, 1]) {
-      masonry.box(0xaca59b, 0.79, 0.34, 0.224, 0, -0.228, sign * 1.014);
-      masonry.box(0xdbd2bc, 0.825, 0.052, 0.235, 0, -0.032, sign * 1.014);
-      for (const x of [-0.34, 0.34]) {
-        masonry.box(0x736c5f, 0.102, 0.48, 0.415, x, -0.235, sign * 1.221);
-        for (let k = 0; k < 4; k++)
-          masonry.box(
-            k % 2 ? 0xb7ab9b : 0xc8b5a2,
-            0.115,
-            0.029,
-            0.105,
-            x,
-            0.019,
-            sign * (1.06 + 0.109 * k),
-          );
-        for (let k = 0; k < 5; k++)
-          masonry.box(
-            k % 2 ? 0xb3a694 : 0x9d8f7e,
-            0.018,
-            0.092,
-            0.086,
-            x + Math.sign(x) * 0.048,
-            -0.039,
-            sign * (1.05 + 0.09 * k),
-          );
+      const x = sign * (edge + 0.006);
+      for (const z of [sign * 0.35, sign * 1.062]) {
+        masonry.box(0xb4ad9f, outer * 2 + 0.045, 0.35, 0.078, 0, -0.244, z);
+        masonry.box(0xe4daca, outer * 2 + 0.061, 0.018, 0.098, 0, -0.06, z);
+        for (const girder of [-0.11, -0.037, 0.037, 0.11])
+          iron.box(steel, 0.027, 0.009, 0.041, girder, -0.047, z);
       }
-      const x = sign * 0.285;
-      iron.box(steel, 0.033, 0.098, 2.02, x, -0.083, 0);
-      for (const y of [-0.033, -0.134])
-        iron.box(rim, 0.056, 0.009, 2.05, x, y, 0);
-      for (let k = -5; k <= 5; k++) {
-        const z = k * 0.207;
-        iron.box(rim, 0.043, 0.101, 0.018, x, -0.082, z);
-        wood.box(
-          k % 3 === 0 ? 0xffedd0 : 0xe7d5b8,
-          0.024,
-          0.162,
-          0.023,
+      masonry.box(0xafa79b, 0.034, 0.23, 0.186, x, -0.114, sign * 1.191);
+      for (let k = 0; k < 4; k++)
+        masonry.box(
+          k % 2 ? 0xe2d5c0 : 0xccc0af,
+          0.039,
+          0.015,
+          0.046,
           x,
-          0.077,
-          z,
+          0.006,
+          sign * (1.12 + 0.047 * k),
         );
-        wood.box(0xdacbb7, 0.027, 0.005, 0.027, x, 0.158, z);
-        for (const y of [0.058, 0.131])
+      for (const g of [sign * 0.11, sign * 0.037]) {
+        iron.box(steel, 0.003, 0.032, 2.17, g, -0.025, 0);
+        for (const y of [-0.009, -0.041])
+          iron.box(rim, 0.016, 0.004, 2.17, g, y, 0);
+        for (let i = -9; i <= 9; i++)
+          iron.box(rim, 0.012, 0.032, 0.002, g, -0.025, i * 0.117);
+      }
+      // Wheel curb, 150 mm posts and two rails, with splice joints.
+      wood.box(0x968169, 0.012, 0.01, 2.24, x, 0.005, 0);
+      const top = 1.1 * worldMetre;
+      for (let k = -10; k <= 10; k++) {
+        const z = k * 0.108;
+        wood.box(0xe5d4ba, 0.009, top + 0.018, 0.009, x, top / 2 - 0.006, z);
+        iron.box(rim, 0.011, 0.021, 0.012, x, -0.001, z);
+        for (const y of [0.031, top - 0.004])
           iron.cyl(
-            0x564c41,
-            0.004,
-            0.004,
-            0.032,
+            0x534f44,
+            0.0014,
+            0.0014,
+            0.019,
             x,
-            y,
-            z,
-            0,
-            0,
-            Math.PI / 2,
-            7,
-          );
-        iron.box(steel, 0.033, 0.042, 0.038, x, 0.015, z);
-        for (const y of [-0.055, -0.111])
-          iron.cyl(
-            0x938473,
-            0.005,
-            0.005,
-            0.012,
-            x + sign * 0.023,
             y,
             z,
             0,
@@ -147,22 +127,24 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
             6,
           );
       }
-      for (const y of [0.061, 0.137])
-        for (let i = -1; i <= 1; i++) {
+      for (const y of [0.031, top - 0.004])
+        for (let i = -2; i <= 2; i++) {
           wood.box(
-            i ? 0xe8d7c0 : 0xffeed9,
-            0.016,
-            0.019,
-            0.728,
-            x - sign * 0.009,
+            i % 2 ? 0xe3d3bc : 0xffefd6,
+            0.004,
+            0.008,
+            0.431,
+            x + sign * 0.006,
             y,
-            0.731 * i,
+            i * 0.432,
           );
           const uv = wood.geos.at(-1).attributes.uv;
-          for (let t = 0; t < uv.count; t++)
-            uv.setY(t, (uv.getY(t) + i + 3) / 9);
+          for (let k = 0; k < uv.count; k++)
+            uv.setY(k, (uv.getY(k) + i + 4) / 13);
         }
     }
+    for (let k = -9; k <= 9; k++)
+      iron.box(rim, 0.28, 0.026, 0.008, 0, -0.022, k * 0.117);
     put(masonry, crossings, stone, null, false);
     put(wood, crossings, timber, null, false);
     put(iron, crossings, null, null, false);

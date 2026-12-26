@@ -1,3 +1,4 @@
+import { fitRig, fieldScale } from "../field/scale.js";
 import { lens, finish } from "../field/optics.js";
 import { syncEffects, stopEffects } from "../field/foley.js";
 import { planFilm, sampleFilm, frameFilm } from "../field/director.js";
@@ -49067,6 +49068,7 @@ function dh(n, e, t) {
       wheelRadius: t.wheelRadius,
       soldiers: [],
       labelHeight: t.labelHeight,
+      boreRadius: t.barrelRadius,
       barrelLength: t.barrelLength,
     }
   );
@@ -49088,7 +49090,7 @@ function WM(n, e) {
     ],
     hullWidth: 0.8,
     hullBaseY: 0.18,
-    turretPos: [0, 0.5, -0.04],
+    turretPos: [0, 0.5, 0.022],
     maxTurretYaw: Math.PI * 2,
     gunOffset: [0, 0.11, 0.25],
     barrelLength: 0.78,
@@ -49101,11 +49103,14 @@ function WM(n, e) {
         i.turret,
         [
           [0, 0],
-          [0.25, 0],
-          [0.31, 0.07],
-          [0.29, 0.17],
-          [0.22, 0.24],
-          [0.1, 0.27],
+          [0.26, 0],
+          [0.298, 0.018],
+          [0.309, 0.045],
+          [0.303, 0.155],
+          [0.285, 0.218],
+          [0.261, 0.248],
+          [0.224, 0.264],
+          [0.156, 0.27],
           [0, 0.27],
         ],
         0,
@@ -49114,11 +49119,11 @@ function WM(n, e) {
         36,
         1.15,
       ),
-        t.box(i.turret, 0.3, 0.1, 0.14, 0, 0.1, -0.32),
+        t.box(i.turret, 0.33, 0.135, 0.17, 0, 0.162, -0.294),
         t.cyl(i.trim, 0.095, 0.1, 0.075, -0.13, 0.27, -0.1, 0, 0, 0, 10),
         t.box(i.trim, 0.12, 0.02, 0.11, -0.13, 0.315, -0.12),
         t.cyl(i.trim, 0.11, 0.12, 0.16, 0, 0.1, 0.24, Math.PI / 2, 0, 0, 10),
-        ko(t, i, r, 0.302, 0.11, 0.02),
+        ko(t, i, r, 0.304, 0.11, 0.02),
         field.commander(t, i, false));
     },
     hullExtra: (t, i) => {
@@ -49508,6 +49513,7 @@ function fy(n, e, t) {
       wheelRadius: p,
       soldiers: [],
       labelHeight: 2.05,
+      boreRadius: r ? 0.032 : 0.026,
       barrelLength: v,
     }
   );
@@ -49588,6 +49594,7 @@ function XM(n, e) {
       wheelRadius: 0.105,
       soldiers: [],
       labelHeight: 2.2,
+      boreRadius: 0.048,
       barrelLength: g,
     }
   );
@@ -49663,6 +49670,7 @@ function vL(n, e) {
       wheelRadius: 0.1,
       soldiers: [],
       labelHeight: 2.12,
+      boreRadius: 0.044,
       barrelLength: 0.86,
     }
   );
@@ -50583,11 +50591,7 @@ class k1 {
             : m.side === 0
               ? Math.PI
               : 0;
-      b.body.scale.set(
-        0.82,
-        m.cls === "infantry" ? 0.82 : 0.93,
-        m.cls === "infantry" ? 0.82 : 1.07,
-      );
+      fitRig(b, m);
       b.labelHeight = m.cls === "infantry" ? 1.12 : 1.46;
       ((b.body.rotation.y = _), g.add(b.body));
       const w = this.geometry(new Qs(0.811, 0.855, 64));
@@ -52805,7 +52809,7 @@ class k1 {
       soundCues: [],
       unitDeathTime: new Map(),
       wreckVisibleFrom: new Map(),
-      modelScale: e.wego ? 0.24 : 0.44,
+      modelScale: fieldScale,
       wegoMovesByUnit: new Map(),
       wegoRotatesByUnit: new Map(),
       wegoObservedIntervals: new Map(),
@@ -54257,6 +54261,11 @@ class k1 {
     if (!this.fieldSurface) return;
     const dist = this.controls.getDistance(),
       low = this.inspecting || dist < 6;
+    // The large counters belong to the planning view. Keep scenery, crews
+    // and armour at field scale for the inspection camera.
+    if (this.inspecting && !this.cinema)
+      for (const u of this.unitVisuals.values())
+        u.root.scale.setScalar(fieldScale);
     field.updateSightline(this);
     const hidden = [];
     if (this.cinema?.directed || (low && !this.cinema)) {
@@ -54353,6 +54362,8 @@ class k1 {
         ? this.composer.render()
         : this.renderer.render(this.scene, this.camera));
     hidden.forEach((x) => (x.visible = true));
+    if (this.inspecting && !this.cinema)
+      for (const u of this.unitVisuals.values()) u.root.scale.setScalar(1);
   }
   resize(e, t) {
     ((this.camera.aspect = e / t),
@@ -65526,6 +65537,7 @@ class c8 {
       v.camera.position.copy(this.inspection.cam);
       v.controls.target.copy(this.inspection.target);
       v.inspecting = false;
+      v.controls.minDistance = this.inspection.minimum;
       v.controls.touches.ONE = ka.PAN;
       this.inspection = null;
       field.updateSightline(v);
@@ -65537,6 +65549,7 @@ class c8 {
     if (!units.length) return;
     if (!this.inspection)
       this.inspection = {
+        minimum: v.controls.minDistance,
         cam: v.camera.position.clone(),
         target: v.controls.target.clone(),
         unit: this.selectedId,
@@ -65549,13 +65562,17 @@ class c8 {
     v.controls.touches.ONE = ka.ROTATE;
     v.inspectedId = u.id;
     const angle = v.unitVisuals.get(u.id).body.rotation.y + 0.78;
-    const radius = Math.max(3.06, Math.min(6, 3.5 / v.camera.aspect));
-    v.setCameraPoseHex(lt(u.q, u.r), {
-      x: Math.sin(angle) * radius,
-      y: 1.045,
-      z: Math.cos(angle) * radius,
-    });
-    v.controls.target.y -= 0.15;
+    const radius =
+      Math.max(3.18, Math.min(7, 3.7 / v.camera.aspect)) * fieldScale;
+    v.controls.minDistance = 0.43;
+    const pos = v.unitVisuals.get(u.id).root.position;
+    v.focusTarget = null;
+    v.controls.target.copy(pos);
+    v.controls.target.y += (u.cls === "infantry" ? 0.24 : 0.38) * fieldScale;
+    v.camera.position.copy(v.controls.target);
+    v.camera.position.x += Math.sin(angle) * radius;
+    v.camera.position.z += Math.cos(angle) * radius;
+    v.camera.position.y += 0.65 * fieldScale;
     v.controls.update();
     this.hoverHex = null;
     this.hoverScreen = null;

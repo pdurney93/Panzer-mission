@@ -1,4 +1,4 @@
-"""Browser smoke checks for v16. Run with Python Playwright and Chromium installed."""
+"""Browser smoke checks for v17. Run with Python Playwright and Chromium installed."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -106,8 +106,24 @@ def exercise(page, url):
 
 
 def check_landscape(ev):
-    return ev("""()=>{
+    return ev("""async()=>{
       const engine=game.engine, map=v.landscape;
+      const {profiles,metre,worldMetre,bridgeClear}=await import('./field/scale.js');
+      for(const [id,{rig}] of v.unitVisuals){
+        const type=engine.getUnit(id).archetype;
+        if(!profiles[type]) continue;
+        const [length,width,overall]=profiles[type];
+        const hull=rig.suspension.children.find(o=>o.isMesh).geometry;
+        hull.computeBoundingBox();
+        const {min,max}=hull.boundingBox;
+        const forward=rig.turret.position.z+rig.gun.position.z+rig.muzzle.position.z-min.z;
+        if(Math.abs((max.z-min.z)/metre-length)>.001 ||
+           Math.abs((max.x-min.x)/metre-width)>.001 ||
+           Math.abs(forward/metre-overall)>.001)
+          throw Error("Vehicle scale mismatch "+type);
+        if(!rig.wheels.every(w=>w.scale.y===w.scale.z))
+          throw Error("Oval road wheel "+type);
+      }
       const bridges=engine.state.tiles.filter(tile=>tile.bridge);
       const positions=v.fieldSurface.geometry.attributes.position;
       for(let i=1;i<positions.count;i+=241){
@@ -145,6 +161,20 @@ def check_landscape(ev):
             throw Error("Movement leaves road or enters water at "+c.key);
           if(Math.abs(along)<c.half && (Math.abs(across)>.1 || Math.abs(point.y-c.y)>.002))
             throw Error("Vehicle misses deck at "+c.key);
+        }
+        // Allow for the back corners while the centre turns off the span.
+        for(let k=1;k<forward.path.length;k++){
+          const a=forward.path[k-1],b=forward.path[k];
+          const distance=Math.hypot(b.x-a.x,b.z-a.z);
+          if(distance<1e-6)continue;
+          const vx=(b.x-a.x)/distance,vz=(b.z-a.z)/distance;
+          for(const [length,width] of Object.values(profiles))
+            for(const side of [-1,1])for(const end of [-1,1])for(let j=0;j<=10;j++){
+              const x=a.x-c.x+(b.x-a.x)*j/10+worldMetre*.5*(vx*end*length+vz*side*width);
+              const z=a.z-c.z+(b.z-a.z)*j/10+worldMetre*.5*(vz*end*length-vx*side*width);
+              if(Math.abs(x*c.dx+z*c.dz)<c.half && Math.abs(x*c.dz-z*c.dx)>bridgeClear/2)
+                throw Error("Hull corner over curb "+c.key);
+            }
         }
         if(low>=-c.half||high<=c.half) throw Error("Both approaches on same bank");
       }

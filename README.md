@@ -1,8 +1,12 @@
-# Iron Front Command · v16
+# Iron Front Command · v17
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
-![Havel Gate, second turn on High, from the replay camera](docs/havel-gate-v16.jpg)
+![Sherman on a generated bridge at Havel Gate](docs/crossing-v17.jpg)
+
+## Vehicle and bridge proportions in v17
+
+The road, bridge and vehicles share one scale during inspection and replay. A centred Sherman leaves about 80 cm on each side between the tracks and curbs. See [vehicle dimensions, source drawings and approximations](SCALE.md). Press **V** or tap the eye to inspect a unit.
 
 ## Close views in v16
 
@@ -39,7 +43,7 @@ Both turn systems use the following maximum ranges. These are game balance value
 
 Use a scout to spot targets for longer-range weapons. The firing unit still needs a clear line of fire. In WEGO, a unit with a valid shot can fire from its current position. When necessary, the planner looks for a firing position that keeps some distance. Hybrid direct fire loses accuracy with distance.
 
-The planning map keeps large unit markers. WEGO replays show models at 24% of their planning size and sequential review uses 44%. Hex centres stay fixed. Terrain and vehicle sizes are stylized, with no fixed metres-per-hex conversion.
+The planning map keeps large unit markers. Both turn review modes and inspection show models at 24% of their planning size. Hex centres stay fixed. Terrain and vehicle sizes are stylized, with no fixed metres-per-hex conversion.
 
 ## Watch the end of a WEGO turn
 
@@ -56,7 +60,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v16.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v17.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -96,7 +100,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v16.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v17.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

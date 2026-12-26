@@ -47,9 +47,10 @@ export function landscape(points, nearest, baseHeight, noise) {
     for (const b of land) {
       const sign = Math.sign((b.x - p.x) * dx + (b.z - p.z) * dz) || 1;
       const at = (d) => ({ x: p.x + dx * d * sign, z: p.z + dz * d * sign });
-      const curve = [at(0), at(0.55), at(0.96)];
+      // Keep the longest hull straight until its rear clears the curb.
+      const curve = [at(0), at(0.55), at(1.12), at(1.34)];
       const a = curve.at(-1),
-        c = at(1.48);
+        c = at(1.56);
       for (let j = 1; j <= 12; j++) {
         const t = j / 12;
         const coord = (k) =>
@@ -78,9 +79,9 @@ export function landscape(points, nearest, baseHeight, noise) {
         v = z - c.z,
         along = Math.abs(c.dx * u + c.dz * v),
         side = Math.abs(c.dz * u - c.dx * v);
-      if (side > 0.93 || along > 1.88) continue;
+      if (side > 0.58 || along > 1.88) continue;
       const w =
-        (1 - smooth((side - 0.39) / 0.54)) *
+        (1 - smooth((side - 0.17) / 0.41)) *
         (1 - smooth((along - 1.24) / 0.64));
       // Raised earthen seats on both banks, free water below the span.
       y = between(
@@ -96,7 +97,7 @@ export function landscape(points, nearest, baseHeight, noise) {
       const u = x - c.x,
         v = z - c.z;
       if (
-        Math.abs(u * c.dz - v * c.dx) < 0.32 &&
+        Math.abs(u * c.dz - v * c.dx) < 0.14 &&
         Math.abs(u * c.dx + v * c.dz) <= c.half + 0.012
       )
         return c.y;
@@ -164,14 +165,14 @@ export function landscape(points, nearest, baseHeight, noise) {
     ctx.lineCap = ctx.lineJoin = "round";
     // R carries the soil mask, G the contact shadow, B the two compacted ruts.
     for (const [size, r, b] of [
-      [0.79, 29, 0],
-      [0.65, 102, 0],
-      [0.5, 182, 0],
-      [0.37, 232, 64],
-      [0.3, 255, 240],
-      [0.17, 239, 182],
-      [0.12, 180, 15],
-      [0.08, 123, 0],
+      [0.43, 29, 0],
+      [0.35, 102, 0],
+      [0.29, 182, 0],
+      [0.19, 232, 64],
+      [0.16, 255, 240],
+      [0.1, 239, 182],
+      [0.084, 180, 15],
+      [0.05, 123, 0],
     ]) {
       ctx.strokeStyle = "rgb(" + r + ",255," + b + ")";
       ctx.lineWidth = size;
