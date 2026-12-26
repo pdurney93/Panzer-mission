@@ -127,7 +127,9 @@ export function fieldKit({
     if (!v.occluders) return;
     const a = v.camera.position,
       b = v.controls.target;
-    const key = v.inspecting
+    const close =
+      v.inspecting || (v.cinema?.directed && v.controls.getDistance() < 6);
+    const key = close
       ? [a.x, a.y, a.z, b.x, b.y, b.z].map((x) => x.toFixed(3)).join("/")
       : "";
     if (key === v.cutawayKey) return;
@@ -142,7 +144,7 @@ export function fieldKit({
         const t = ((x - a.x) * dx + (z - a.z) * dz) / (span || 1);
         const side = Math.hypot(x - a.x - t * dx, z - a.z - t * dz);
         const obstructs =
-          v.inspecting &&
+          close &&
           t > -0.28 &&
           t < 1.11 &&
           side < 1.3 &&
@@ -207,6 +209,7 @@ export function fieldKit({
         y / (w || 1) + ripple * clamp(2 * (Math.hypot(p.x - x, p.z - z) - 0.49))
       );
     }
+    v.groundHeight = sample;
     const skyMat = new Basic({
       map: texture(v, "kloofendal"),
       side: DoubleSide,
@@ -460,8 +463,8 @@ export function fieldKit({
           ctx.ellipse(
             X + r * Math.cos(a),
             Y + r * Math.sin(a),
-            pine ? 3 : 4,
-            pine ? 12 : 6,
+            pine ? 6 : 4,
+            pine ? 16 : 6,
             a,
             0,
             tau,
@@ -500,14 +503,14 @@ export function fieldKit({
       const t = j / count,
         a = j * 2.4;
       const dist = pine ? 0.21 * (1 - t) + 0.035 : 0.205 * Math.sqrt(1 - t);
-      const w = pine ? 0.48 * (1 - t) + 0.11 : 0.65;
+      const w = pine ? 0.62 * (1 - t) + 0.16 : 0.65;
       const h = pine ? 0.53 * (1 - t) + 0.12 : 0.68;
       const card = new Plane(w, h);
-      card.rotateX(pine ? 1.28 - t * 0.59 : 0.47 + rand() * 0.97);
+      card.rotateX(pine ? 0.97 - t * 0.41 : 0.47 + rand() * 0.97);
       card.rotateY(a);
       card.translate(
         Math.sin(a) * dist,
-        (pine ? 0.34 : 0.56) + t * (pine ? 1.39 : 0.61),
+        (pine ? 0.32 : 0.56) + t * (pine ? 1.04 : 0.61),
         Math.cos(a) * dist,
       );
       const n = card.attributes.normal;

@@ -1,3 +1,5 @@
+import { syncEffects, stopEffects } from "../field/foley.js";
+import { planFilm, sampleFilm, frameFilm } from "../field/director.js";
 import {
   androidBack,
   installMapInput,
@@ -51189,12 +51191,11 @@ class k1 {
   refresh(e, t, i) {
     if (t === "title" || !this.fieldSurface) return;
     this.sceneDirty = true;
-    if (
-      ((this.hybridRules = e.state.combatModel !== "classic"),
-      this.setWeather(e.state.weather ?? "clear"),
-      this.cinema)
-    )
-      return;
+    // Fonts and UI may refresh after the engine has advanced to the next round.
+    // Keep the clip's own lighting and weather until playback ends.
+    if (this.cinema) return;
+    this.hybridRules = e.state.combatModel !== "classic";
+    this.setWeather(e.state.weather ?? "clear");
     const r = t === "title" || this.debugRevealAll;
     this.showAllHexes = r;
     const o = e.getVisibleHexes(0),
@@ -51341,7 +51342,7 @@ class k1 {
     this.buildProjectileEffects();
   }
   buildProjectileEffects() {
-    const e = this.geometry(new Li(0.09, 0.09, 0.5)),
+    const e = this.geometry(new Li(0.022, 0.022, 0.19)),
       t = new bi({ color: 16769955 });
     for (let o = 0; o < 96; o++) {
       const l = new Tt(e, t);
@@ -52272,13 +52273,62 @@ class k1 {
     for (const i of t.effects) {
       if (i.time > e) break;
       const r = e - i.time;
+      if (t.directed && i.kind === "muzzle" && r < 0.16) {
+        const a = 1 - r / 0.16;
+        this.fireLayer.push(
+          i.from.x,
+          i.from.y,
+          i.from.z,
+          1.12 * a + 0.3,
+          0,
+          4,
+          1.72,
+          0.35,
+          a,
+        );
+        this.fireLayer.push(
+          i.from.x,
+          i.from.y,
+          i.from.z,
+          0.57 * a,
+          0,
+          4,
+          3,
+          2,
+          a,
+        );
+      }
+      if (t.directed && i.kind === "explosion" && r < 0.63) {
+        for (let j = 0; j < 34; j++) {
+          const angle = j * 2.4 + i.seed;
+          const speed = (0.6 + wt(j, i.seed, 84) * 2.95) * i.scale;
+          const radius = speed * r;
+          const x = i.from.x + Math.cos(angle) * radius,
+            z = i.from.z + Math.sin(angle) * radius;
+          const y =
+            i.from.y + (wt(j, i.seed, 2) * 3.7 + 0.25) * r - 5.7 * r * r;
+          if (y < i.from.y - 0.39) continue;
+          this.fireLayer.pushScaled(
+            x,
+            y,
+            z,
+            0.027,
+            0.09,
+            -angle,
+            5,
+            2.15,
+            0.38,
+            1 - r / 0.63,
+          );
+        }
+      }
       i.kind === "explosion" && r < 5.4
         ? this.emitExplosionCloud(
             i.from.x,
-            i.from.y - 0.35,
+            i.from.y - (t.directed ? 0.03 : 0.35),
             i.from.z,
             r,
-            i.scale,
+            i.scale * (t.directed ? 0.79 : 1),
             i.seed,
           )
         : i.kind === "muzzle" &&
@@ -52770,9 +52820,11 @@ class k1 {
       this.setWeather(e.weather),
       this.precomputeCinemaTimelines(this.cinema, t),
       this.buildCinemaEffects(t),
+      (this.cinema.film = e.wego ? planFilm(this.cinema) : null),
+      (this.cinema.directed = !!this.cinema.film),
       this.clearEffectPools(),
       this.updateCinema(0),
-      r
+      this.cinema.film?.duration ?? r
     );
   }
   precomputeCinemaTimelines(e, t) {
@@ -52934,7 +52986,10 @@ class k1 {
   updateCinema(e) {
     const t = this.cinema;
     if (!t) return { label: "", progress: 1, finished: !0, sound: null };
-    const i = Math.max(0, Math.min(e, t.duration));
+    const duration = t.film?.duration ?? t.duration;
+    const clock = Math.max(0, Math.min(e, duration));
+    const frame = t.film ? sampleFilm(t.film, clock) : null;
+    const i = frame?.time ?? clock;
     this.applyCinemaPosesAndRigs(i);
     let r = 0;
     for (let d = 0; d < t.steps.length; d++) i >= t.steps[d].start && (r = d);
@@ -52943,7 +52998,9 @@ class k1 {
       u = `${r}`;
     this.updateReviewRouteLines(o, u, t);
     const h = this.syncCinemaEffects(i, t);
-    (this.applyCinemaCamera(o, l, i, t),
+    (t.directed
+      ? frameFilm(this, t, frame)
+      : this.applyCinemaCamera(o, l, i, t),
       (this.elapsed = i),
       this.applyAmbientClock(i));
     for (const [d, m] of this.unitVisuals) {
@@ -52969,8 +53026,8 @@ class k1 {
       (t.label = p),
       {
         label: p,
-        progress: t.duration > 0 ? i / t.duration : 1,
-        finished: i >= t.duration,
+        progress: duration > 0 ? clock / duration : 1,
+        finished: clock >= duration,
         sound: h,
       }
     );
@@ -53780,6 +53837,12 @@ class k1 {
     for (const h of t.effects) {
       if (e < h.time || e >= h.endTime) continue;
       const p = e - h.time;
+      // Film close-ups use the soft additive flash and shrapnel layers.
+      if (
+        t.directed &&
+        (h.kind === "muzzle" || h.kind === "blast" || h.kind === "tracer")
+      )
+        continue;
       if (h.kind === "muzzle") {
         if (p >= h.duration || o >= this.flashes.length) continue;
         const d = this.flashes[o++];
@@ -54167,7 +54230,7 @@ class k1 {
       low = this.inspecting || dist < 6;
     field.updateSightline(this);
     const hidden = [];
-    if (low && !this.cinema) {
+    if (this.cinema?.directed || (low && !this.cinema)) {
       const hide = (x) => {
         if (x?.visible) {
           x.visible = false;
@@ -66248,6 +66311,8 @@ class c8 {
       clips: this.clips.map((t) => this.clipSummary(t)).reverse(),
       cinema: this.playback
         ? {
+            hasFilm: !!this.view.cinema?.film,
+            directed: !!this.view.cinema?.directed,
             clipId: this.playback.clip.id,
             title: this.playback.clip.title,
             label: this.playback.label,
@@ -66426,6 +66491,7 @@ class c8 {
     (this.videoEncoder &&
       (this.videoEncoder.cancel(), (this.videoEncoder = null)),
       this.playback && ((this.playback.cancelled = !0), this.view.endCinema()),
+      stopEffects(this.playback),
       (this.playback = null),
       (this.videoState = {
         ...this.videoState,
@@ -66583,8 +66649,10 @@ class c8 {
     ((this.playbackDirty = !1),
       this.view.update(e.paused ? 0 : 1 / 60, this.engine, "playing", !0));
     const t = this.view.updateCinema(e.elapsed);
+    syncEffects(this.audio, e, this.view.cinema);
     ((e.label = t.label),
       t.sound &&
+        !this.view.cinema.film &&
         !e.paused &&
         this.audio.sfx(
           t.sound === "fire"
@@ -66609,10 +66677,31 @@ class c8 {
     const i = this.findPlayableClip(e);
     i && this.startPlayback(i, !0, t);
   }
+  seekReview(seconds) {
+    const p = this.playback,
+      c = this.view.cinema;
+    if (!p || p.recording || !c || !Number.isFinite(seconds)) return;
+    p.paused = true;
+    stopEffects(p);
+    p.elapsed = Math.max(0, Math.min(p.duration, seconds));
+    // Rebuild the one-shot audio cursor. The seek itself stays silent.
+    c.flags.clear();
+    p.label = this.view.updateCinema(p.elapsed).label;
+    this.playbackDirty = true;
+    this.emit();
+  }
+  toggleDirector() {
+    if (!this.playback || this.playback.recording || !this.view.cinema?.film)
+      return;
+    this.view.cinema.directed = !this.view.cinema.directed;
+    this.playbackDirty = true;
+    this.emit();
+  }
   togglePlaybackPause() {
     !this.playback ||
       this.playback.recording ||
       ((this.playback.paused = !this.playback.paused),
+      this.playback.paused && stopEffects(this.playback),
       (this.playback.lastTime = performance.now()),
       this.emit());
   }
@@ -66663,6 +66752,7 @@ class c8 {
     (e &&
       this.videoEncoder &&
       (this.videoEncoder.cancel(), (this.videoEncoder = null)),
+      stopEffects(this.playback),
       (this.playback = null),
       this.view.endCinema(),
       this.videoState.status === "recording" &&
@@ -67188,6 +67278,7 @@ class c8 {
         this.videoEncoder?.cancel(),
         (this.videoEncoder = null),
         this.playback && this.view.endCinema(),
+        stopEffects(this.playback),
         (this.playback = null),
         this.videoState.downloadUrl &&
           URL.revokeObjectURL(this.videoState.downloadUrl),
@@ -67992,6 +68083,7 @@ function f8() {
         children: [
           M.jsxs("div", {
             className: "hud-chrome" + (d.inspection ? " inspecting" : ""),
+            hidden: !!t.cinema,
             inert: t.modal !== null,
             children: [
               t.phase === "playing" &&
@@ -69908,11 +70000,25 @@ function f8() {
                     }),
                     M.jsx("div", {
                       className: "cinema-progress",
-                      children: M.jsx("i", {
-                        style: {
-                          width: `${Math.min(100, t.cinema.progress * 100)}%`,
-                        },
-                      }),
+                      children: !t.cinema.recording
+                        ? M.jsx("input", {
+                            type: "range",
+                            onKeyDown: (ev) => {
+                              if (ev.key !== "Escape") ev.stopPropagation();
+                            },
+                            min: 0,
+                            max: t.cinema.duration,
+                            step: 0.01,
+                            value: t.cinema.elapsed,
+                            "aria-label": "Seek replay",
+                            onChange: (ev) =>
+                              d.seekReview(ev.target.valueAsNumber),
+                          })
+                        : M.jsx("i", {
+                            style: {
+                              width: `${Math.min(100, t.cinema.progress * 100)}%`,
+                            },
+                          }),
                     }),
                     t.cinema.recording
                       ? M.jsxs("div", {
@@ -69958,6 +70064,14 @@ function f8() {
                                 "×",
                               ],
                             }),
+                            t.cinema.hasFilm &&
+                              M.jsx("button", {
+                                "data-testid": "switch-camera",
+                                onClick: () => d.toggleDirector(),
+                                children: t.cinema.directed
+                                  ? "Tactical view"
+                                  : "Cinematic view",
+                              }),
                             t.canRecordVideo &&
                               M.jsxs("button", {
                                 onClick: () => d.recordClip(t.cinema.clipId),
