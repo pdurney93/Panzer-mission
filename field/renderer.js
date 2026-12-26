@@ -147,7 +147,7 @@ export function fieldKit({
           close &&
           t > -0.28 &&
           t < 1.11 &&
-          side < 1.3 &&
+          side < (v.cinema?.directed ? 0.39 : 1.3) &&
           a.y + t * (b.y - a.y) < y + 2.55;
         const h = obstructs ? -140 : Math.fround(y);
         if (data[i * 16 + 13] !== h) {
@@ -210,6 +210,7 @@ export function fieldKit({
       );
     }
     v.groundHeight = sample;
+    v.terrainAt = (x, z) => nearest(x, z)?.t;
     const skyMat = new Basic({
       map: texture(v, "kloofendal"),
       side: DoubleSide,
@@ -319,7 +320,7 @@ export function fieldKit({
       vertexColors: true,
       roughness: 1,
     });
-    turf.map.repeat.set(width / 3.9, depth / 3.9);
+    turf.map.repeat.set(width / 2.6, depth / 2.6);
     turf.normalMap.repeat.copy(turf.map.repeat);
     turf.normalScale.set(0.42, 0.42);
     turf.onBeforeCompile = (shader) => {
@@ -536,6 +537,7 @@ export function fieldKit({
     let seed = 3886;
     const rnd = () => noise(seed++, 649, 3);
     function plant(x, z, s, pine = false, small = false, far = false) {
+      if (!far) s *= small ? 0.74 : 0.68;
       const y = far ? -0.18 : height(x, z) - 0.025,
         rot = rnd() * tau,
         c = palette[Math.floor(rnd() * (small ? 5 : 4))];
@@ -731,9 +733,9 @@ export function fieldKit({
     );
     const rail = new Parts();
     for (const X of [-0.53, 0, 0.53])
-      rail.box(0x5b462e, 0.044, 0.32, 0.044, X, 0.16, 0);
-    for (const Y of [0.14, 0.255])
-      rail.box(0x897053, 1.18, 0.046, 0.024, 0, Y, 0.028);
+      rail.box(0x5b462e, 0.021, 0.105, 0.021, X, 0.0525, 0);
+    for (const Y of [0.045, 0.087])
+      rail.box(0x897053, 1.18, 0.017, 0.014, 0, Y, 0.015);
     instances(
       v,
       merge(rail.geos, false),

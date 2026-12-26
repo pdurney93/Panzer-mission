@@ -64,35 +64,33 @@ export function planFilm(c) {
     clock += duration;
   }
   // Cut on first visual contact, so a newly spotted vehicle enters on the edit.
-  const lead = beats.map((b) =>
-    Math.max(
-      0,
-      b.time -
-        (b.options.some(
-          (o) =>
-            o.s.kind === "strike" &&
-            o.s.event.sourceVisible !== false &&
-            o.s.start === b.time,
-        )
-          ? 0
-          : 0.32),
-    ),
-  );
-  for (let i = 0; i < beats.length; i++) {
-    const b = beats[i];
+  const lead = beats.map((b, i) => {
     const score = (o) => o.weight - (last === o.id ? 12 : 0);
-    const best = b.options.sort((a, b) => score(b) - score(a))[0];
+    b.best = b.options.sort((a, b) => score(b) - score(a))[0];
+    last = b.best.id;
+    const { s, incoming } = b.best;
+    const previous = beats[i - 1]?.best.s;
+    const start =
+      s.start - (incoming && s.event.sourceVisible !== false ? 0 : 0.32);
+    // Allow the previous round to land before following a retreat.
+    const hold =
+      previous?.kind === "strike" ? previous.start + previous.impact + 0.18 : 0;
+    return Math.max(0, start, Math.min(hold, s.start));
+  });
+  for (let i = 0; i < beats.length; i++) {
+    const b = beats[i],
+      best = b.best;
     if (!i) add(0, lead[0], 2.4, "establish", best);
-    const end = lead[i + 1] ?? Math.min(c.duration, b.time + 1.82);
+    const end = lead[i + 1] ?? Math.min(c.duration, best.s.start + 1.82);
     const strike = best.s.kind === "strike";
     // Keep the impact and its immediate response in the same cut. Accelerate
     // empty intervals after the action without dropping any simulation time.
-    const active = Math.min(end, b.time + (strike ? 1.55 : 1.05));
+    const active = Math.min(end, best.s.start + (strike ? 1.12 : 1.05));
     const duration =
       (strike ? 3.1 : 2.25) + Math.min(0.55, (end - active) * 0.32);
     const kind = strike ? (best.incoming ? "impact" : "gun") : "track";
     add(lead[i], end, duration, kind, { ...best, active });
-    last = best.id;
+
     if (i === beats.length - 1) add(end, c.duration, 2.8, "withdraw", best);
   }
   return { shots, duration: clock };
@@ -110,82 +108,82 @@ export function sampleFilm(film, seconds) {
   return { shot, t, time };
 }
 
+// Retain strategic positions and distances. Compose a gun and a reverse angle
+// along the actual shot axis instead of pulling the opponents together.
 export function frameFilm(view, c, frame) {
   const { shot, t, time } = frame;
   const { s, id, index, kind } = shot;
-  const pos = c.currentPositions.get(id);
-  const target = pos.clone(),
-    camera = view.camera;
-  const infantry = c.baseUnits.get(id).cls === "infantry";
+  const camera = view.camera,
+    unit = c.modelScale;
   const axis = s.path.at(-1).clone().sub(s.path[0]);
   const heading = axis.lengthSq() > 0.001 ? Math.atan2(axis.x, axis.z) : 0.48;
   const side = index % 2 ? 1 : -1;
   const drift = t - 0.5;
-  let radius, height, angle;
-  target.y += infantry ? 0.39 : 0.45;
+  let subject = id,
+    radius,
+    height,
+    angle,
+    lead = 0;
+  const strike = kind === "gun" || kind === "impact";
+  const impact = time >= s.start + s.impact - 0.08;
+  const shooter = s.event.unitId,
+    victim = s.event.targetId;
+  const visible = (who) => view.unitVisuals.get(who)?.root.visible;
+  if (strike) {
+    if (!impact && s.event.sourceVisible !== false && visible(shooter))
+      subject = shooter;
+    else if (impact && visible(victim)) subject = victim;
+  }
+  const target = c.currentPositions.get(subject).clone();
+  const infantry = c.baseUnits.get(subject).cls === "infantry";
+  target.y += (infantry ? 0.39 : 0.47) * unit;
   switch (kind) {
     case "establish":
-      radius = 10.4 - t * 3;
-      height = 5.6 - t * 2.1;
-      angle = 2.38 + 0.24 * t;
+      radius = 4.45 - t * 2.35;
+      height = 2.65 - t * 1.6;
+      angle = heading + (shot.incoming ? 0 : Math.PI) + 0.36 - 0.16 * t;
       break;
     case "withdraw":
-      radius = 6 + 6 * t;
-      height = 2.6 + 7 * t;
-      angle = 2.9 - 0.33 * t;
+      radius = 1.45 + 4 * t;
+      height = 0.76 + 2.75 * t;
+      angle = 2.9 - 0.4 * t;
       break;
     case "track":
-      radius = infantry ? 2.65 : 3.12;
-      height = 0.45 + 0.18 * t;
+      radius = (infantry ? 3.35 : 3.92) * unit;
+      height = (0.82 + 0.31 * t) * unit;
       angle = heading + side * (1.08 + 0.46 * drift);
       break;
-    case "gun":
-      radius = 3.35 - 0.45 * t;
-      height = 0.83 - 0.37 * t;
-      angle = heading + side * (2.29 + 0.24 * drift);
-      target.x += Math.sin(heading) * 0.37;
-      target.z += Math.cos(heading) * 0.37;
-      break;
     default: {
-      const close = axis.lengthSq() > 0.1 && axis.lengthSq() < 9;
-      const crossing = c.wegoMovesByUnit
-        .get(id)
-        ?.some((m) => Math.abs(m.start - s.start) < 0.5);
-      radius = (close ? 4.05 : 3.48) - 0.44 * t;
-      height = (index % 3 === 1 ? 0.54 : 1.22) + 0.2 * t;
-      angle = heading + side * (1.18 + 0.27 * drift);
-      if (close && !crossing) target.addScaledVector(axis, -0.32);
-      // On loss of visual contact cut to the friendly survivor or wreck.
-      const ranges = c.wegoObservedIntervals.get(s.event.unitId);
-      const contact =
-        shot.incoming &&
-        s.event.sourceVisible !== false &&
-        ranges?.find(([from, to]) => from <= s.start && to >= s.start);
-      if (contact && time > contact[1]) {
-        target.copy(pos);
-        target.y += 0.45;
-        angle += 1.22;
-        radius = 3.15 + 0.35 * t;
-        height = 0.62;
+      const firing = subject === shooter && s.event.sourceVisible !== false;
+      const near = axis.lengthSq() < 0.01;
+      if (firing) {
+        // Offset to one side so the horizon and distant target stay visible.
+        radius = (4.85 - 0.39 * t) * unit;
+        height = (1.3 - 0.18 * t) * unit;
+        angle = heading + Math.PI - side * (0.31 + 0.09 * drift);
+        lead = 0.87;
+        target.y += 0.24 * unit;
+      } else {
+        radius = (4.1 - 0.62 * t) * unit;
+        height = (index % 3 === 1 ? 0.74 : 1.18) * unit;
+        angle = heading + side * (near ? 1.5 : 0.88 + 0.32 * drift);
+        lead = near ? 0 : -0.59;
       }
-      break;
+      const age = time - s.start - (firing ? s.muzzleAt : s.impact);
+      if (age >= 0) {
+        const a = Math.exp(-6 * age) * (firing ? 0.029 : 0.059) * unit;
+        target.x += a * Math.sin(age * 47);
+        target.y += a * Math.cos(age * 33);
+      }
     }
   }
-  // A timed, damped impulse gives the camera weight. No incremental easing
-  // or random offsets, so seeking to a frame gives exactly the same pose.
-  if (s.kind === "strike" && (kind === "impact" || kind === "gun")) {
-    const age = time - s.start - (shot.incoming ? s.impact : s.muzzleAt);
-    if (age >= 0) {
-      const a = Math.exp(-6 * age) * (shot.incoming ? 0.064 : 0.028);
-      target.x += a * Math.sin(age * 47);
-      target.y += a * Math.cos(age * 33);
-    }
-  }
+  target.x += Math.sin(heading) * lead * unit;
+  target.z += Math.cos(heading) * lead * unit;
   radius *= Math.max(1, Math.min(1.9, 1.35 / camera.aspect));
   const eye = camera.position.copy(target);
   eye.x += Math.sin(angle) * radius;
   eye.z += Math.cos(angle) * radius;
-  eye.y = Math.max(eye.y + height, view.groundHeight(eye.x, eye.z) + 0.42);
+  eye.y = Math.max(eye.y + height, view.filmGround(eye) + 0.42 * unit);
   view.controls.target.copy(target);
   camera.lookAt(target);
 }

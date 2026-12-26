@@ -17243,8 +17243,8 @@ const Ot = {
       method: "wheel",
       maxMovement: 7,
       maxAmmo: 10,
-      spotting: 4,
-      range: 1,
+      spotting: 6,
+      range: 3,
       initiative: 7,
       hardAttack: 4,
       softAttack: 5,
@@ -17259,8 +17259,8 @@ const Ot = {
       method: "wheel",
       maxMovement: 7,
       maxAmmo: 10,
-      spotting: 4,
-      range: 1,
+      spotting: 6,
+      range: 3,
       initiative: 7,
       hardAttack: 4,
       softAttack: 5,
@@ -17275,8 +17275,8 @@ const Ot = {
       method: "track",
       maxMovement: 5,
       maxAmmo: 11,
-      spotting: 2,
-      range: 1,
+      spotting: 4,
+      range: 4,
       initiative: 6,
       hardAttack: 9,
       softAttack: 7,
@@ -17291,8 +17291,8 @@ const Ot = {
       method: "track",
       maxMovement: 5,
       maxAmmo: 11,
-      spotting: 2,
-      range: 1,
+      spotting: 4,
+      range: 4,
       initiative: 6,
       hardAttack: 9,
       softAttack: 7,
@@ -17307,8 +17307,8 @@ const Ot = {
       method: "leg",
       maxMovement: 3,
       maxAmmo: 12,
-      spotting: 2,
-      range: 1,
+      spotting: 3,
+      range: 2,
       initiative: 4,
       hardAttack: 2,
       softAttack: 8,
@@ -17323,8 +17323,8 @@ const Ot = {
       method: "leg",
       maxMovement: 3,
       maxAmmo: 12,
-      spotting: 2,
-      range: 1,
+      spotting: 3,
+      range: 2,
       initiative: 4,
       hardAttack: 2,
       softAttack: 8,
@@ -17339,8 +17339,8 @@ const Ot = {
       method: "track",
       maxMovement: 4,
       maxAmmo: 10,
-      spotting: 2,
-      range: 1,
+      spotting: 4,
+      range: 5,
       initiative: 5,
       hardAttack: 12,
       softAttack: 3,
@@ -17355,8 +17355,8 @@ const Ot = {
       method: "leg",
       maxMovement: 2,
       maxAmmo: 10,
-      spotting: 2,
-      range: 1,
+      spotting: 4,
+      range: 5,
       initiative: 5,
       hardAttack: 12,
       softAttack: 3,
@@ -17372,7 +17372,7 @@ const Ot = {
       maxMovement: 3,
       maxAmmo: 9,
       spotting: 1,
-      range: 5,
+      range: 8,
       initiative: 2,
       hardAttack: 5,
       softAttack: 11,
@@ -17388,7 +17388,7 @@ const Ot = {
       maxMovement: 3,
       maxAmmo: 9,
       spotting: 1,
-      range: 4,
+      range: 7,
       initiative: 2,
       hardAttack: 5,
       softAttack: 11,
@@ -17403,8 +17403,8 @@ const Ot = {
       method: "track",
       maxMovement: 5,
       maxAmmo: 10,
-      spotting: 2,
-      range: 1,
+      spotting: 4,
+      range: 5,
       initiative: 7,
       hardAttack: 13,
       softAttack: 8,
@@ -17419,8 +17419,8 @@ const Ot = {
       method: "track",
       maxMovement: 4,
       maxAmmo: 10,
-      spotting: 2,
-      range: 1,
+      spotting: 4,
+      range: 5,
       initiative: 6,
       hardAttack: 12,
       softAttack: 8,
@@ -17435,8 +17435,8 @@ const Ot = {
       method: "leg",
       maxMovement: 3,
       maxAmmo: 10,
-      spotting: 2,
-      range: 1,
+      spotting: 3,
+      range: 2,
       initiative: 4,
       hardAttack: 2,
       softAttack: 7,
@@ -17981,7 +17981,11 @@ function D2(n, e) {
   return n.range;
 }
 function SS(n) {
-  return n.cls === "tank" || n.cls === "antiTank" ? 2 : 1;
+  // Reactions have a shorter acquisition window than deliberate shots.
+  return Math.min(
+    n.range,
+    n.cls === "tank" || n.cls === "antiTank" ? 3 : n.cls === "recon" ? 2 : 1,
+  );
 }
 function uo(n, e, t, i, r, o = !1) {
   const l = Ot[t],
@@ -18013,7 +18017,7 @@ function uo(n, e, t, i, r, o = !1) {
   let P = 1;
   if (!h) {
     let Ee = 0.86;
-    (u >= 3 ? (Ee -= 0.24) : u === 2 && (Ee -= 0.12),
+    (u >= 2 && (Ee -= Math.min(0.36, 0.12 * (u - 1))),
       n.movedThisTurn && (Ee -= n.cls === "infantry" ? 0.1 : 0.16),
       (Ee -= Math.min(8, n.suppression) * 0.025),
       (t === "forest" || t === "town") && (Ee -= 0.08),
@@ -18103,13 +18107,9 @@ function jy(n, e, t, i, r) {
   const u = n.getTileAt(t, i),
     h = n.getTileAt(r.q, r.r);
   if (!u || !h) return !1;
-  const p = ki[n.state.weather ?? "clear"].spottingPenalty,
-    d = Math.max(1, e.spotting - p);
-  return !(
-    l > d ||
-    !n.hasLineOfSight(o, r) ||
-    (h.type === "forest" && l > 1 && !(e.cls === "recon" && l <= d))
-  );
+  // Match resolution: a spotter can acquire the target for another unit.
+  // Every shooter still needs its own clear lane from the proposed hex.
+  return l > 0 && n.canSideSeeUnit(e.side, r) && n.hasLineOfSight(o, r);
 }
 function Eg(n, e, t, i, r) {
   if (!jy(n, e, i, r, t)) return 0;
@@ -18136,6 +18136,14 @@ function Eg(n, e, t, i, r) {
 }
 function Gy(n) {
   return U2(n, 1);
+}
+// Armour manoeuvres to a firing distance. Objectives still require occupation.
+function firingDistance(unit) {
+  return unit.cls === "tank" || unit.cls === "antiTank"
+    ? unit.range - 1
+    : unit.cls === "recon"
+      ? 2
+      : 1;
 }
 function U2(n, e) {
   if (n.state.status !== "active") return [];
@@ -18219,7 +18227,10 @@ function U2(n, e) {
         : t.push({ unitId: u.id, kind: "resupply" });
       continue;
     }
-    if (d) {
+    if (
+      d ||
+      (m && firingDistance(u) > 1 && ut(u, m) >= firingDistance(u) - 1)
+    ) {
       m && t.push({ unitId: u.id, kind: "attack", targetId: m.id });
       continue;
     }
@@ -18248,7 +18259,9 @@ function U2(n, e) {
             .sort((R, P) => ut(E, R) - ut(E, P))[0],
           U = r.length ? [...r].sort((R, P) => ut(E, R) - ut(E, P))[0] : void 0,
           O = U && ut(u, U) <= 8 ? U : (N ?? { q: u.anchorQ, r: u.anchorR });
-        ((D -= ut(E, O) * 1.3 * o), N && (D -= ut(E, N) * 0.35));
+        const gap = ut(E, O);
+        const cost = O === U ? Math.abs(gap - firingDistance(u)) : gap;
+        ((D -= cost * 1.3 * o), N && (D -= ut(E, N) * 0.35));
       }
       (S === h && (D += 0.65), D > w && ((w = D), (_ = S)));
     }
@@ -18373,6 +18386,14 @@ class Ir {
     );
     return (
       (t.state = HD(e)),
+      // Range and spotting were serialized as unit fields in earlier saves.
+      t.state.units.forEach((unit) => {
+        const spec = Vy[unit.archetype];
+        if (spec) {
+          unit.range = spec.range;
+          unit.spotting = spec.spotting;
+        }
+      }),
       t.state.weather || (t.state.weather = "clear"),
       t.rebuildIndex(),
       t.invalidateVision(),
@@ -47355,7 +47376,9 @@ function hy(n) {
   if (n.type === "strike") {
     const t = n.support || n.opportunity ? 0.16 : 0.14,
       i = n.support ? 0.62 : 0.5;
-    return { start: e, duration: i + 0.62, muzzleAt: t, impact: i };
+    // Each pulse resolves movement before fire. Give the rigs time to reach
+    // the firing hex before sampling the barrel and target positions.
+    return { start: e + 0.46, duration: i + 0.62, muzzleAt: t, impact: i };
   }
   if (n.type === "move") {
     const t = Math.max(1, (n.path?.length ?? 2) - 1),
@@ -48101,6 +48124,17 @@ class jM {
       (this.colors[g + 1] = u),
       (this.colors[g + 2] = h),
       (this.colors[g + 3] = p));
+  }
+  rescale(start, origin, scale) {
+    const a = this.offsets,
+      b = this.scaleRots;
+    for (let k = start; k < this.count; k++) {
+      a[k * 3] = origin.x + (a[k * 3] - origin.x) * scale;
+      a[k * 3 + 1] = origin.y + (a[k * 3 + 1] - origin.y) * scale;
+      a[k * 3 + 2] = origin.z + (a[k * 3 + 2] - origin.z) * scale;
+      b[k * 3] *= scale;
+      b[k * 3 + 1] *= scale;
+    }
   }
   pushScaled(e, t, i, r, o, l, u, h, p, d) {
     if (this.count >= this.max || d <= 0.002 || r <= 0 || o <= 0) return;
@@ -50473,18 +50507,18 @@ class k1 {
       l = [];
     for (const v of [-0.43, 0.43]) {
       l.push({
-        geo: new Li(0.05, 0.26, 2.26),
+        geo: new Li(0.026, 0.03, 2.26),
         color: 5130818,
         x: v,
-        y: 0.16,
+        y: 0.15,
         z: 0,
       });
       for (let b = -4; b <= 4; b++)
         l.push({
-          geo: new Li(0.045, 0.3, 0.045),
+          geo: new Li(0.028, 0.135, 0.028),
           color: 5130818,
           x: v,
-          y: 0.15,
+          y: 0.103,
           z: b * 0.25,
         });
     }
@@ -52268,11 +52302,13 @@ class k1 {
   emitCinemaAtmosphere(e, t) {
     for (const i of t.scorchMarks) {
       if (i.time > e) break;
-      this.scorchLayer.push(i.x, i.y, i.z, i.size, i.rot);
+      this.scorchLayer.push(i.x, i.y, i.z, i.size * t.modelScale, i.rot);
     }
     for (const i of t.effects) {
       if (i.time > e) break;
       const r = e - i.time;
+      const smokeStart = this.smokeLayer.count,
+        fireStart = this.fireLayer.count;
       if (t.directed && i.kind === "muzzle" && r < 0.16) {
         const a = 1 - r / 0.16;
         this.fireLayer.push(
@@ -52334,18 +52370,23 @@ class k1 {
         : i.kind === "muzzle" &&
           r < 2.4 &&
           this.emitMuzzleSmoke(i.from.x, i.from.y, i.from.z, r, i.seed || 1);
+      const fx = t.modelScale * (i.kind === "explosion" ? 1.4 : 1.1);
+      this.smokeLayer.rescale(smokeStart, i.from, fx);
+      this.fireLayer.rescale(fireStart, i.from, fx);
     }
     for (const [i, r] of this.unitVisuals) {
       const o = t.baseUnits.get(i);
       if (!o || !r.root.visible) continue;
       const l = t.unitDeathTime.get(i) ?? 1 / 0;
+      const smokeStart = this.smokeLayer.count,
+        fireStart = this.fireLayer.count;
       if (r.wreckApplied && e >= l) {
         const u = t.currentPositions.get(i) ?? r.root.position;
         (this.scorchLayer.push(
           u.x,
           u.y,
           u.z,
-          o.cls === "infantry" ? 0.74 : 1.1,
+          (o.cls === "infantry" ? 0.74 : 1.1) * t.modelScale,
           i * 1.7,
         ),
           this.emitWreckColumn(
@@ -52365,6 +52406,8 @@ class k1 {
         const u = t.currentPositions.get(i);
         u && this.emitDustTrail(u.x, u.y, u.z, t.unitYaws.get(i) ?? 0, e, i);
       }
+      this.smokeLayer.rescale(smokeStart, r.root.position, t.modelScale);
+      this.fireLayer.rescale(fireStart, r.root.position, t.modelScale);
     }
   }
   updateFlashLights(e) {
@@ -52381,11 +52424,21 @@ class k1 {
       if (
         (i
           ? r ||
-            (this.flashLightB.position.set(l.from.x, l.from.y + 1.2, l.from.z),
-            (this.flashLightB.intensity = h * h * 7),
+            (this.flashLightB.position.set(
+              l.from.x,
+              l.from.y + 1.2 * t.modelScale,
+              l.from.z,
+            ),
+            (this.flashLightB.intensity =
+              h * h * 7 * t.modelScale * t.modelScale),
             (r = !0))
-          : (this.flashLightA.position.set(l.from.x, l.from.y + 1.2, l.from.z),
-            (this.flashLightA.intensity = h * h * 8),
+          : (this.flashLightA.position.set(
+              l.from.x,
+              l.from.y + 1.2 * t.modelScale,
+              l.from.z,
+            ),
+            (this.flashLightA.intensity =
+              h * h * 8 * t.modelScale * t.modelScale),
             (i = !0)),
         i && r)
       )
@@ -52393,6 +52446,11 @@ class k1 {
     }
     (i || (this.flashLightA.intensity = 0),
       r || (this.flashLightB.intensity = 0));
+  }
+  filmGround(point) {
+    const tile = this.terrainAt(point.x, point.z);
+    if (tile?.bridge) return tile.height + 0.125;
+    return this.groundHeight(point.x, point.z);
   }
   worldForKey(e, t) {
     const i = t.getTile(e),
@@ -52791,12 +52849,15 @@ class k1 {
       soundCues: [],
       unitDeathTime: new Map(),
       wreckVisibleFrom: new Map(),
+      modelScale: e.wego ? 0.24 : 0.44,
       wegoMovesByUnit: new Map(),
       wegoRotatesByUnit: new Map(),
       wegoObservedIntervals: new Map(),
       wegoFocusByUnit: new Map(),
       scorchMarks: [],
     };
+    for (const visual of this.unitVisuals.values())
+      visual.root.scale.setScalar(this.cinema.modelScale);
     for (const g of o.keys())
       this.cinema.unitStrikePose.set(g, {
         hullYaw: 0,
@@ -52890,8 +52951,9 @@ class k1 {
         (e.wegoObservedIntervals.has(d) || e.wegoObservedIntervals.set(d, []),
           e.wegoObservedIntervals.get(d).push([m, g]));
       };
-      for (const d of e.clip.events) {
-        const m = hy(d);
+      for (const m of e.steps) {
+        const d = m.event;
+        if (!d) continue;
         if (
           (d.unitId !== void 0 &&
             e.baseUnits.get(d.unitId)?.side === 1 &&
@@ -53009,7 +53071,7 @@ class k1 {
       m.label.visible = m.root.visible && !m.wreckApplied;
       const v = this.camera.position.distanceTo(g),
         b = Math.max(0.8, Math.min(2.1, v * 0.036));
-      m.label.scale.set(b, b * 0.43, 1);
+      m.label.scale.set(b / t.modelScale, (b * 0.43) / t.modelScale, 1);
     }
     for (const [, d] of this.objectiveVisuals) {
       const m = d.label.parent?.position;
@@ -53538,6 +53600,9 @@ class k1 {
       const p = this.unitVisuals.get(u),
         d = t.currentPositions.get(u);
       if (!p || !d) continue;
+      // The planning markers sit on nominal tile heights. Smaller film
+      // models need to follow the actual surface throughout each move.
+      d.y = this.filmGround(d);
       p.root.position.copy(d);
       const m = t.unitDeathTime.get(u) ?? 1 / 0;
       if (e >= m) {
@@ -53584,7 +53649,9 @@ class k1 {
       (this.resetRigPose(m),
         (p.body.rotation.y =
           t.unitYaws.get(u) ?? (h.side === 0 ? Math.PI : 0)));
-      const g = (t.unitTotalDist.get(u) ?? 0) / Math.max(0.05, m.wheelRadius);
+      const g =
+        (t.unitTotalDist.get(u) ?? 0) /
+        (Math.max(0.05, m.wheelRadius) * t.modelScale);
       for (const w of m.wheels) w.rotation.x = g;
       const v = t.unitMoveInfo.get(u);
       v &&
@@ -53686,12 +53753,13 @@ class k1 {
           b = u.event.to
             ? this.worldForKey(u.event.to, e)
             : (u.path[u.path.length - 1] ?? u.path[0]);
+        if (t.clip.wego) b.y = this.filmGround(b);
         if (u.event.sourceVisible !== !1) {
           const w =
               g && g.root.visible
                 ? g.rig.muzzles.map((E) => E.getWorldPosition(new B()))
-                : [u.path[0].clone().add(new B(0, 0.8, 0))],
-            S = b.clone().add(new B(0, 0.52, 0));
+                : [u.path[0].clone().add(new B(0, 0.8 * t.modelScale, 0))],
+            S = b.clone().add(new B(0, 0.52 * t.modelScale, 0));
           for (const E of w.slice(0, 4))
             i.push({
               kind: "muzzle",
@@ -53748,7 +53816,7 @@ class k1 {
               time: d,
               endTime: d + E,
               duration: E,
-              arc: 0.4,
+              arc: 0.4 * t.modelScale,
               from: w[0].clone(),
               to: S.clone(),
               count: 0,
@@ -53776,7 +53844,7 @@ class k1 {
             key: `fx:${u.start.toFixed(3)}:fire`,
           });
         }
-        const _ = b.clone().add(new B(0, 0.45, 0));
+        const _ = b.clone().add(new B(0, 0.45 * t.modelScale, 0));
         (l(
           m,
           _,
@@ -53850,7 +53918,7 @@ class k1 {
           (d.life = Math.max(0.001, h.endTime - e)),
           (d.maxLife = h.duration),
           d.mesh.scale.setScalar(
-            Math.max(0.2, 0.5 + (1 - p / h.duration) * 1.2),
+            Math.max(0.2, 0.5 + (1 - p / h.duration) * 1.2) * t.modelScale,
           ),
           (d.mesh.visible = !0));
       } else if (h.kind === "shell") {
@@ -53862,6 +53930,7 @@ class k1 {
           (d.arc = h.arc),
           (d.maxLife = h.duration),
           (d.life = Math.max(0, h.duration - p)),
+          d.mesh.scale.setScalar(Math.sqrt(t.modelScale)),
           d.mesh.position.lerpVectors(h.from, h.to, m),
           (d.mesh.position.y += Math.sin(m * Math.PI) * h.arc));
         const g = Math.min(1, m + 0.03),
@@ -53887,7 +53956,7 @@ class k1 {
         const d = this.blasts[l++],
           m = Math.max(0, Math.min(1, p / 0.7));
         (d.mesh.position.copy(h.from),
-          d.mesh.scale.setScalar((0.6 + m * 3.2) * h.scale * 0.65),
+          d.mesh.scale.setScalar((0.6 + m * 3.2) * h.scale * 0.65 * t.modelScale),
           (d.material.opacity = (1 - m) * 0.75),
           (d.life = Math.max(0, 0.7 - p)),
           (d.maxLife = 0.7),
@@ -54204,8 +54273,10 @@ class k1 {
         this.clearEffectPools(),
         this.hideCinemaRouteLines(),
         this.clearAnimations());
+      for (const p of this.projectiles) p.mesh.scale.setScalar(1);
       for (const t of this.unitVisuals.values())
-        (this.setVisualWreckState(t, !1),
+        (t.root.scale.setScalar(1),
+          this.setVisualWreckState(t, !1),
           this.resetRigPose(t.rig),
           (t.body.rotation.y = t.restYaw),
           (t.liveTurretYaw = 0),
@@ -54289,7 +54360,10 @@ class k1 {
     this.sun.shadow.normalBias = low ? 0.004 : 0.013;
     this.sun.shadow.bias = low ? -0.00009 : -0.00022;
     if (this.sun.castShadow) {
-      const radius = Math.max(6, Math.min(35, dist * 0.83));
+      const radius = Math.max(
+        this.cinema?.directed ? 2.7 : 6,
+        Math.min(35, dist * 0.83),
+      );
       const sc = this.sun.shadow.camera;
       if (radius !== sc.right) {
         sc.left = sc.bottom = -radius;
@@ -54552,7 +54626,9 @@ function AL(n, e) {
           .sort((E, T) => ut(d, E) - ut(d, T))[0],
         w = [...r].sort((E, T) => ut(e, E) - ut(e, T))[0],
         S = w && ut(e, w) <= 7 ? w : (_ ?? { q: e.anchorQ, r: e.anchorR });
-      ((v -= ut(d, S) * 1.35 * h), S === _ && (v -= ut(d, S) * 0.7));
+      const gap = ut(d, S);
+      ((v -= (S === w ? Math.abs(gap - firingDistance(e)) : gap) * 1.35 * h),
+        S === _ && (v -= gap * 0.7));
     }
     ((v += p === t ? 0.7 : 0), v > u && ((u = v), (l = p)));
   }
@@ -54611,6 +54687,7 @@ function eT(n, e) {
     }
     return { events: i, summary: r };
   }
+  if (firingDistance(t) > 1 && o(l)) return { events: i, summary: r };
   const u = AL(n, t);
   if (u !== lt(t.q, t.r) && t.movementLeft > 0) {
     const h = n.executeMove(t.id, u);
@@ -65693,7 +65770,10 @@ class c8 {
         const _ = this.engine.getTile(v);
         if (!_) continue;
         const w = Ot[_.type].defense,
-          S = -b.cost * 2 + w * 0.8;
+          S =
+            -b.cost * 2 +
+            w * 0.8 -
+            Math.max(0, firingDistance(i) - ut(_, r)) * 2.3;
         jy(this.engine, i, _.q, _.r, r) && S > h && ((h = S), (u = v));
         const E = -ut(_, r) * 3 - b.cost * 0.6 + w * 0.7;
         E > d && ((d = E), (p = v));
@@ -67674,7 +67754,7 @@ function WT() {
               M.jsx("b", { children: "R" }),
               " / ",
               M.jsx("b", { children: "Turn 60°" }),
-              " (Shift+R reverses) for 1 MP. The ground arc on your selected unit shows its nose. Front plate covers the nose sector, side plates the four side hexes, rear plate the hex behind. Direct-fire range follows PG hex ranges; penetration drops with range, and tank/AT opportunity fire reaches up to 2 hexes.",
+              " (Shift+R reverses) for 1 MP. The ground arc on your selected unit shows its nose. Front plate covers the nose sector, side plates the four side hexes, rear plate the hex behind. Infantry fires up to 2 hexes, recon 3, standard tanks 4, heavy tanks and anti-tank guns 5. Artillery reaches 7–8. A friendly spotter can acquire targets beyond the shooter's own view. Terrain can still block fire.",
             ],
           }),
           M.jsxs("p", {
@@ -67696,7 +67776,7 @@ function WT() {
               M.jsx("b", { children: "Line of sight & opportunity fire:" }),
               " intermediate forests (weight 1) plus hills and towns (weight 2) block sight and fire at cumulative weight 3 (mountains always block). Enemy tanks, AT guns, recon, and infantry with LOS and ammo make one ",
               M.jsx("b", { children: "opportunity fire" }),
-              " shot per round at moving units in range (up to 2 hexes for tanks and AT guns, 1 hex for infantry/recon) — potentially halting them mid-advance. Unseen firing positions stay hidden; you see their impact, not their muzzle flash.",
+              " shot per round at moving units in range (up to 3 hexes for tanks and AT guns, 2 for recon, 1 for infantry) — potentially halting them mid-advance. Unseen firing positions stay hidden; you see their impact, not their muzzle flash.",
             ],
           }),
         ],

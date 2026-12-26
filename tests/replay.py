@@ -38,6 +38,7 @@ def run(page, url, output, work):
         dbg.watchTurnReview();
         window.c=v.cinema;
         await Promise.all(v.battlefieldTextures.map(t=>t.userData.pending?.decode?.()));
+        v.sun.shadow.mapSize.set(1024,1024);
         v.resize(1280,576);
         v.setQuality("high");
         v.resize(1280,576);
@@ -49,6 +50,51 @@ def run(page, url, output, work):
     assert ev("c.steps.some(s=>s.kind==='strike' && s.event.sourceVisible===false)")
     assert ev("""c.steps.filter(s=>s.kind==='strike' && s.event.sourceVisible===false)
         .every(s=>s.path[0].distanceTo(s.path[1])===0)""")
+    ev("""()=>{
+        // Include gun barrels and tracks in the footprint. Use the widest
+        // radius so the check holds even for two tanks facing one another.
+        const radius=id=>{
+          const {root,body}=v.unitVisuals.get(id);
+          const point=root.position.clone();
+          let extent=0;
+          body.traverse(mesh=>{
+            const xyz=mesh.geometry?.attributes.position;
+            if(!xyz) return;
+            for(let i=0;i<xyz.count;i++){
+              point.fromBufferAttribute(xyz,i).applyMatrix4(mesh.matrixWorld);
+              extent=Math.max(extent,Math.hypot(point.x-root.position.x,point.z-root.position.z));
+            }
+          });
+          return extent;
+        };
+        let count=0, clearance=null;
+        for(const s of c.steps){
+          if(s.kind!=="strike" || s.event.sourceVisible===false) continue;
+          const {unitId, targetId, from, to}=s.event;
+          const [q,r]=from.split(",").map(Number), [x,y]=to.split(",").map(Number);
+          const distance=Math.max(Math.abs(q-x),Math.abs(r-y),Math.abs(q+r-x-y));
+          if(distance>c.baseUnits.get(unitId).range) throw Error("Out of range shot");
+          if(distance<3) continue;
+          count++;
+          v.applyCinemaPosesAndRigs(s.start+s.muzzleAt);
+          const gun=v.unitVisuals.get(unitId).root, target=v.unitVisuals.get(targetId).root;
+          if(gun.scale.x>.3 || gun.position.distanceTo(target.position)<5)
+            throw Error("Oversized models or collapsed firing distance");
+          if(clearance===null && [unitId,targetId].every(id=>c.baseUnits.get(id).cls==="tank")){
+            const dx=gun.position.x-target.position.x, dz=gun.position.z-target.position.z;
+            const step=Math.hypot(dx,dz)/distance;
+            clearance=1-(radius(unitId)+radius(targetId))/step;
+            if(!(clearance>.5 && clearance<1)) throw Error("Insufficient space in adjacent hexes");
+          }
+          for(const [actor, point] of [[gun,s.path[0]],[target,s.path.at(-1)]]){
+            const p=actor.position;
+            if(Math.hypot(p.x-point.x,p.z-point.z)>.01)
+              throw Error("Firing before move completed for "+unitId+" vs "+targetId);
+          }
+        }
+        if(clearance===null || count<2) throw Error("Missing long-range engagements");
+    }""")
+    print("PASS  Firing distances, adjacent tank clearance and arrival before firing", flush=True)
     duration = ev("c.film.duration")
     count = math.ceil(duration*FPS)
     assert ev("""async () => {
@@ -96,8 +142,41 @@ def run(page, url, output, work):
     assert ev("c.directed")
     page.get_by_test_id("skip-cinema").tap()
     assert ev("v.cinema===null && saved===JSON.stringify(dbg.getState())")
+    assert ev("Array.from(v.unitVisuals.values()).every(u=>u.root.scale.x===1)")
+    check_range(ev)
     assert not errors, errors
     print("PASS  Touch scrub, view switch, skip and unchanged battle state", flush=True)
+
+
+def check_range(ev):
+    ev("""()=>{
+        const [q,r]=dbg.stageWegoSkirmish().centreKey.split(",").map(Number);
+        const engine=game.engine;
+        const oldSave=structuredClone(engine.state);
+        Object.assign(oldSave.units.find(u=>u.id===1), {range:1,spotting:2});
+        const restored=engine.constructor.fromSaved(oldSave).getUnit(1);
+        if(restored.range!==4 || restored.spotting!==4) throw Error("Old save retained obsolete ranges");
+        const gun=engine.getUnit(1), target=engine.getUnit(12), scout=engine.getUnit(0);
+        for(const u of engine.state.units) u.strength=0;
+        Object.assign(gun,{q:q-2,r,strength:10,spotting:2});
+        Object.assign(target,{q:q+2,r,strength:10});
+        const canFire=()=>engine.canWegoFireAt(gun,target);
+        const reason=()=>engine.attackBlockReason(gun.id,target.id);
+        engine.refreshVision(0);
+        if(canFire()) throw Error("Unspotted target");
+        Object.assign(scout,{q:q+1,r:r+1,strength:10});
+        engine.refreshVision(0);
+        if(!canFire() || reason()!==null || !dbg.plotWegoAttack(1,12).ok ||
+           dbg.getWegoOrders()[0]?.kind!=="attack") throw Error("Expected fire without advancing");
+        target.q++;
+        engine.refreshVision(0);
+        if(canFire() || !reason()?.startsWith("Out of range")) throw Error("Shot beyond range");
+        target.q--;
+        engine.getTileAt(q,r).type="mountain";
+        engine.refreshVision(0);
+        if(canFire() || !reason()?.startsWith("Line of fire blocked")) throw Error("Obstructed shot");
+    }""")
+    print("PASS  Save upgrade, shared spotting, maximum range and blocked fire", flush=True)
 
 
 def encode(work,output):
