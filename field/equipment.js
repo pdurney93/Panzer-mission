@@ -1009,6 +1009,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     }
     finish(mat);
     finish(uniform);
+    return { paint, grit };
   }
   return { crew, leg, infantry, rifle, fit, weatherSteel };
 }

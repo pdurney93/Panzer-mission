@@ -1,3 +1,4 @@
+import { grove } from "./grove.js";
 import { undergrowth } from "./undergrowth.js";
 import { equipment } from "./equipment.js";
 import { vegetation } from "./vegetation.js";
@@ -373,8 +374,16 @@ export function fieldKit({
         vec3 flecks=texture2D(litter,closeUV*3.1).rgb;
         vec3 leaves=texture2D(litter,uv0*2.24).rgb;
         grass=mix(grass,blade*vec3(.42,.66,.45),.56)*(.44+texture2D(worn,uv0*.078).g*2.5);
+        // Long bands of pasture and stubble at field scale, with
+        // smaller variations in growth and exposed soil within each run.
+        vec2 rows=mat2(.971,.238,-.238,.971)*uv0;
+        float growth=texture2D(worn,rows*vec2(.032,.118)).r;
+        float strip=smoothstep(.087,.21,growth+.04*sin(rows.y*4.+path.r));
+        float furrow=.97+.03*sin(rows.y*62.+.46*sin(rows.x*1.8));
+        grass=mix(grass*vec3(.48,.56,.53),grass*vec3(.83,.72,.6)*furrow,strip);
+        grass*=.75+1.63*texture2D(meadow,uv0*vec2(.11,.32)).g;
         vec3 col=mix(grass,texture2D(rock,uv0*1.8).rgb*vec3(.60,.54,.48),smoothstep(.24,1.,ground.r+.9*(dry.r-.17))*.68);
-        col=mix(col,mix(texture2D(leaf,uv0*1.31).rgb,leaves*.82,.55),ground.g*.93);
+        col=mix(col,mix(texture2D(leaf,uv0*1.31).rgb,leaves*.66,.55),ground.g*.89);
         float bank=1.-smoothstep(.115,.2,fieldY+.09*(path.g-.18));
         float road=smoothstep(.16,.94,route.r+path.r*.45+blade.g*.62-.22);
         float rut=smoothstep(.13,.96,route.b+.74*(leaves.g-.21)+.95*(mud.g-.13)+.62*(flecks.r-.24));
@@ -384,7 +393,7 @@ export function fieldKit({
         vec3 earth=mix(path*vec3(.97,.8,.68),mud*1.32,clamp(.66+.61*route.b+.44*bank,0.,1.));
         earth=mix(earth,leaves*vec3(.73,.78,.73),.26+.28*bank);
         col=mix(col,earth*vec3(.54,.47,.43)*(1.-.39*wet),exposed);
-        col*=clamp(.45+flecks.r*2.75,.38,1.63);
+        col*=clamp(.47+flecks.r*2.42,.38,1.48);
         col*=.72+1.5*blade.g;
         diffuseColor.rgb=col*route.g*mix(vec3(.33,.4,.41),vec3(1.),ground.b);
       `,
@@ -491,7 +500,9 @@ export function fieldKit({
     biome.needsUpdate = true;
   }
   function decorate(v, points, height, shade) {
-    const pines = [],
+    const plants = grove(Buffer, Attribute),
+      ferns = [],
+      pines = [],
       oaks = [],
       shrubs = [],
       stones = [],
@@ -553,7 +564,7 @@ export function fieldKit({
               c: rnd() < 0.5 ? 0xffda8a : 0xe3e89d,
             });
           } else if (rnd() < 0.55) {
-            const s = 0.028 + rnd() * 0.079;
+            const s = 0.031 + rnd() * 0.095;
             stones.push({
               x: X,
               y: y - 0.015,
@@ -599,7 +610,7 @@ export function fieldKit({
             rad = mountain ? rnd() * 0.87 : 0.69 + rnd() * 0.27;
           const X = x + Math.cos(a) * rad,
             Z = z + Math.sin(a) * rad,
-            s = (0.19 + rnd() * 0.23) * (mountain ? 2.4 : 0.73);
+            s = (0.126 + rnd() * 0.191) * (mountain ? 2.4 : 0.73);
           if (
             v.landscape.nearRoute(X, Z, 0.43) ||
             v.landscape.nearLot(X, Z, 0.15)
@@ -610,7 +621,7 @@ export function fieldKit({
             z: Z,
             y: height(X, Z) - s * 0.1,
             w: s,
-            h: s * (0.5 + rnd() * 0.65),
+            h: s * (0.77 + rnd() * 0.72),
             d: s * 0.81,
             rot: a,
             c: 0xaea799,
@@ -666,19 +677,72 @@ export function fieldKit({
         )
           continue;
         const scale =
-          (0.26 + rnd() * 0.37) *
+          (0.38 + rnd() * 0.52) *
           (d < 0.37 ? 0.46 : 1) *
           (t.type === "forest" ? 0.66 : 1);
         grass.push({
           x: X,
           z: Z,
-          y: y - 0.007,
-          w: 0.46 + rnd() * 0.42,
+          y: y - 0.003,
+          w: 0.61 + rnd() * 0.54,
           d: 0.56,
           h: scale,
           rot: a,
-          c: rnd() < 0.3 ? 0xffde98 : 0xf7ffd7,
+          c: rnd() < 0.3 ? 0xcfb87b : 0xdde2b1,
         });
+      }
+    }
+    // Field boundaries cross tile seams. Leave gates at roads, runs of
+    // open ground and room around every potential unit position.
+    const landTypes = new Map(points.map(({ t }) => [t.key, t.type]));
+    for (const { t, x, z } of points) {
+      seed = Math.floor(noise(t.q, t.r, 872) * 1e8);
+      const forest = t.type === "forest";
+      if (forest || t.type === "river" || t.type === "hills") {
+        for (let j = 0; j < (forest ? 62 : 24); j++) {
+          const a = rnd() * tau,
+            r = 0.21 + rnd() * 0.92;
+          const X = x + Math.cos(a) * r,
+            Z = z + Math.sin(a) * r,
+            y = height(X, Z);
+          if (
+            y < 0.119 ||
+            v.landscape.nearRoute(X, Z, 0.22) ||
+            v.landscape.nearLot(X, Z, 0.08)
+          )
+            continue;
+          const s = 0.4 + 1.26 * rnd();
+          ferns.push({
+            x: X,
+            z: Z,
+            y: y - 0.003,
+            rot: tau * rnd(),
+            s,
+            c: rnd() < 0.47 ? 0xa59a63 : 0x9d9959,
+          });
+        }
+      }
+      if (t.type !== "clear" || t.road || rnd() > 0.235) continue;
+      const a = rnd() < 0.51 ? 0.24 : 1.811;
+      const off = 0.77 + 0.24 * rnd();
+      for (let j = -11; j <= 11; j++) {
+        const d = j * 0.137;
+        const w = off + Math.sin(d * 4) * 0.047 + rnd() * 0.09;
+        const X = x + d * Math.cos(a) + w * Math.sin(a),
+          Z = z - d * Math.sin(a) + w * Math.cos(a);
+        const { q, r } = axial(X, Z);
+        if (!["clear", "hills", "forest"].includes(landTypes.get(q + "," + r)))
+          continue;
+        const ctr = world(q, r);
+        if (Math.hypot(X - ctr.x, Z - ctr.z) < 0.45 || rnd() < 0.12) continue;
+        const tree = rnd() < 0.068;
+        plant(
+          X,
+          Z,
+          tree ? 0.45 + rnd() * 0.47 : 0.31 + rnd() * 0.37,
+          false,
+          !tree,
+        );
       }
     }
     for (let i = 0; i < 190; i++) {
@@ -695,7 +759,7 @@ export function fieldKit({
     }
     vegetation(
       v,
-      { oaks, pines, shrubs, grass, reeds },
+      { oaks, pines, shrubs, grass, reeds, ferns, grove: plants },
       {
         Parts,
         Cylinder,
@@ -720,26 +784,40 @@ export function fieldKit({
       handheld,
       nearestTile: (x, z) => axial(x, z),
     });
-    const stone = new GeometrySphere(0.6, handheld ? 6 : 9, handheld ? 5 : 7),
-      sp = stone.attributes.position;
-    for (let i = 0; i < sp.count; i++) {
-      const x = sp.getX(i),
-        y = sp.getY(i),
-        z = sp.getZ(i);
-      sp.setXYZ(
-        i,
-        x + 0.097 * Math.sin(z * 11 + y * 7),
-        y + 0.069 * Math.sin(14 * x + z * 9),
-        z + 0.08 * Math.sin(x * 11 + y * 5),
+    if (plants) {
+      const mat = v.material({
+        map: texture(v, "rock_moss_set_01"),
+        roughness: 1,
+      });
+      for (const [j, name] of ["rockA", "rockB"].entries())
+        instances(
+          v,
+          plants.mesh(name),
+          mat,
+          stones.filter((s, i) => i % 2 === j),
+        );
+    } else {
+      const stone = new GeometrySphere(0.6, handheld ? 6 : 9, handheld ? 5 : 7),
+        sp = stone.attributes.position;
+      for (let i = 0; i < sp.count; i++) {
+        const x = sp.getX(i),
+          y = sp.getY(i),
+          z = sp.getZ(i);
+        sp.setXYZ(
+          i,
+          x + 0.097 * Math.sin(z * 11 + y * 7),
+          y + 0.069 * Math.sin(14 * x + z * 9),
+          z + 0.08 * Math.sin(x * 11 + y * 5),
+        );
+      }
+      stone.computeVertexNormals();
+      instances(
+        v,
+        stone,
+        v.material({ map: texture(v, "aerial_rocks_02_diff"), roughness: 1 }),
+        stones,
       );
     }
-    stone.computeVertexNormals();
-    instances(
-      v,
-      stone,
-      v.material({ map: texture(v, "aerial_rocks_02_diff"), roughness: 1 }),
-      stones,
-    );
     const rail = new Parts();
     for (const X of [-0.53, 0, 0.53])
       rail.box(0x5b462e, 0.021, 0.105, 0.021, X, 0.0525, 0);

@@ -47,7 +47,7 @@ export const lens = {
        contact+=horizon(px*axis/size,z,px*unit,.095);
        axis=rotate*axis;
      }
-     float blur=clamp(abs(1.-focus/z)-.22,0.,1.3)*size.y*.00193;
+     float blur=clamp(abs(1.-focus/z)-.22,0.,1.3)*size.y*.00084;
      if(blur>.28){
        vec3 sum=rgb;
        float weight=1.;
@@ -61,8 +61,12 @@ export const lens = {
        rgb=sum/weight;
      }
      rgb*=max(.45,1.-.095*contact*(1.-smoothstep(1.6,3.9,z)));
-     rgb+=vec3(.011,.009,.007)*smoothstep(0.,3.,z);
+     rgb+=vec3(.005,.005,.004)*smoothstep(0.,3.,z);
    }
+   // Keep a non-finite sample at the edge of a subpixel branch from
+   // propagating to neighbouring pixels through the bloom pyramid.
+   if(any(isnan(rgb))||any(isinf(rgb))) rgb=vec3(.032,.029,.018);
+   rgb=clamp(rgb,vec3(0.),vec3(16.));
    gl_FragColor=vec4(rgb,1.);
  }
  `,
@@ -86,15 +90,15 @@ export const finish = {
    vec2 tangent=px*clamp(edge/(min(abs(edge.x),abs(edge.y))+.055),-4.,4.);
    vec3 mid=(texture2D(tDiffuse,vUv+tangent*.28).rgb+texture2D(tDiffuse,vUv-tangent*.28).rgb)*.5;
    float mask=smoothstep(.115,.32,length(edge));
-   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*.157*(1.-mask);
+   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*.119*(1.-mask);
    float l=luma(c);
    c=mix(vec3(l),c,.94-.09*film);
    c=clamp((c-.35)*1.065+.35,0.,1.);
-   c+=vec3(.015,.012,.012)+vec3(.013,.006,-.012)*l;
+   c+=vec3(.015,.012,.012)+vec3(.003,.002,-.001)*l;
    float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
    vec2 r=vUv-.5;
    c*=1.-(.11+.11*film)*smoothstep(.12,.58,dot(r,r));
-   gl_FragColor=vec4(c+(noise-.5)*.018*film,1.);
+   gl_FragColor=vec4(c+(noise-.5)*.012*film,1.);
  }
  `,
 };

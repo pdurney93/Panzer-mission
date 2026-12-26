@@ -1,4 +1,4 @@
-"""Browser smoke checks for v17. Run with Python Playwright and Chromium installed."""
+"""Browser smoke checks for v18. Run with Python Playwright and Chromium installed."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -46,6 +46,7 @@ def exercise(page, url):
 
     page.locator(".home nav button").filter(has_text="Field manual").click()
     check("dbg.getModal()==='help'")
+    assert page.get_by_text("Model credits", exact=True).count() == 1
     page.keyboard.press("Escape")
     page.locator(".home nav button").filter(has_text="Campaigns").click()
     page.locator('[data-testid="start-game"]').click()
@@ -109,6 +110,7 @@ def check_landscape(ev):
     return ev("""async()=>{
       const engine=game.engine, map=v.landscape;
       const {profiles,metre,worldMetre,bridgeClear}=await import('./field/scale.js');
+      const kits=new Map();
       for(const [id,{rig}] of v.unitVisuals){
         const type=engine.getUnit(id).archetype;
         if(!profiles[type]) continue;
@@ -121,9 +123,33 @@ def check_landscape(ev):
            Math.abs((max.x-min.x)/metre-width)>.001 ||
            Math.abs(forward/metre-overall)>.001)
           throw Error("Vehicle scale mismatch "+type);
+        const axles={panzer4:8,sherman:6,panther:8,pershing:6}[type];
+        if(axles){
+          const [body,top,tube,...pairs]=rig.detail.full;
+          if(top.parent!==rig.turret || tube.parent!==rig.recoilSlide ||
+              body.parent!==rig.suspension || pairs.length!==axles)
+            throw Error("Incorrect articulation "+type);
+          if(kits.has(type) && kits.get(type)!==body.geometry)
+            throw Error("Duplicate chassis allocation "+type);
+          kits.set(type,body.geometry);
+          body.geometry.computeBoundingBox();
+          tube.geometry.computeBoundingBox();
+          const box=body.geometry.boundingBox;
+          const actualWidth=type==="panzer4"?3.29:width;
+          if(Math.abs((box.max.z-box.min.z)/metre-length)>.004 ||
+             Math.abs((box.max.x-box.min.x)/metre-actualWidth)>.004 ||
+             Math.abs(box.min.y)>.001 ||
+             Math.abs(tube.geometry.boundingBox.max.z-rig.muzzle.position.z)>.001)
+            throw Error("Imported hull or muzzle out of scale "+type);
+          if(!rig.detail.full.every(m=>m.geometry.attributes.patina.count===
+             m.geometry.attributes.position.count && m.geometry.index.count>0))
+            throw Error("Missing surface data "+type);
+        }
         if(!rig.wheels.every(w=>w.scale.y===w.scale.z))
           throw Error("Oval road wheel "+type);
       }
+      if(!v.battlefieldRoot.children.some(m=>m.material?.map?.image?.src?.endsWith("/fern.webp")))
+        throw Error("Missing grove geometry");
       const bridges=engine.state.tiles.filter(tile=>tile.bridge);
       const positions=v.fieldSurface.geometry.attributes.position;
       for(let i=1;i<positions.count;i+=241){
@@ -168,7 +194,7 @@ def check_landscape(ev):
           const distance=Math.hypot(b.x-a.x,b.z-a.z);
           if(distance<1e-6)continue;
           const vx=(b.x-a.x)/distance,vz=(b.z-a.z)/distance;
-          for(const [length,width] of Object.values(profiles))
+          for(const [length,width] of [...Object.values(profiles),[5.92,3.29]])
             for(const side of [-1,1])for(const end of [-1,1])for(let j=0;j<=10;j++){
               const x=a.x-c.x+(b.x-a.x)*j/10+worldMetre*.5*(vx*end*length+vz*side*width);
               const z=a.z-c.z+(b.z-a.z)*j/10+worldMetre*.5*(vz*end*length-vx*side*width);

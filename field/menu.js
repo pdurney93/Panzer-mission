@@ -90,7 +90,7 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
         hs("div", {
           className: "edition",
           children: [
-            h("b", { children: "V.17" }),
+            h("b", { children: "V.18" }),
             h("i", {}),
             "Offline edition",
           ],

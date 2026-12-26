@@ -31,3 +31,10 @@ In [field/scale.js](field/scale.js) the bounds of the fixed chassis include the 
 The bridge is an original rural three-span design. The existing bank separation gives a 37.33 m deck. The 4.26 m clear width allows approximately 38 cm on either side of a centred Pershing and 80 cm on either side of a Sherman. There are 160 transverse boards, two intermediate piers, 1.10 m high handrails and 1.80 m post spacing. These are visual design choices. No load rating is implied.
 
 Run `python tests/smoke.py` for mesh dimensions and clearance on the generated routes. The test projects each rectangular hull’s corners along route segments while crossing the deck. It does not simulate suspension, collisions with loose equipment or bridge engineering. Run `EGL_PLATFORM=surfaceless python tests/replay.py` on Linux with Mesa to check camera cuts and firing distances.
+
+
+## Imported armour in v18
+
+The detailed rigs use the same scale and chassis reference as the planning pieces. The Panzer IV H includes side screens, with a fitted outside width of approximately 3.29 m. The distant hull uses the nominal 2.88 m width in the table. Both widths are included in the crossing tests. The measurements are game registration targets. The artist’s shapes, stowage, paint patterns, insignia and attachment points are approximations.
+
+The turret pivots and gun hinges are measured in each export before the mesh is split. A level bore points along local +Z. The muzzle follows the recoil slide, and wheel rotation accounts for the radius of the imported wheel. The tracks are static geometry. The close models reuse the same suspension and wreck poses as the planning pieces.

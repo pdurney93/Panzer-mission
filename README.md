@@ -1,8 +1,20 @@
-# Iron Front Command · v17
+# Iron Front Command · v18
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
-![Sherman on a generated bridge at Havel Gate](docs/crossing-v17.jpg)
+![Panther in an inspection test on the Spremberg bridge](docs/panther-v18.jpg)
+
+## Close-up models in v18
+
+Press **V** or tap the eye to inspect a unit. Select **High** in **Pause → Preferences → Graphics** for contact shadows, dense grass and river reflections. The close cameras use four adapted 3D models by [Joanthan To](https://sketchfab.com/Toshueyi), licensed under CC BY 4.0. See [attribution and source links](CREDITS.md) and [conversion instructions](tools/armour/README.md).
+
+- The M4A3(75)W Sherman, Panzer IV H, Panther and Pershing have separate turret, gun and road wheel assemblies. The renderer shares each vehicle’s geometry across the force. Detailed meshes appear within four landscape units of the close camera. The planning map and longer shots use the lighter models. The other units retain their procedural models.
+- New branches, ferns and mossy rocks from Poly Haven appear on terrain generated from each operation. Hedgerows follow local terrain and leave openings for roads. The new scenery affects appearance only. The rules, saves, turn sequence and replay timeline are unchanged.
+- The four compressed vehicle assets add about 13 MiB. Current WebViews and desktop browsers unpack them locally. If a mesh cannot be loaded, the existing model remains available.
+
+![M4A3 Sherman moving at Havel Gate, captured in the game](docs/sherman-v18.jpg)
+
+![Panzer IV H overlooking the river in the same replay](docs/panzer4-v18.jpg)
 
 ## Vehicle and bridge proportions in v17
 
@@ -10,7 +22,7 @@ The road, bridge and vehicles share one scale during inspection and replay. A ce
 
 ## Close views in v16
 
-Choose **High** under **Pause → Preferences**. Use **V** or the eye button to inspect a unit, or watch a WEGO turn with the cinematic camera. The same vehicle and soldier meshes appear in the planning view. The camera moves closer to moving squads in replays. The rules, weapon ranges and separation between opposing units are unchanged.
+Choose **High** under **Pause → Preferences**. Use **V** or the eye button to inspect a unit, or watch a WEGO turn with the cinematic camera. The camera moves closer to moving squads in replays. The rules, weapon ranges and separation between opposing units are unchanged.
 
 - `field/equipment.js` builds infantry, the Sherman commander, and vehicle fittings from sections, joint endpoints and hull dimensions. The Sherman and Panzer IV get separate rear plate and exhaust details. The material on a moving part stays attached as it rotates. Canvas, leather, skin and painted steel have separate responses to light, surface wear and dirt.
 - `field/vegetation.js` places detailed tree branches near the camera, switches to lighter crowns farther away and groups grass into batches. `field/undergrowth.js` keeps a five-by-five window of small grass patches around close High views. It uses the triangles of the current map to place roots and skips lanes and building sites.
@@ -60,7 +72,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v17.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v18.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -100,7 +112,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v17.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v18.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

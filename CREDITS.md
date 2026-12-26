@@ -1,6 +1,25 @@
 # Iron Front Command credits
 
-The original v10 game supplied the scenarios, rules, AI, audio, WEGO simulation, save data format, base rigs, replay system and UI. Its credits identify the Kimi game-3d scaffold, Three.js, Lucide and Mediabunny. The v11 build adds a continuous landscape, vehicle and soldier geometry, procedural vegetation, new materials, title screen and inspection camera. The menu illustration was generated for this edition with OpenAI ImageGen. All game meshes are built in code.
+The original v10 game supplied the scenarios, rules, AI, audio, WEGO simulation, save data format, base rigs, replay system and UI. Its credits identify the Kimi game-3d scaffold, Three.js, Lucide and Mediabunny. The v11 build adds a continuous landscape, vehicle and soldier geometry, procedural vegetation, new materials, title screen and inspection camera. The menu illustration was generated for this edition with OpenAI ImageGen.
+
+## Close-up armour in v18
+
+The following four models are by [Joanthan To (Toshueyi)](https://sketchfab.com/Toshueyi) and licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The links identify the original works on Sketchfab. The GLB copies used for conversion came from [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse).
+
+- [M4A375W Sherman Medium Tank - Toshueyi](https://sketchfab.com/3d-models/m4a375w-sherman-medium-tank-toshueyi-4fc8d15fb5ae4f9490ae053b8c09e10b) → `media/armour/sherman.bin`
+- [Panzer IV Ausf H Medium Tank - Toshueyi](https://sketchfab.com/3d-models/panzer-iv-ausf-h-medium-tank-toshueyi-6bf5b3574e74428d8514889c048142a9) → `media/armour/panzer4.bin`
+- [Pershing Medium Tank - Toshueyi](https://sketchfab.com/3d-models/pershing-medium-tank-toshueyi-5eec91d696f041e6b82a6795ff6109f8) → `media/armour/pershing.bin`
+- [Panzer V Panther Medium Tank](https://sketchfab.com/3d-models/panzer-v-panther-medium-tank-b4693513fec841bbad571fbd0120ce95) → `media/armour/panther.bin`
+
+The game adapts the geometry by welding and rescaling parts, adjusting gun elevation, replacing surface materials and markings, splitting moving parts, baking occlusion and repacking the meshes. The adapted tank geometry remains available under CC BY 4.0. Please retain attribution when redistributing it.
+
+## Scenery meshes in v18
+
+The game uses these [CC0 assets from Poly Haven](https://polyhaven.com/license) in `media/grove.bin`. The meshes were reduced and scaled for the game.
+
+- [Tree Small 02](https://polyhaven.com/a/tree_small_02) by Rico Cilliers supplies the trunk, branches and leaf cluster positions. The foliage uses the cutouts credited below.
+- [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers supplies the fronds and colour and alpha maps in `field/fern.webp`.
+- [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) by Kless Gyzen supplies two boulders and `field/rock_moss_set_01.jpg`.
 
 ## Photographic materials
 

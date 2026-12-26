@@ -22,11 +22,11 @@ export function undergrowth(
       r = 0.032 * noise(i, 927, 1);
     const x = Math.sin(a) * r,
       z = Math.cos(a) * r;
-    const w = 0.00063 + noise(i, 927, 2) * 0.00056,
+    const w = 0.00081 + noise(i, 927, 2) * 0.00062,
       dx = Math.cos(a) * w,
       dz = -Math.sin(a) * w;
-    const lean = 0.14 + noise(i, 927, 5) * 0.78,
-      h = 0.011 + noise(i, 927, 8) * 0.021;
+    const lean = 0.14 + noise(i, 927, 5) * 0.91,
+      h = 0.013 + noise(i, 927, 8) * 0.026;
     xyz.push(
       x - dx,
       -0.005,
@@ -39,7 +39,7 @@ export function undergrowth(
       z + Math.cos(a) * h * lean,
     );
     const light = noise(i, 927, 9) * 0.65 + 0.52;
-    for (const k of [0.31, 0.39, 1.11]) {
+    for (const k of [0.28, 0.33, 0.86]) {
       rgb.push(light * k, light * k, light * k);
       normals.push(Math.sin(a) * 0.32, 0.88, Math.cos(a) * 0.32);
     }
@@ -70,12 +70,12 @@ export function undergrowth(
    `,
     );
   };
-  const step = handheld ? 15 : 18;
+  const step = handheld ? 18 : 21;
   const mesh = new Instanced(geom, material, 25 * step * step);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   v.battlefieldRoot.add(mesh);
-  const hues = [0x5c632e, 0x4c512d, 0x7a6839, 0x816d49, 0x7e723f].map(
+  const hues = [0x5c632e, 0x4c512d, 0x615d2e, 0x695d3a, 0x655936].map(
     (c) => new Color(c),
   );
   const tiles = new Map(v.engineRef.state.tiles.map((t) => [t.key, t.type]));
@@ -103,10 +103,10 @@ export function undergrowth(
         const bank = y < 0.2;
         if (
           noise(a, b, 887) >
-          (bank ? 0.94 : woods ? 0.22 : 0.55) + patch * 0.37
+          (bank ? 0.94 : woods ? 0.41 : 0.64) + patch * 0.37
         )
           continue;
-        const s = (0.42 + patch * 0.84) * (woods ? 0.58 : bank ? 1.48 : 0.84);
+        const s = (0.42 + patch * 0.84) * (woods ? 0.68 : bank ? 1.88 : 1.1);
         const d = v.dummy;
         d.position.set(x, y, z);
         d.rotation.set(0, noise(a, b, 41) * 6.28, 0);

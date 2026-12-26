@@ -131,10 +131,20 @@ def run(page, url, output, work):
           if(v.composer.readBuffer.depthTexture!==v.optics.uniforms.zBuffer.value)
             throw Error("Wrong depth texture after replay cut");
           ctx.drawImage(game.canvas,0,0,320,144);
-          return ctx.getImageData(0,0,320,144).data;
+          const pixels=ctx.getImageData(0,0,320,144).data;
+          let dark=0;
+          for(let i=0;i<pixels.length;i+=4)
+            if(pixels[i]+pixels[i+1]+pixels[i+2]<21)dark++;
+          if(dark>320*144*.15) throw Error("Black regions in replay at "+time);
+          return pixels;
         }
         const first=frame(6.25);
-        const squad=frame(13.0);
+        const close=[...v.unitVisuals.values()].filter(u=>u.rig.detail?.full[0].visible);
+        if(!close.length || close.some(u=>u.rig.detail.proxy.some(m=>m.visible)))
+          throw Error("Detailed and distant meshes did not switch");
+        frame(2.67);
+        frame(10);
+        const squad=frame(13.2);
         frame(.3);
         const revisit=frame(6.25);
         let change=0, error=0;

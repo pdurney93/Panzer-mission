@@ -1,3 +1,4 @@
+import { armourWorkshop, showArmour } from "../field/armour.js";
 import { fitRig, fieldScale } from "../field/scale.js";
 import { lens, finish } from "../field/optics.js";
 import { syncEffects, stopEffects } from "../field/foley.js";
@@ -50556,7 +50557,13 @@ class k1 {
       metalness: 0,
       envMapIntensity: 0.34,
     });
-    field.weatherSteel(this, i, uniform);
+    const installArmour = armourWorkshop(
+      this,
+      field.weatherSteel(this, i, uniform),
+      vi,
+      an,
+      Tt,
+    );
     this.wreckMaterial = this.material({
       vertexColors: !0,
       color: 8221803,
@@ -50592,6 +50599,7 @@ class k1 {
               ? Math.PI
               : 0;
       fitRig(b, m);
+      installArmour(b, m.archetype);
       b.labelHeight = m.cls === "infantry" ? 1.12 : 1.46;
       ((b.body.rotation.y = _), g.add(b.body));
       const w = this.geometry(new Qs(0.811, 0.855, 64));
@@ -54266,6 +54274,8 @@ class k1 {
     if (this.inspecting && !this.cinema)
       for (const u of this.unitVisuals.values())
         u.root.scale.setScalar(fieldScale);
+    for (const u of this.unitVisuals.values())
+      showArmour(u, this.camera, this.cinema || low);
     field.updateSightline(this);
     const hidden = [];
     if (this.cinema?.directed || (low && !this.cinema)) {
@@ -54318,7 +54328,7 @@ class k1 {
       dist +
       (this.weather === "clear"
         ? dist < 10
-          ? 31
+          ? 36
           : 50
         : this.weather === "rain"
           ? 24
@@ -67860,6 +67870,20 @@ function WT() {
           M.jsx("p", {
             children:
               "Tap a unit, then tap a highlighted hex or a spotted enemy. Tap the unit name at the bottom for orders and details. Drag to pan and pinch to zoom. In inspection, drag to orbit. Long presses and pinches never issue orders. Android Back acts like Esc.",
+          }),
+        ],
+      }),
+      M.jsxs("div", {
+        className: "manual-section",
+        children: [
+          M.jsx("h3", { children: "Model credits" }),
+          M.jsx("p", {
+            children:
+              "Sherman, Panzer IV H, Panther and Pershing models by Joanthan To (sketchfab.com/Toshueyi), licensed under CC BY 4.0. Adapted for scale, movement, markings and surface wear. Licence at creativecommons.org/licenses/by/4.0/. See CREDITS.md in the game files for the original works.",
+          }),
+          M.jsx("p", {
+            children:
+              "Tree, fern and rock meshes by Rico Cilliers, Rob Tuytel and Kless Gyzen, available from Poly Haven under CC0.",
           }),
         ],
       }),

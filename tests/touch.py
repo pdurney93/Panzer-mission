@@ -7,9 +7,9 @@ from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
-APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v17.apk"
+APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v18.apk"
 HOME = "https://appassets.androidplatform.net/"
-UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/17"
+UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/18"
 
 
 def exercise(page, apk):
@@ -64,6 +64,7 @@ def exercise(page, apk):
     back()
     campaigns.tap()
     find("[data-testid=start-game]").tap()
+    assert ev("[...v.unitVisuals.values()].some(u=>u.rig.detail?.full.length>=9)")
     assert ev("game.quality==='low' && dbg.getState().turnMode==='wego'")
     for width, height in [(390, 844), (1280, 800), (760, 360), (892, 412)]:
         page.set_viewport_size(dict(width=width, height=height))

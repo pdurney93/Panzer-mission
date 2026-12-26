@@ -2,7 +2,7 @@
 // Each prototype can be shared between the whole map and the reflection pass.
 export function vegetation(
   v,
-  { oaks, pines, shrubs, grass, reeds },
+  { oaks, pines, shrubs, grass, reeds, ferns, grove },
   {
     Parts,
     Cylinder,
@@ -179,13 +179,35 @@ export function vegetation(
     if (!sites.length) return;
     const wood = new Parts(),
       tips = new Parts();
+    const branching = !pine && !bush && grove;
+    if (branching) {
+      wood.add(grove.mesh("trunk"), 0xf2e6dd);
+      wood.add(grove.mesh("branch"), 0xf8ebe3);
+      // Sample the source canopy. Replace its two million leaf triangles
+      // with bent sprays centred on the original leaf clusters.
+      for (const [x, y, z] of grove.crown) {
+        const az = Math.atan2(x, z - 0.1);
+        const size = 0.161 + 0.104 * rnd();
+        const origin = new Vector(x, y - 0.019, z);
+        spray(
+          tips,
+          origin,
+          az + rnd() * 1.5 - 0.75,
+          0.44 + rnd() * 0.88,
+          (rnd() - 0.5) * 1.67,
+          size * 1.26,
+          size,
+          rnd() < 0.35 ? 0xdabd8a : 0xdce6ba,
+        );
+      }
+    }
     const h = bush ? 0.25 : pine ? 1.45 : 1.12,
-      n = bush ? 8 : pine ? 14 : 9;
+      n = bush ? 4 : pine ? 11 : 9;
     let a = new Vector(0, -0.034, 0);
-    for (let j = 0; j < n; j++) {
+    for (let j = 0; !branching && j < n; j++) {
       const f = j / n,
         rad = (t) =>
-          (bush ? 0.018 : pine ? 0.021 : 0.026) * Math.pow(1 - t, 0.75) + 0.002;
+          (bush ? 0.006 : pine ? 0.013 : 0.026) * Math.pow(1 - t, 0.75) + 0.002;
       const y =
         h * ((bush ? 0.05 : 0.29) + ((bush ? 0.95 : 0.71) * (j + 1)) / n);
       const b = new Vector(
@@ -233,7 +255,7 @@ export function vegetation(
       }
       a = b;
     }
-    for (let j = 0; j < 3; j++)
+    for (let j = 0; !branching && j < 3; j++)
       spray(
         tips,
         a,
@@ -244,7 +266,7 @@ export function vegetation(
         pine ? 0.18 : bush ? 0.18 : 0.24,
         0xffedbe,
       );
-    const limit = handheld ? 5.4 : 7.4,
+    const limit = bush ? 3.3 : handheld ? 4.7 : 6.3,
       foliage = pine ? conifer : deciduous;
     tier(merge(wood.geos, false), bark, sites, true, limit);
     tier(merge(tips.geos, false), foliage, sites, true, limit);
@@ -257,23 +279,32 @@ export function vegetation(
       bush ? 0.013 : 0.025,
       0.003,
     );
-    for (let j = 0; j < (bush ? 5 : 10); j++) {
+    for (let j = 0; j < (bush ? 4 : 12); j++) {
       const az = j * 2.399,
         f = j / 10;
-      const base = new Vector(0, bush ? 0.006 : h * (0.29 + f * 0.51), 0);
+      const base = new Vector(
+        0,
+        bush ? 0.006 : h * (0.24 + f * 0.46),
+        pine ? 0 : 0.134,
+      );
       spray(
         crown,
         base,
         az,
         (pine ? 0.87 : 1.08) - f * 0.74,
         0,
-        bush ? 0.43 : pine ? 0.61 : 0.72,
-        bush ? 0.36 : pine ? 0.66 : 0.65,
+        bush ? 0.36 : pine ? 0.61 : 0.63,
+        bush ? 0.28 : pine ? 0.66 : 0.55,
         0xffecbe,
       );
     }
     tier(merge(trunk.geos, false), bark, sites, true, limit, true);
     tier(merge(crown.geos, false), foliage, sites, true, limit, true);
+  }
+  if (grove && ferns.length) {
+    const fern = canopy("fern", 0.39);
+    fern.vertexColors = false;
+    tier(grove.mesh("fern"), fern, ferns, false, handheld ? 2.8 : 4.3);
   }
   stand(oaks);
   stand(pines, true);
@@ -284,12 +315,12 @@ export function vegetation(
       const a = j * 2.399;
       spray(
         clump,
-        new Vector(0.028 * Math.sin(a), -0.007, 0.028 * Math.cos(a)),
+        new Vector(0.028 * Math.sin(a), -0.002, 0.028 * Math.cos(a)),
         a,
         0.22 + rnd() * 0.39,
         (rnd() - 0.5) * 0.18,
-        rush ? 0.084 : 0.099,
-        rush ? 0.101 : 0.051 + rnd() * 0.022,
+        rush ? 0.12 : 0.143,
+        rush ? 0.128 : 0.078 + rnd() * 0.038,
         0xfff8d7,
         true,
       );
