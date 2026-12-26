@@ -361,12 +361,36 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     tag(p, begin, CANVAS);
     face(p, c, x, y + 0.175, z + 0.041, axis, true, 1);
   }
-  function leg(p, c, side, i) {
+  function gunner(p, c, axis) {
+    // One knee down, the other drawn up beside the breech.
+    for (const side of sides) {
+      const x = 0.046 * side,
+        hip = [x, 0.132, 0],
+        knee = [x * 1.38, side < 0 ? 0.026 : 0.121, 0.104];
+      const ankle = [x * 1.41, 0.022, side < 0 ? -0.043 : 0.072];
+      along(p, c.cloth, hip, knee, 0.04, 0.032, 11, true);
+      along(p, c.cloth, knee, ankle, 0.032, 0.021, 10, true);
+      p.sphere(
+        c.rubber,
+        0.025,
+        ankle[0],
+        0.015,
+        ankle[2] + 0.015,
+        1,
+        0.73,
+        1.7,
+      );
+    }
+    crew(p, c, 0, 0.115, 0, axis);
+  }
+  function leg(p, c, side, i, lower, shoe) {
     const stride = side * (i % 2 ? 0.053 : -0.058);
     const knee = [0.014 * side, -0.139, stride * 0.5 + 0.036],
       ankle = [0.021 * side, -0.261, stride];
     along(p, 0x5d573c, [0, 0.004, 0], knee, 0.037, 0.031, 10, true);
     p.sphere(0x5b583e, 0.032, ...knee, 1, 1.07, 1.1);
+    tag(p, 0, CANVAS);
+    p = lower;
     along(p, 0x5d573c, knee, ankle, 0.032, 0.023, 9, true);
     const top = knee.map((x, i) => x * 0.48 + ankle[i] * 0.52);
     along(p, 0x736247, top, ankle, 0.031, 0.025, 10);
@@ -392,7 +416,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       );
     }
     tag(p, 0, CANVAS);
-    const begin = p.geos.length;
+    p = shoe;
     parcel(
       p,
       0x433329,
@@ -416,7 +440,8 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
         -0.253 - 0.002 * j,
         stride + 0.014 + 0.007 * j,
       );
-    tag(p, begin, HIDE);
+    tag(p, 0, HIDE);
+    return { knee, ankle };
   }
   function infantry(p, c, axis, i) {
     const fabric = axis
@@ -1011,5 +1036,5 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     finish(uniform);
     return { paint, grit };
   }
-  return { crew, leg, infantry, rifle, fit, weatherSteel };
+  return { crew, gunner, leg, infantry, rifle, fit, weatherSteel };
 }

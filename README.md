@@ -1,8 +1,24 @@
-# Iron Front Command · v18
+# Iron Front Command · v19
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
-![Panther in an inspection test on the Spremberg bridge](docs/panther-v18.jpg)
+![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Cinematic replay in v19
+
+Execute a WEGO turn, then open **Turn review → Cinematic view**. Choose **Pause → Preferences → Graphics → High** for the lighting and focus effects shown here. The game renders each shot locally from your orders and the turn log. It needs no video service, tokens or network connection.
+
+The camera travels alongside a moving squad or tank near crew height. On a visible exchange it follows the gun, cuts to the receiving end just before impact and holds for the aftermath. A missed shot kicks up earth. A penetrating hit can scatter sparks and debris, and a destroyed vehicle leaves a rising column of smoke. The new sound mix places the report, debris and track noise on the replay clock.
+
+In a squad close-up the game animates thighs, lower legs and boots separately. When a shell lands near a stationary squad, the men duck and recover at different times. The anti-tank gun crew kneel behind the shield. These reactions are visual and have no effect on suppression or cover.
+
+![Incoming round striking a Sherman by the Havel Gate bridge in the same replay](docs/impact-v19.jpg)
+
+![Infantry reacting to a near miss on the road to the bridge, captured in the same turn](docs/cover-v19.jpg)
+
+The camera checks the terrain for intervening ridges on every map. Switching to **Tactical view** restores the overhead lens, lighting and effects. Orders, ranges, spotting, unit positions and combat results are unchanged.
+
+[The effects renderer](field/filmFX.js) draws smoke as overlapping, depth-sorted layers. The lighting within each layer is precomputed from a turbulent volume. Run `python3 tools/build_plume.py` with NumPy, SciPy and Pillow to regenerate [the texture](field/plume.webp). The game calculates each particle’s position from the event and playback time so you can scrub in either direction.
 
 ## Close-up models in v18
 
@@ -11,6 +27,8 @@ Press **V** or tap the eye to inspect a unit. Select **High** in **Pause → Pre
 - The M4A3(75)W Sherman, Panzer IV H, Panther and Pershing have separate turret, gun and road wheel assemblies. The renderer shares each vehicle’s geometry across the force. Detailed meshes appear within four landscape units of the close camera. The planning map and longer shots use the lighter models. The other units retain their procedural models.
 - New branches, ferns and mossy rocks from Poly Haven appear on terrain generated from each operation. Hedgerows follow local terrain and leave openings for roads. The new scenery affects appearance only. The rules, saves, turn sequence and replay timeline are unchanged.
 - The four compressed vehicle assets add about 13 MiB. Current WebViews and desktop browsers unpack them locally. If a mesh cannot be loaded, the existing model remains available.
+
+![Panther in an inspection test on the Spremberg bridge](docs/panther-v18.jpg)
 
 ![M4A3 Sherman moving at Havel Gate, captured in the game](docs/sherman-v18.jpg)
 
@@ -68,11 +86,11 @@ Execute a turn with automatic review enabled or open **Turn review** after execu
 
 ### Reproduce the review clip
 
-Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The test automatically plots both sides of the first two Havel Gate turns, then checks turn two for firing distances, model scale, arrival before firing, increasing simulation time, hidden fire, repeatable camera and rig poses, touch seeking and unchanged combat state. A separate skirmish checks save migration, spotting, weapon range and terrain blocking. Add `--mp4 havel-gate.mp4` to capture the clean game canvas at 1280 × 576 and 24 fps with the film's sound effects. This optional test export uses FFmpeg with libx264 and AAC. On headless Linux with Mesa, `EGL_PLATFORM=surfaceless` selects EGL rendering. The existing in-game desktop WebM recorder remains video-only.
+Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The test automatically plots both sides of the first two Havel Gate turns, then checks turn two for firing distances, model scale, arrival before firing, increasing simulation time, hidden fire, repeatable camera and rig poses, infantry reactions and planted feet, smoke and debris after a reverse seek, repeatable audio, touch seeking and unchanged combat state. A separate skirmish checks save migration, spotting, weapon range and terrain blocking. Add `--mp4 havel-gate.mp4` to capture the clean game canvas at 1280 × 576 and 24 fps with the film's sound effects. This optional test export uses FFmpeg with libx264 and AAC. On headless Linux with Mesa, `EGL_PLATFORM=surfaceless` selects EGL rendering. The existing in-game desktop WebM recorder remains video-only.
 
 ## Play on Android
 
-Open **Iron-Front-Command-v18.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v19.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -112,7 +130,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v18.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v19.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

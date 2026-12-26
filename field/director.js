@@ -75,7 +75,10 @@ export function planFilm(c) {
     // Allow the previous round to land before following a retreat.
     const hold =
       previous?.kind === "strike" ? previous.start + previous.impact + 0.18 : 0;
-    return Math.max(0, start, Math.min(hold, s.start));
+    // Give the reaction shot room to breathe when a move overlaps the hit.
+    const overlap =
+      previous?.kind === "strike" && s.kind !== "strike" ? 0.31 : 0;
+    return Math.max(0, start, Math.min(hold + overlap, s.start + overlap));
   });
   for (let i = 0; i < beats.length; i++) {
     const b = beats[i],
@@ -108,84 +111,276 @@ export function sampleFilm(film, seconds) {
   return { shot, t, time };
 }
 
-// Retain strategic positions and distances. Compose a gun and a reverse angle
-// along the actual shot axis instead of pulling the opponents together.
+// Solve each leg in the soldier's sagittal plane. The projected lengths come
+// from the original joints so the soles stay on the ground as the hips drop.
+function stepLeg(leg, hip, reach, lift, pitch) {
+  const { top, calf, boot, knee, ankle } = leg.joints;
+  leg.straight.visible = false;
+  leg.flex.visible = true;
+  leg.rotation.x = 0;
+  const a = Math.hypot(knee[1], knee[2]);
+  const b = Math.hypot(ankle[1] - knee[1], ankle[2] - knee[2]);
+  const down = hip - 0.039 - lift;
+  const distance = Math.min(a + b, Math.hypot(down, reach));
+  const direction = Math.atan2(reach, down);
+  const femur =
+    direction +
+    Math.acos(
+      Math.min(1, (distance * distance + a * a - b * b) / (2 * a * distance)),
+    );
+  const tibia =
+    direction -
+    Math.acos(
+      Math.min(1, (distance * distance + b * b - a * a) / (2 * b * distance)),
+    );
+  top.position.y = hip - leg.position.y;
+  top.rotation.x = Math.atan2(knee[2], -knee[1]) - femur;
+  calf.position.y = top.position.y - a * Math.cos(femur);
+  calf.position.z = a * Math.sin(femur);
+  calf.rotation.x = Math.atan2(ankle[2] - knee[2], knee[1] - ankle[1]) - tibia;
+  boot.position.y = calf.position.y - b * Math.cos(tibia);
+  boot.position.z = calf.position.z + b * Math.sin(tibia);
+  boot.rotation.x = pitch;
+}
+
+function followSquad(view, c, id, time) {
+  const unit = view.unitVisuals.get(id);
+  if (!unit?.root.visible || unit.wreckApplied) return;
+  const move = c.unitMoveInfo.get(id);
+  const pace = move?.speedEnv ?? 0;
+  let since = Infinity;
+  for (const e of c.effects) {
+    if (e.time > time) break;
+    if (e.kind === "explosion" && e.targetId === id) since = time - e.time;
+  }
+  const ease = (x) => {
+    const t = clamp(x);
+    return t * t * (3 - 2 * t);
+  };
+  unit.rig.soldiers.forEach((man, i) => {
+    // A near miss brings the squad down at different instants. Relax back
+    // into the existing pose without changing a unit's path or suppression.
+    const age = since - [0.062, 0.109, 0.147, 0.085][i];
+    const duck =
+      ease(age / 0.155) *
+      (1 - ease((age - 1.1 - i * 0.22) / 1.34)) *
+      (1 - pace);
+    const cycle = (move?.distance ?? 0) * (4.57 + i * 0.13) + i * 2.3;
+    const sway = Math.sin(2.8 * time + i * 1.5);
+    const hip =
+      man.upper.position.y -
+      0.012 -
+      i * 0.004 -
+      (0.032 + 0.012 * Math.cos(cycle * 2)) * pace -
+      [0.148, 0.103, 0.124, 0.16][i] * duck;
+    man.upper.position.y = hip;
+    man.upper.rotation.x +=
+      0.046 + 0.021 * sway + 0.145 * pace + [0.36, 0.445, 0.38, 0.31][i] * duck;
+    man.upper.rotation.y += 0.084 * sway + (i % 2 ? 0.23 : -0.26) * duck;
+    for (const [leg, sign] of [
+      [man.leftLeg, 1],
+      [man.rightLeg, -1],
+    ]) {
+      const swing = Math.max(0, Math.sin(cycle) * sign) * pace;
+      const reach = mix(
+        leg.joints.ankle[2] * (1 + 0.92 * duck),
+        sign * Math.cos(cycle) * 0.126,
+        pace,
+      );
+      stepLeg(
+        leg,
+        hip,
+        reach,
+        0.082 * swing,
+        swing * (0.32 + 0.51 * sign * Math.cos(cycle)),
+      );
+    }
+  });
+  unit.root.updateMatrixWorld(true);
+}
+
+// The camera follows a public event. It never moves either combatant or
+// promotes a previously unobserved shooter to the subject of a reverse shot.
 export function frameFilm(view, c, frame) {
   const { shot, t, time } = frame;
   const { s, id, index, kind } = shot;
   const camera = view.camera,
     unit = c.modelScale;
   const axis = s.path.at(-1).clone().sub(s.path[0]);
-  const heading = axis.lengthSq() > 0.001 ? Math.atan2(axis.x, axis.z) : 0.48;
+  const heading =
+    axis.lengthSq() > 0.001
+      ? Math.atan2(axis.x, axis.z)
+      : (c.unitYaws.get(id) ?? 0);
   const side = index % 2 ? 1 : -1;
   const drift = t - 0.5;
-  let subject = id,
-    radius,
-    height,
-    angle,
-    lead = 0;
   const strike = kind === "gun" || kind === "impact";
-  const impact = time >= s.start + s.impact - 0.08;
   const shooter = s.event.unitId,
     victim = s.event.targetId;
-  const visible = (who) => view.unitVisuals.get(who)?.root.visible;
-  if (strike) {
-    if (!impact && s.event.sourceVisible !== false && visible(shooter))
-      subject = shooter;
-    else if (impact && visible(victim)) subject = victim;
-  }
-  const target = c.currentPositions.get(subject).clone();
-  const infantry = c.baseUnits.get(subject).cls === "infantry";
-  target.y += (infantry ? 0.39 : 0.47) * unit;
+  const visible = (who) =>
+    c.currentPositions.has(who) && view.unitVisuals.get(who)?.root.visible;
+  const flight = Math.max(0, s.impact - s.muzzleAt);
+  const hitTime = s.start + s.impact;
+  const reverse = hitTime - Math.min(0.09, flight * 0.24);
+  let subject = id;
+  const firing =
+    strike &&
+    time < reverse &&
+    s.event.sourceVisible !== false &&
+    visible(shooter);
+  if (firing) subject = shooter;
+  else if (strike && time >= reverse && visible(victim)) subject = victim;
+  const infantry = c.baseUnits.get(subject)?.cls === "infantry";
+  const point = c.currentPositions.get(subject);
+  const target = point.clone();
+  const heavy = !!view.unitVisuals.get(subject)?.rig.detail;
+  const centre = infantry ? 0.35 : heavy ? 0.375 : 0.32;
+  let radius,
+    height,
+    angle,
+    lead = 0,
+    zoom,
+    roll = 0;
+  const seconds = shot.at + t * shot.length;
+  target.y += centre * unit;
   switch (kind) {
     case "establish":
-      radius = 4.45 - t * 2.35;
-      height = 2.65 - t * 1.6;
-      angle = heading + (shot.incoming ? 0 : Math.PI) + 0.36 - 0.16 * t;
+      // Pick up the threatened unit from the side. Keep the horizon in
+      // frame instead of flying down from the planning map.
+      radius = 1.52 - 0.18 * t;
+      height = (0.62 - 0.18 * t) * unit;
+      angle = heading + side * (1.39 - 0.17 * t);
+      lead = -0.43;
+      zoom = 2.07;
       break;
     case "withdraw":
-      radius = 1.45 + 4 * t;
-      height = 0.76 + 2.75 * t;
-      angle = 2.9 - 0.4 * t;
+      radius = 0.93 + t * 0.74;
+      height = (0.44 + 0.57 * t * t) * unit;
+      angle = heading + side * (1.88 + 0.19 * t);
+      lead = -0.32;
+      zoom = 2.25;
       break;
     case "track":
-      radius = (infantry ? 1.89 + 0.24 * t : 3.18) * unit;
-      height = (infantry ? 0.35 + 0.13 * t : 0.56 + 0.21 * t) * unit;
-      angle = heading + side * (1.08 + 0.46 * drift);
+      // A tracking vehicle a little ahead of the hull, or a reporter
+      // walking alongside a section. Camera heights are relative to soil.
+      radius = (infantry ? 2.48 : 3.7) * unit;
+      height = (infantry ? 0.34 : 0.275 + 0.11 * t) * unit;
+      angle =
+        heading + side * (infantry ? 1.08 + 0.32 * drift : 1.11 + 0.29 * drift);
+      zoom = infantry ? 1.73 : 2.08;
+      lead = infantry ? 0.08 : 0.22;
       break;
-    default: {
-      const firing = subject === shooter && s.event.sourceVisible !== false;
-      const near = axis.lengthSq() < 0.01;
+    default:
       if (firing) {
-        // Offset to one side so the horizon and distant target stay visible.
-        radius = (4.45 - 0.39 * t) * unit;
-        height = (1.3 - 0.18 * t) * unit;
-        angle = heading + Math.PI - side * (0.31 + 0.09 * drift);
-        lead = 0.63;
-        target.y += 0.24 * unit;
+        radius = (heavy ? 3.75 : 3.1) * unit;
+        angle = heading + side * (1.19 + 0.096 * drift);
+        height = (0.38 - 0.08 * drift) * unit;
+        lead = heavy ? 0.42 : 0.35;
+        zoom = heavy ? 2.05 : 1.8;
+        target.y += 0.069 * unit;
       } else {
-        radius = (3.62 - 0.62 * t) * unit;
-        height = (index % 3 === 1 ? 0.74 : 1.18) * unit;
-        angle = heading + side * (near ? 1.5 : 0.88 + 0.32 * drift);
-        lead = near ? 0 : -0.59;
+        radius = (heavy ? 4.23 : 3.7) * unit;
+        height = (0.47 - 0.09 * t) * unit;
+        angle = heading + side * (2.09 - 0.135 * drift);
+        lead = -0.29;
+        zoom = 1.95;
+        target.y += 0.12 * unit;
       }
-      const age = time - s.start - (firing ? s.muzzleAt : s.impact);
-      if (age >= 0) {
-        const a = Math.exp(-6 * age) * (firing ? 0.029 : 0.059) * unit;
-        target.x += a * Math.sin(age * 47);
-        target.y += a * Math.cos(age * 33);
-      }
+  }
+  if (infantry) {
+    followSquad(view, c, subject, time);
+    if (strike && !firing) {
+      angle = heading + side * (1.36 - 0.21 * t);
+      height = 0.32 * unit;
+      target.y -= 0.13 * unit;
+      lead = -0.43;
+      radius = 4.3 * unit;
+    }
+    if (kind === "withdraw") {
+      angle = heading + side * (0.73 + 0.39 * t);
+      height = (0.32 + 0.44 * t) * unit;
     }
   }
-  const subjectPosition = target.clone();
+  if (strike && !firing && c.baseUnits.get(subject)?.cls === "antiTank") {
+    angle = heading + side * 2.56;
+    zoom = 1.54;
+    height = 0.28 * unit;
+  }
+  // Very small lens and shoulder movement from absolute playback time.
+  const shake = seconds * 3.17;
+  const walk = kind === "track" && infantry ? 0.0042 : 0.0016;
+  target.y += walk * (Math.sin(shake) + 0.38 * Math.sin(shake * 2.62));
+  target.x += 0.0026 * Math.sin(shake * 0.74);
+  target.z += 0.0017 * Math.cos(shake * 0.93);
+  roll = 0.0028 * Math.sin(shake * 1.13);
+  if (strike) {
+    const age = time - (firing ? s.start + s.muzzleAt : hitTime);
+    if (age >= 0) {
+      const a = Math.exp(-10 * age) * (firing ? 0.008 : 0.015);
+      target.x += a * Math.sin(age * 89);
+      target.y += a * Math.cos(age * 71);
+      roll += a * 1.16 * Math.cos(age * 54);
+    }
+  }
   target.x += Math.sin(heading) * lead * unit;
   target.z += Math.cos(heading) * lead * unit;
-  radius *= Math.max(1, Math.min(1.9, 1.35 / camera.aspect));
+  radius *= Math.max(1, Math.min(2.6, 1.84 / camera.aspect));
   const eye = camera.position.copy(target);
   eye.x += Math.sin(angle) * radius;
   eye.z += Math.cos(angle) * radius;
-  eye.y = Math.max(eye.y + height, view.filmGround(eye) + 0.42 * unit);
+  eye.y = Math.max(point.y + height, view.filmGround(eye) + 0.039);
+  // Make the smallest rise needed to see over a bank or a crest.
+  const probe = target.clone();
+  for (let i = 2; i < 12; i++) {
+    const f = i / 12;
+    probe.lerpVectors(target, eye, f);
+    eye.y += Math.max(0, (view.filmGround(probe) + 0.018 - probe.y) / f);
+  }
   view.controls.target.copy(target);
   camera.lookAt(target);
-  c.focusDistance = eye.distanceTo(subjectPosition);
+  camera.rotateZ(roll);
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+  c.focusDistance = Math.max(
+    0.12,
+    eye.distanceTo(point) - unit * (infantry ? 0.16 : 0.25),
+  );
+  c.filmClock = seconds;
+}
+
+// Apply the low sun and cooler ambient light only while the director renders.
+// The other camera and the planning table retain their own light and fog.
+export function filmLight(view) {
+  const { sun, hemi, scene, sky } = view;
+  const clear = view.weather === "clear";
+  const old = [
+    sun.position.clone(),
+    sun.color.clone(),
+    sun.intensity,
+    hemi.color.clone(),
+    hemi.intensity,
+    scene.fog.color.clone(),
+    scene.fog.far,
+    sky.material.color.clone(),
+  ];
+  sun.position.copy(sun.target.position);
+  sun.position.x -= 32;
+  sun.position.y += clear ? 15 : 27;
+  sun.position.z -= 24;
+  sun.color.setHex(clear ? 0xffdba9 : 0xe7e9f1);
+  sun.intensity *= clear ? 1.62 : 1.21;
+  hemi.color.setHex(0xb8d4f4);
+  hemi.intensity *= 0.81;
+  scene.fog.color.setHex(clear ? 0xb3c0c9 : 0x8c9da9);
+  scene.fog.far = clear ? 17 : view.weather === "rain" ? 10 : 13;
+  sky.material.color.setScalar(clear ? 1.11 : 0.76);
+  return () => {
+    sun.position.copy(old[0]);
+    sun.color.copy(old[1]);
+    sun.intensity = old[2];
+    hemi.color.copy(old[3]);
+    hemi.intensity = old[4];
+    scene.fog.color.copy(old[5]);
+    scene.fog.far = old[6];
+    sky.material.color.copy(old[7]);
+  };
 }

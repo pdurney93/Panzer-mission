@@ -30,6 +30,9 @@ export function mixEffects(film, cues) {
   for (const shot of film.shots) {
     const moving = shot.vehicle && (shot.kind === "track" || shot.crossing);
     const end = Math.round((shot.at + shot.length) * rate);
+    const foot = !shot.vehicle && (shot.kind === "track" || shot.crossing);
+    let clank = 0,
+      belt = 0;
     for (let i = Math.round(shot.at * rate); i < end; i++) {
       const t = i / rate,
         local = t - shot.at;
@@ -45,7 +48,23 @@ export function mixEffects(film, cues) {
         Math.sin(phase * tau * 3) * 0.46 +
         Math.sin(phase * tau * 4) * 0.21 +
         wind;
+      // Uneven tread contacts and the short resonance of metal plates.
+      const close = fade(local * 4) * fade((shot.length - local) * 3);
+      belt += (13 + motion * 3.6 + Math.sin(3.13 * t) * 0.65) / rate;
+      const link = belt % 1;
+      clank += (n - clank) * 0.42;
+      const plate =
+        (n * 0.064 + clank * 0.14 + Math.sin(phase * 94.7) * 0.054) *
+        Math.exp(-13 * link);
+      const steps = foot
+        ? close *
+          (0.23 * rumble + 0.036 * clank) *
+          (Math.exp(-8 * ((t * 2.68) % 1)) +
+            0.69 * Math.exp(-9 * ((t * 3.17 + 0.25) % 1)))
+        : 0;
       pcm[i] =
+        steps +
+        motion * plate +
         0.22 * rumble +
         0.034 * wind +
         (0.02 + 0.154 * motion) * motor * (1 - 0.74 * ignition) +
@@ -56,10 +75,20 @@ export function mixEffects(film, cues) {
     if (!["explosion", "fire"].includes(cue.kind)) continue;
     const t = filmTime(film, cue.time);
     const fire = cue.kind === "fire";
+    // Match the close recording to the strike being photographed.
+    // Other simultaneous cues stay audible at reduced range and bandwidth.
+    const { shot } = sampleFilm(film, t);
+    const seen =
+      shot.s.kind === "strike" &&
+      Math.abs(
+        shot.s.start + (fire ? shot.s.muzzleAt : shot.s.impact) - cue.time,
+      ) < 0.002;
+    const miss = seen && !fire && shot.s.event.outcome === "miss";
+    const gain = seen ? (miss ? 0.68 : 1) : 0.34;
     const at = Math.floor(t * rate);
     let low = 0,
       mid = 0;
-    const pitch = fire ? 53 : 71;
+    const pitch = (fire ? 49 : miss ? 41 : 63) + 3.7 * noise();
     for (let j = 0; j < rate * 2.6 && j + at < pcm.length; j++) {
       const x = j / rate,
         n = noise();
@@ -73,10 +102,32 @@ export function mixEffects(film, cues) {
         mid * 1.3 * Math.exp(-10 * x) +
         n * (fire ? 0.63 : 0.42) * Math.exp(-65 * x) +
         low * 1.6 * Math.exp(-2.4 * x);
-      const sample = detonation * fade(j / 13);
+      const crack =
+        seen && !fire && !miss
+          ? (Math.sin(3191 * x) +
+              Math.sin(5243 * x) +
+              0.57 * Math.sin(11277 * x)) *
+            0.088 *
+            Math.exp(-24 * x)
+          : 0;
+      const sample =
+        gain *
+        (seen
+          ? detonation + crack
+          : 0.69 * detonation + 0.71 * low * Math.exp(-1.8 * x)) *
+        fade(j / 13);
       pcm[at + j] += sample;
       if (at + j + 3800 < pcm.length) pcm[at + j + 3800] += sample * 0.18;
       if (at + j + 7124 < pcm.length) pcm[at + j + 7124] += sample * 0.095;
+      // Debris returns after the initial pressure pulse. Short grains are
+      // seeded by the event so a second viewing has the same timing.
+      if (seen && !fire && x > 0.12 && x < 1.7 && noise() > 0.996) {
+        const strength = (miss ? 0.055 : 0.115) * Math.exp(-1.74 * x);
+        const freq = 0.09 + 0.75 * Math.abs(noise());
+        for (let k = 0; k < 420 && at + j + k < pcm.length; k++)
+          pcm[at + j + k] +=
+            strength * (noise() * 0.6 + Math.sin(k * freq)) * Math.exp(-k / 93);
+      }
     }
   }
   for (let i = 0; i < pcm.length; i++)

@@ -1,8 +1,14 @@
+import { plumeLayer } from "../field/filmFX.js";
 import { armourWorkshop, showArmour } from "../field/armour.js";
 import { fitRig, fieldScale } from "../field/scale.js";
 import { lens, finish } from "../field/optics.js";
 import { syncEffects, stopEffects } from "../field/foley.js";
-import { planFilm, sampleFilm, frameFilm } from "../field/director.js";
+import {
+  planFilm,
+  sampleFilm,
+  frameFilm,
+  filmLight,
+} from "../field/director.js";
 import {
   androidBack,
   installMapInput,
@@ -49728,6 +49734,7 @@ function $M(n, e) {
     const S = D1(t, 0.21, 0.1, e);
     (S.position.set(w * 0.46, 0.21, 0.05), r.add(S), o.push(S));
   }
+  const gunCrew = [];
   const u = YM(t, n, e, 0.2);
   (u.group.position.set(-0.2, 0.02, -0.18), (u.group.rotation.y = 0.15));
   const h = YM(t, n, e, 0.2);
@@ -49736,6 +49743,19 @@ function $M(n, e) {
     (u.group.name = "crew"),
     (h.group.name = "crew"),
     r.add(u.group, h.group));
+  for (const original of [u.group, h.group]) {
+    const detail = new xt(),
+      kit = new Bi();
+    field.gunner(kit, t, n === "axis");
+    kit.buildInto(detail, e);
+    detail.position.copy(original.position);
+    detail.rotation.copy(original.rotation);
+    detail.scale.setScalar(1.52);
+    detail.visible = false;
+    detail.name = "crew";
+    r.add(detail);
+    gunCrew.push({ original, detail });
+  }
   const p = new xt();
   (p.position.set(0, 0.34, 0.12), r.add(p));
   const d = new Bi();
@@ -49759,6 +49779,7 @@ function $M(n, e) {
       suspension: r,
       baseSuspensionY: 0.012,
       turret: p,
+      gunCrew,
       turretRestY: 0.34,
       maxTurretYaw: 0.55,
       gun: m,
@@ -49795,10 +49816,31 @@ function xL(n, e) {
     const v = new xt();
     v.position.set(-0.041, 0.3, 0);
     for (const A of [g, v]) {
-      const D = new Bi();
-      (field.leg(D, t, A === g ? 1 : -1, o.length),
-        D.buildInto(A, e),
-        m.add(A));
+      const thigh = new Bi(),
+        shin = new Bi(),
+        shoe = new Bi();
+      const { knee, ankle } = field.leg(
+        thigh,
+        t,
+        A === g ? 1 : -1,
+        o.length,
+        shin,
+        shoe,
+      );
+      // Preserve the original single draw per leg except on a featured squad.
+      const parts = [...thigh.geos, ...shin.geos, ...shoe.geos];
+      A.straight = new Tt(NE(parts, false), e);
+      A.straight.castShadow = A.straight.receiveShadow = true;
+      A.flex = new xt();
+      A.flex.visible = false;
+      A.add(A.straight, A.flex);
+      const top = thigh.buildInto(A.flex, e),
+        calf = shin.buildInto(A.flex, e),
+        boot = shoe.buildInto(A.flex, e);
+      calf.geometry.translate(0, -knee[1], -knee[2]);
+      boot.geometry.translate(0, -ankle[1], -ankle[2]);
+      A.joints = { top, calf, boot, knee, ankle };
+      m.add(A);
     }
     const b = new xt(),
       _ = 0.3;
@@ -50365,6 +50407,11 @@ class k1 {
       this.buildGroundAndTiles(e),
       this.buildObjectives(e),
       this.buildUnits(e),
+      (this.filmParticles = plumeLayer(
+        this,
+        field.texture(this, "plume.webp", true),
+        { Geometry: vi, Attribute: an, Mesh: Tt, Shader: bn },
+      )),
       this.buildOverlays(),
       this.syncObjectives(e),
       this.resetCamera());
@@ -50686,7 +50733,11 @@ class k1 {
       e.gun && e.gun.rotation.set(0, 0, 0));
     for (const t of e.wheels) ((t.rotation.y = 0), (t.rotation.z = 0));
     e.recoilSlide && (e.recoilSlide.position.z = 0);
-    for (const t of e.soldiers)
+    for (const t of e.soldiers) {
+      for (const leg of [t.leftLeg, t.rightLeg]) {
+        leg.flex.visible = false;
+        leg.straight.visible = true;
+      }
       ((t.upper.rotation.x = 0.055 + 0.018 * e.soldiers.indexOf(t)),
         (t.upper.rotation.y = e.soldiers.indexOf(t) % 2 ? 0.04 : -0.09),
         (t.leftLeg.rotation.x = 0),
@@ -50694,6 +50745,7 @@ class k1 {
         (t.upper.position.y = t.upperRestY),
         (t.rifle.position.z = t.rifleRestZ),
         (t.rifle.rotation.x = 0));
+    }
   }
   setVisualWreckState(e, t, i) {
     if (e.wreckApplied !== t)
@@ -52228,100 +52280,19 @@ class k1 {
       if (i.time > e) break;
       this.scorchLayer.push(i.x, i.y, i.z, i.size * t.modelScale, i.rot);
     }
+    if (t.directed) return;
     for (const i of t.effects) {
       if (i.time > e) break;
       const r = e - i.time;
       const smokeStart = this.smokeLayer.count,
         fireStart = this.fireLayer.count;
-      if (t.directed && i.kind === "muzzle" && r < 0.16) {
-        const a = 1 - r / 0.16;
-        this.fireLayer.push(
-          i.from.x,
-          i.from.y,
-          i.from.z,
-          0.52 * a + 0.12,
-          0,
-          4,
-          1.72,
-          0.35,
-          a,
-        );
-        this.fireLayer.push(
-          i.from.x,
-          i.from.y,
-          i.from.z,
-          0.29 * a,
-          0,
-          4,
-          3,
-          2,
-          a,
-        );
-      }
-      if (t.directed && i.kind === "explosion" && r < 0.52) {
-        for (let j = 0; j < 15; j++) {
-          const f = r / 0.52,
-            a = i.seed + j * 2.3999;
-          const spread =
-            Math.sqrt(f) * (0.27 + 0.77 * wt(i.seed, j, 36)) * i.scale;
-          const x = i.from.x + Math.cos(a) * spread,
-            z = i.from.z + Math.sin(a) * spread;
-          const y = i.from.y + 0.06 + f * (0.44 + wt(i.seed, j, 41) * 0.7);
-          this.fireLayer.push(
-            x,
-            y,
-            z,
-            (0.18 + wt(i.seed, j, 82) * 0.55) * i.scale,
-            a,
-            3.4,
-            1.18,
-            0.19,
-            (1 - f) ** 2,
-          );
-          this.smokeLayer.push(
-            x,
-            y + 0.07,
-            z,
-            0.22 + f * 0.98,
-            a,
-            0.14,
-            0.113,
-            0.086,
-            Math.sin(f * Math.PI) * 0.71,
-          );
-        }
-      }
-      if (t.directed && i.kind === "explosion" && r < 0.63) {
-        for (let j = 0; j < 34; j++) {
-          const angle = j * 2.4 + i.seed;
-          const speed = (0.6 + wt(j, i.seed, 84) * 2.95) * i.scale;
-          const radius = speed * r;
-          const x = i.from.x + Math.cos(angle) * radius,
-            z = i.from.z + Math.sin(angle) * radius;
-          const y =
-            i.from.y + (wt(j, i.seed, 2) * 3.7 + 0.25) * r - 5.7 * r * r;
-          if (y < i.from.y - 0.39) continue;
-          this.fireLayer.pushScaled(
-            x,
-            y,
-            z,
-            0.027,
-            0.09,
-            -angle,
-            5,
-            2.15,
-            0.38,
-            1 - r / 0.63,
-          );
-        }
-      }
       i.kind === "explosion" && r < 5.4
         ? this.emitExplosionCloud(
             i.from.x,
-            i.from.y - (t.directed ? 0.03 : 0.35),
+            i.from.y - 0.35,
             i.from.z,
             r,
-            i.scale * (t.directed ? 0.79 : 1),
+            i.scale,
             i.seed,
           )
         : i.kind === "muzzle" &&
@@ -52800,6 +52771,7 @@ class k1 {
       visibleIds: new Set(e.visibleUnitIds),
       flags: new Set(),
       cameraPosition: this.camera.position.clone(),
+      cameraZoom: this.camera.zoom,
       cameraTarget: this.controls.target.clone(),
       label: e.title,
       objectiveOwners: p,
@@ -53030,7 +53002,9 @@ class k1 {
     const h = this.syncCinemaEffects(i, t);
     (t.directed
       ? frameFilm(this, t, frame)
-      : this.applyCinemaCamera(o, l, i, t),
+      : ((this.camera.zoom = t.cameraZoom),
+        this.camera.updateProjectionMatrix(),
+        this.applyCinemaCamera(o, l, i, t)),
       (this.elapsed = i),
       this.applyAmbientClock(i));
     for (const [d, m] of this.unitVisuals) {
@@ -53679,9 +53653,15 @@ class k1 {
     const i = [],
       r = [];
     let o = 0;
-    const l = (u, h, p, d, m) => {
+    const l = (u, h, p, d, m, strike) => {
       (i.push({
         kind: "explosion",
+        targetId: strike?.event.targetId,
+        outcome: strike?.event.outcome,
+        approach:
+          strike && strike.event.sourceVisible !== false
+            ? strike.path[0].clone().sub(strike.path.at(-1)).setY(0).normalize()
+            : null,
         time: u,
         endTime: u + 5.4,
         duration: 1,
@@ -53736,7 +53716,8 @@ class k1 {
               duration: 0.16,
               arc: 0,
               from: E.clone(),
-              to: E.clone(),
+              to: S.clone(),
+              small: v?.cls === "infantry",
               count: 0,
               casualties: 0,
               seed: p ?? 1,
@@ -53823,6 +53804,7 @@ class k1 {
             : u.event.outcome === "ricochet"
               ? 0.55
               : 1.2,
+          u,
         ),
           r.push({
             time: m,
@@ -53873,12 +53855,8 @@ class k1 {
     for (const h of t.effects) {
       if (e < h.time || e >= h.endTime) continue;
       const p = e - h.time;
-      // Film close-ups use the soft additive flash and shrapnel layers.
-      if (
-        t.directed &&
-        (h.kind === "muzzle" || h.kind === "blast" || h.kind === "tracer")
-      )
-        continue;
+      // The film pass draws smoke and fragments at field scale.
+      if (t.directed) continue;
       if (h.kind === "muzzle") {
         if (p >= h.duration || o >= this.flashes.length) continue;
         const d = this.flashes[o++];
@@ -54234,6 +54212,8 @@ class k1 {
     const e = this.cinema;
     if (e) {
       ((this.elapsed = e.savedElapsed),
+        (this.camera.zoom = e.cameraZoom),
+        this.camera.updateProjectionMatrix(),
         this.camera.position.copy(e.cameraPosition),
         this.controls.target.copy(e.cameraTarget),
         (this.controls.enabled = !0),
@@ -54274,8 +54254,13 @@ class k1 {
     if (this.inspecting && !this.cinema)
       for (const u of this.unitVisuals.values())
         u.root.scale.setScalar(fieldScale);
-    for (const u of this.unitVisuals.values())
+    for (const u of this.unitVisuals.values()) {
       showArmour(u, this.camera, this.cinema || low);
+      for (const seat of u.rig.gunCrew ?? []) {
+        seat.original.visible = !this.cinema?.directed && !u.wreckApplied;
+        seat.detail.visible = !!this.cinema?.directed && !u.wreckApplied;
+      }
+    }
     field.updateSightline(this);
     const hidden = [];
     if (this.cinema?.directed || (low && !this.cinema)) {
@@ -54364,13 +54349,21 @@ class k1 {
           ? (this.cinema.focusDistance ?? dist)
           : dist
         : 0;
-      this.finish.uniforms.film.value = low ? 1 : 0;
+      u.directed.value = this.cinema?.directed ? 1 : 0;
+      this.finish.uniforms.clock.value = this.cinema?.filmClock ?? 0;
+      this.finish.uniforms.film.value = this.cinema?.directed ? 2 : low ? 1 : 0;
     }
-    this.drawReflection?.();
-    (this.renderer.info.reset(),
-      this.qualityTier === "high" && this.composer
-        ? this.composer.render()
-        : this.renderer.render(this.scene, this.camera));
+    this.filmParticles?.(this.cinema, this.elapsed);
+    const restore = this.cinema?.directed ? filmLight(this) : null;
+    try {
+      this.drawReflection?.();
+      (this.renderer.info.reset(),
+        this.qualityTier === "high" && this.composer
+          ? this.composer.render()
+          : this.renderer.render(this.scene, this.camera));
+    } finally {
+      restore?.();
+    }
     hidden.forEach((x) => (x.visible = true));
     if (this.inspecting && !this.cinema)
       for (const u of this.unitVisuals.values()) u.root.scale.setScalar(1);

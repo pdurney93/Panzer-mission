@@ -1,4 +1,4 @@
-"""Browser smoke checks for v18. Run with Python Playwright and Chromium installed."""
+"""Browser smoke checks for v19. Run with Python Playwright and Chromium installed."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path

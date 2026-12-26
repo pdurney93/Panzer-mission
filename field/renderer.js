@@ -1023,7 +1023,7 @@ export function fieldKit({
       }
     }
   }
-  const { crew, leg, infantry, rifle, fit, weatherSteel } = equipment({
+  const { crew, gunner, leg, infantry, rifle, fit, weatherSteel } = equipment({
     Cylinder,
     Vector,
     Box,
@@ -1431,6 +1431,8 @@ export function fieldKit({
       t.cyl(c.trim, 0.117, 0.12, 0.355, 0, 0.109, 0.275, 0, 0, PI / 2, 16);
   }
   return {
+    texture,
+    gunner,
     updateSightline,
     scout,
     panzer,

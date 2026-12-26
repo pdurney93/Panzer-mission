@@ -11,12 +11,13 @@ export const lens = {
     near: { value: 0.055 },
     far: { value: 175 },
     focus: { value: 0 },
+    directed: { value: 0 },
     lensScale: { value: 1.5 },
   },
   vertexShader,
   fragmentShader: `
  varying vec2 vUv;
- uniform float near,far,focus,lensScale;
+ uniform float near,far,focus,lensScale,directed;
  uniform sampler2D tDiffuse,zBuffer;
  float linearDepth(vec2 uv){
    float z=texture2D(zBuffer,uv).r;
@@ -48,6 +49,10 @@ export const lens = {
        axis=rotate*axis;
      }
      float blur=clamp(abs(1.-focus/z)-.22,0.,1.3)*size.y*.00084;
+     if(directed>.5){
+       float circle=clamp(abs(1.-focus/z)-.12,0.,1.4);
+       blur=circle*size.y*.0063;
+     }
      if(blur>.28){
        vec3 sum=rgb;
        float weight=1.;
@@ -72,12 +77,16 @@ export const lens = {
  `,
 };
 export const finish = {
-  uniforms: { tDiffuse: { value: null }, film: { value: 0 } },
+  uniforms: {
+    tDiffuse: { value: null },
+    film: { value: 0 },
+    clock: { value: 0 },
+  },
   vertexShader,
   fragmentShader: `
  varying vec2 vUv;
  uniform sampler2D tDiffuse;
- uniform float film;
+ uniform float film,clock;
  float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
  void main(){
    vec2 px=1./vec2(textureSize(tDiffuse,0));
@@ -92,6 +101,21 @@ export const finish = {
    float mask=smoothstep(.115,.32,length(edge));
    c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*.119*(1.-mask);
    float l=luma(c);
+   if(film>1.5){
+     // Grade the exposed frame. Keep colour in flames and bare metal,
+     // cool the toe of the curve and roll off the bright sky.
+     float warm=smoothstep(.13,.55,c.r-c.b);
+     c=mix(vec3(l),c,.76+.27*warm);
+     c=(c-.37)*1.13+.371;
+     c+=vec3(-.015,.011,.035)*(1.-smoothstep(.19,.62,l));
+     c+=vec3(.037,.014,-.027)*smoothstep(.46,.97,l);
+     c=.038+.942*clamp(c,0.,1.);
+     vec2 q=vUv-.5;
+     c*=1.-.29*smoothstep(.06,.57,dot(q,q));
+     float n=fract(52.982*fract(dot(gl_FragCoord.xy+floor(clock*24.),vec2(.06711,.005837))));
+     gl_FragColor=vec4(c+(n-.5)*.028,1.);
+     return;
+   }
    c=mix(vec3(l),c,.94-.09*film);
    c=clamp((c-.35)*1.065+.35,0.,1.);
    c+=vec3(.015,.012,.012)+vec3(.003,.002,-.001)*l;

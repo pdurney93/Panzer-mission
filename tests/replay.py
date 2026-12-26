@@ -96,6 +96,13 @@ def run(page, url, output, work):
     }""")
     print("PASS  Firing distances, adjacent tank clearance and arrival before firing", flush=True)
     duration = ev("c.film.duration")
+    assert ev("""async ()=>{
+        const {mixEffects, rate}=await import('./field/foley.js');
+        const a=mixEffects(c.film,c.soundCues), b=mixEffects(c.film,c.soundCues);
+        return a.length===Math.ceil(c.film.duration*rate) && a.some(x=>x>.25)
+          && a.every((x,i)=>x===b[i] && Number.isFinite(x) && Math.abs(x)<=1);
+    }""")
+    print("PASS  Repeatable replay audio",flush=True)
     count = math.ceil(duration*FPS)
     assert ev("""async () => {
         const {sampleFilm}=await import('./field/director.js');
@@ -116,6 +123,26 @@ def run(page, url, output, work):
         return times.map((t,i)=>[t,i]).reverse().every(([t,i])=>sample(t)===first[i]);
     }"""), "Camera, units or effects changed after reverse seek"
     print("PASS  Chronology, hidden fire and reverse seeks", flush=True)
+    assert ev("""()=>{
+        const strike=c.film.shots.find(s=>s.kind==="impact"&&c.baseUnits.get(s.id)?.cls==="infantry");
+        const soldiers=v.unitVisuals.get(strike.id).rig.soldiers;
+        const pose=time=>{
+            v.updateCinema(time);
+            return soldiers.map(m=>{
+                const {boot,calf}=m.leftLeg.joints;
+                if(!m.leftLeg.flex.visible || m.leftLeg.straight.visible ||
+                   Math.abs(m.leftLeg.position.y+boot.position.y-.039)>.002 ||
+                   !Number.isFinite(calf.rotation.x)) throw Error("Invalid planted foot");
+                return [m.upper.position.y,calf.rotation.x,boot.position.z];
+            });
+        };
+        const start=pose(strike.at+1.38), down=pose(strike.at+2.48);
+        if(!down.every((p,i)=>p[0]<start[i][0]-.08)) throw Error("No infantry reaction");
+        v.updateCinema(0);
+        if(soldiers.some(m=>m.leftLeg.flex.visible)) throw Error("Lingering close-up rig");
+        return JSON.stringify(pose(strike.at+2.48))===JSON.stringify(down);
+    }""")
+    print("PASS  Infantry cover, planted feet and pose reset", flush=True)
     # Revisit a gunner after a cut to the squad and a trip to the overview.
     # Sample the canvas immediately on render, before Chromium clears it.
     ev("""()=>{
@@ -138,7 +165,27 @@ def run(page, url, output, work):
           if(dark>320*144*.15) throw Error("Black regions in replay at "+time);
           return pixels;
         }
+        const lights=()=>JSON.stringify([v.sun.color, v.hemi.color, v.scene.fog.color,
+            v.sun.intensity,v.hemi.intensity]);
+        const before=lights();
         const first=frame(6.25);
+        if(lights()!==before) throw Error("Film lights leaked into tactical view");
+        const plume=v.battlefieldRoot.children.find(o=>o.geometry?.attributes?.pose);
+        if(!plume || v.camera.zoom<=1) throw Error("Missing directed camera or effects");
+        window.testPlume=plume;
+        const blast=frame(3.81);
+        if(!plume.visible || plume.geometry.drawRange.count<60 ||
+           v.projectiles.some(s=>s.mesh.visible) || v.blasts.some(s=>s.mesh.visible))
+          throw Error("Incorrect impact layers");
+        const pose=()=>JSON.stringify(plume.geometry.attributes.pose.array.slice(
+            0,plume.geometry.drawRange.count/6*16));
+        const particles=pose();
+        frame(16.14);
+        const repeated=frame(3.81);
+        if(pose()!==particles ||
+           blast.reduce((sum,x,i)=>sum+Math.abs(x-repeated[i]),0)>blast.length)
+          throw Error("Impact changed after a reverse seek");
+        frame(6.25);
         const close=[...v.unitVisuals.values()].filter(u=>u.rig.detail?.full[0].visible);
         if(!close.length || close.some(u=>u.rig.detail.proxy.some(m=>m.visible)))
           throw Error("Detailed and distant meshes did not switch");
@@ -176,12 +223,13 @@ def run(page, url, output, work):
     assert ev("game.playback.paused && Math.abs(game.playback.elapsed-c.film.duration/2)<.2")
     page.get_by_test_id("switch-camera").tap()
     ev("game.syncPlaybackVisuals()")
-    assert ev("!c.directed")
+    ev("v.render()")
+    assert ev("!c.directed && v.camera.zoom===c.cameraZoom && !testPlume.visible")
     page.get_by_test_id("switch-camera").tap()
     ev("game.syncPlaybackVisuals()")
-    assert ev("c.directed")
+    assert ev("c.directed && v.camera.zoom>1")
     page.get_by_test_id("skip-cinema").tap()
-    assert ev("v.cinema===null && saved===JSON.stringify(dbg.getState())")
+    assert ev("v.cinema===null && v.camera.zoom===c.cameraZoom && saved===JSON.stringify(dbg.getState())")
     assert ev("Array.from(v.unitVisuals.values()).every(u=>u.root.scale.x===1)")
     check_range(ev)
     assert not errors, errors
