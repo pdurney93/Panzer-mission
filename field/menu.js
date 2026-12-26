@@ -1,3 +1,4 @@
+import { handheld } from "./touch.js";
 export function createMenu(React, { jsx: h, jsxs: hs }) {
   const paths = {
     flag: "M5 21V4m0 1C10 0 14 9 20 4v10c-6 5-10-4-15 1",
@@ -89,7 +90,7 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
         hs("div", {
           className: "edition",
           children: [
-            h("b", { children: "V.11" }),
+            h("b", { children: "V.12" }),
             h("i", {}),
             "Offline edition",
           ],
@@ -101,6 +102,7 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
     const btn = (name, key, ico, act) =>
       hs("button", {
         onClick: act,
+        "aria-label": name,
         title: name + " (" + key + ")",
         children: [
           icon(ico, 16),
@@ -130,7 +132,9 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
           }),
           h("div", {
             className: "hint",
-            children: "Drag to orbit  ·  Scroll to zoom",
+            children: handheld
+              ? "Drag to orbit  ·  Pinch to zoom"
+              : "Drag to orbit  ·  Scroll to zoom",
           }),
           btn("Return to map", "V", "map", () => game.inspectUnit()),
         ],

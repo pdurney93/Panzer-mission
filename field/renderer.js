@@ -1,3 +1,4 @@
+import { handheld } from "./touch.js";
 // Iron Front field renderer. Uses the Three.js instance already shipped in the game.
 export function fieldKit({
   Mesh,
@@ -59,10 +60,20 @@ export function fieldKit({
     const img = photo(name),
       tex = new Texture();
     tex.wrapS = tex.wrapT = Repeat;
-    tex.anisotropy = 4;
+    tex.anisotropy = handheld ? 2 : 4;
     if (!linear) tex.colorSpace = sRGB;
     const upload = () => {
-      tex.image = img;
+      if (handheld && img.naturalWidth > 1536) {
+        const reduced = document.createElement("canvas");
+        reduced.width = 1536;
+        reduced.height = Math.round(
+          (1536 * img.naturalHeight) / img.naturalWidth,
+        );
+        reduced
+          .getContext("2d")
+          .drawImage(img, 0, 0, reduced.width, reduced.height);
+        tex.image = reduced;
+      } else tex.image = img;
       tex.needsUpdate = true;
       view.sceneDirty = true;
     };
@@ -208,7 +219,7 @@ export function fieldKit({
     v.sky.scale.x = -1;
     v.sky.rotation.y = 2.4;
     v.sky.renderOrder = -20;
-    const N = 2048,
+    const N = handheld ? 1024 : 2048,
       ctx = canvas(N);
     ctx.fillStyle = "#00ff00";
     ctx.fillRect(0, 0, N, N);
@@ -250,8 +261,9 @@ export function fieldKit({
       ctx.fillStyle = a;
       ctx.fillRect(x + offset - r, z + offset / 2 - r, 2 * r, 2 * r);
     }
-    const nx = Math.ceil(width * 7),
-      nz = Math.ceil(depth * 7);
+    const resolution = handheld ? 5 : 7,
+      nx = Math.ceil(width * resolution),
+      nz = Math.ceil(depth * resolution);
     const geo = new Plane(width, depth, nx, nz);
     geo.rotateX(-PI / 2);
     geo.translate(cx, 0, cz);
@@ -483,7 +495,7 @@ export function fieldKit({
         "#include <normal_fragment_begin>\n normal*=faceDirection;",
       );
     };
-    const count = pine ? 30 : 19;
+    const count = handheld ? (pine ? 17 : 12) : pine ? 30 : 19;
     for (let j = 0; j < count; j++) {
       const t = j / count,
         a = j * 2.4;
@@ -686,8 +698,15 @@ export function fieldKit({
     }
     const grassMat = v.material({ vertexColors: true, side: DoubleSide });
     grassMat.onBeforeCompile = leaves.onBeforeCompile;
-    instances(v, merge(blade.geos, false), grassMat, grass, false, false);
-    const stone = new GeometrySphere(0.6, 9, 7),
+    instances(
+      v,
+      merge(blade.geos, false),
+      grassMat,
+      handheld ? grass.filter((_, i) => i % 3 === 0) : grass,
+      false,
+      false,
+    );
+    const stone = new GeometrySphere(0.6, handheld ? 6 : 9, handheld ? 5 : 7),
       sp = stone.attributes.position;
     for (let i = 0; i < sp.count; i++) {
       const x = sp.getX(i),

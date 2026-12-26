@@ -1,3 +1,11 @@
+import {
+  androidBack,
+  installMapInput,
+  suspend,
+  inApp,
+  handheld,
+  compact,
+} from "../field/touch.js";
 (function () {
   const e = document.createElement("link").relList;
   if (e && e.supports && e.supports("modulepreload")) return;
@@ -16860,11 +16868,7 @@ class gD {
           ((this.yawDelta -= i.movementX * r),
             (this.pitchDelta += -i.movementY * o));
         }
-      }),
-      t(e, "touchstart", (i) => this.onTouch(i, !0), { passive: !0 }),
-      t(e, "touchmove", (i) => this.onTouch(i, !1), { passive: !0 }),
-      t(e, "touchend", (i) => this.onTouchEnd(i), { passive: !0 }),
-      t(e, "touchcancel", (i) => this.onTouchEnd(i), { passive: !0 }));
+      }));
   }
   target;
   moveX = 0;
@@ -16873,50 +16877,16 @@ class gD {
   pitchDelta = 0;
   actions = new Set();
   held = new Set();
-  touchMoveId = null;
-  touchAimId = null;
-  touchMoveOrigin = { x: 0, y: 0 };
-  touchAimOrigin = { x: 0, y: 0 };
   unsubscribe = [];
   dispose() {
     for (const e of this.unsubscribe) e();
     ((this.unsubscribe = []), this.actions.clear(), this.resetAll());
   }
-  onTouch(e, t) {
-    const i = window.innerWidth;
-    for (const r of Array.from(e.changedTouches))
-      if (t)
-        r.clientX < i / 2 && this.touchMoveId === null
-          ? ((this.touchMoveId = r.identifier),
-            (this.touchMoveOrigin = { x: r.clientX, y: r.clientY }))
-          : r.clientX >= i / 2 &&
-            this.touchAimId === null &&
-            ((this.touchAimId = r.identifier),
-            (this.touchAimOrigin = { x: r.clientX, y: r.clientY }));
-      else if (r.identifier === this.touchMoveId)
-        ((this.moveX = Wd((r.clientX - this.touchMoveOrigin.x) / 60, -1, 1)),
-          (this.moveZ = Wd(-(r.clientY - this.touchMoveOrigin.y) / 60, -1, 1)));
-      else if (r.identifier === this.touchAimId) {
-        const o = qd.MOUSE_SENS_X * 1,
-          l = qd.MOUSE_SENS_Y * 1;
-        ((this.yawDelta -= (r.clientX - this.touchAimOrigin.x) * o * 0.5),
-          (this.pitchDelta += -(r.clientY - this.touchAimOrigin.y) * l * 0.5),
-          (this.touchAimOrigin = { x: r.clientX, y: r.clientY }));
-      }
-  }
-  onTouchEnd(e) {
-    for (const t of Array.from(e.changedTouches))
-      t.identifier === this.touchMoveId
-        ? ((this.touchMoveId = null), this.recomputeAxes())
-        : t.identifier === this.touchAimId && (this.touchAimId = null);
-  }
   resetAll() {
-    (this.held.clear(),
-      (this.touchMoveId = null),
-      (this.touchAimId = null),
-      (this.yawDelta = 0),
-      (this.pitchDelta = 0),
-      this.recomputeAxes());
+    this.held.clear();
+    this.yawDelta = 0;
+    this.pitchDelta = 0;
+    this.recomputeAxes();
   }
   recomputeAxes() {
     let e = 0,
@@ -50096,7 +50066,10 @@ class k1 {
     ((this.canvas = e),
       (this.renderer = ML(e, t)),
       this.renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio, t === "high" ? 1.6 : 1),
+        Math.min(
+          window.devicePixelRatio,
+          t === "high" ? (handheld ? 1.2 : 1.6) : 1,
+        ),
       ),
       this.renderer.setSize(window.innerWidth, window.innerHeight, !1),
       (this.renderer.outputColorSpace = zi),
@@ -50180,7 +50153,7 @@ class k1 {
         this.fireLayer.mesh,
         this.scorchLayer.mesh,
       ),
-      this.initPostProcessing(t),
+      t === "high" && this.initPostProcessing(t),
       (this.selectionRing = new Tt(
         new Qs(Fn * 0.94, Fn * 0.99, 6),
         new bi({
@@ -54290,9 +54263,13 @@ class k1 {
     return /SwiftShader|llvmpipe|Software/i.test(i);
   }
   setQuality(e) {
+    if (e === "high" && !this.composer) this.initPostProcessing(e);
     ((this.qualityTier = e),
       this.renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio, e === "high" ? 1.5 : 1),
+        Math.min(
+          window.devicePixelRatio,
+          e === "high" ? (handheld ? 1.2 : 1.5) : 1,
+        ),
       ),
       (this.renderer.shadowMap.enabled = e === "high"),
       (this.sun.castShadow = e === "high"),
@@ -54681,7 +54658,7 @@ function by(n, e, t) {
 function PL() {
   const n = {
     muted: !1,
-    quality: "high",
+    quality: handheld ? "low" : "high",
     autoCinema: !0,
     autoTurnReview: !0,
     combatModel: "hybrid",
@@ -54718,13 +54695,14 @@ function NL(n) {
     Array.isArray(e.preMissionCore)
   );
 }
-function UL(n, e, t) {
+function UL(n, e, t, orders) {
   try {
     const i = {
       version: 1,
       savedAt: new Date().toISOString(),
       automatic: e,
       state: structuredClone(n.state),
+      orders: Array.from(orders.values()),
       ...(t ? { campaign: structuredClone(t) } : {}),
     };
     return (localStorage.setItem(UE, JSON.stringify(i)), !0);
@@ -62926,6 +62904,7 @@ Mediabunny was loaded twice. This will likely cause Mediabunny not to work corre
 globalThis[eA] = !0;
 function VT() {
   return (
+    !inApp &&
     typeof VideoEncoder < "u" &&
     typeof VideoFrame < "u" &&
     typeof HTMLCanvasElement < "u"
@@ -64598,8 +64577,11 @@ class c8 {
             window.__GAME_READY__ = true;
             return;
           }
-          if (this.software && !this.playback) {
-            // Skip redundant repaints on the fallback rasterizer when planning is static.
+          if (
+            (this.software || (handheld && this.quality === "low")) &&
+            !this.playback
+          ) {
+            // Avoid repainting a static map on mobile and software renderers.
             const v = this.view,
               state = this.engine.state;
             const stamp = [
@@ -64648,10 +64630,10 @@ class c8 {
         this.disposed || this.refreshView();
       }),
       (window.__gameProbe = () => this.view.getProbePosition()),
-      (window.__androidBack = () => {
-        this.handleKeyDown(
-          new KeyboardEvent("keydown", { code: "Escape", key: "Escape" }),
-        );
+      (window.__androidBack = () => androidBack(this)),
+      (window.__ironSuspend = () => suspend(this)),
+      (window.__ironResume = () => {
+        this.audio.ctx?.resume().catch(() => {});
       }),
       this.installDebugApi());
   }
@@ -64722,7 +64704,6 @@ class c8 {
   };
   hasSaved = !1;
   savedAt = null;
-  pointerDown = null;
   pointerModality = !1;
   focusedByKeyboard = !1;
   disposed = !1;
@@ -64755,92 +64736,16 @@ class c8 {
       this.cleanup.push(() =>
         this.canvas.removeEventListener("contextmenu", t),
       ),
-      e(this.canvas, "pointerdown", (i) => {
-        if (
-          (this.clearLongPress(),
-          (this.longPressFiredAction = !1),
-          (this.pointerDown = { x: i.clientX, y: i.clientY, button: i.button }),
-          i.pointerType === "touch")
-        ) {
-          const r = i.clientX,
-            o = i.clientY,
-            l = i.timeStamp;
-          ((this.longPressStart = {
-            x: r,
-            y: o,
-            pointerId: i.pointerId,
-            timeStamp: l,
-          }),
-            (this.longPressTimer = window.setTimeout(() => {
-              if (
-                ((this.longPressTimer = null),
-                !this.pointerDown || !this.longPressStart)
-              )
-                return;
-              const u = navigator.scheduling;
-              (u?.isInputPending && u.isInputPending()) ||
-                ((this.longPressFiredAction = !0),
-                (this.pointerDown = null),
-                (this.longPressStart = null),
-                this.handleSecondary(r, o));
-            }, 430)));
-        }
-      }),
-      e(this.canvas, "pointerup", (i) => {
-        if ((this.clearLongPress(), this.longPressFiredAction)) {
-          ((this.longPressFiredAction = !1),
-            (this.pointerDown = null),
-            (this.longPressStart = null));
-          return;
-        }
-        const r = this.pointerDown,
-          o = this.longPressStart?.timeStamp;
-        if (((this.pointerDown = null), (this.longPressStart = null), !r))
-          return;
-        const l = o !== void 0 ? i.timeStamp - o : 0;
-        if (i.pointerType === "touch" && l >= 430) {
-          this.handleSecondary(i.clientX, i.clientY);
-          return;
-        }
-        Math.hypot(i.clientX - r.x, i.clientY - r.y) > 7 ||
-          (i.button === 0
-            ? this.handlePrimary(i.clientX, i.clientY)
-            : i.button === 2 && this.handleSecondary(i.clientX, i.clientY));
-      }),
-      e(this.canvas, "pointermove", (i) => {
-        (this.longPressTimer !== null &&
-          this.longPressStart &&
-          Math.hypot(
-            i.clientX - this.longPressStart.x,
-            i.clientY - this.longPressStart.y,
-          ) > 10 &&
-          this.clearLongPress(),
-          !(i.pointerType === "touch" || i.buttons !== 0) &&
-            this.handleHover(i.clientX, i.clientY));
-      }),
-      e(this.canvas, "pointercancel", () => {
-        (this.clearLongPress(),
-          (this.longPressFiredAction = !1),
-          (this.pointerDown = null));
-      }),
-      e(this.canvas, "pointerleave", (i) => {
-        (i.buttons !== 0 && this.clearLongPress(),
-          i.pointerType !== "touch" &&
-            this.hoverHex !== null &&
-            ((this.hoverHex = null), this.refreshView()));
+      installMapInput(this, e),
+      e(document, "visibilitychange", () => {
+        if (!handheld) return;
+        if (document.hidden) suspend(this);
+        else window.__ironResume();
       }),
       e(window, "resize", () =>
         this.view.resize(window.innerWidth, window.innerHeight),
       ),
       e(window, "keydown", (i) => this.handleKeyDown(i)));
-  }
-  longPressTimer = null;
-  longPressStart = null;
-  longPressFiredAction = !1;
-  clearLongPress() {
-    (this.longPressTimer !== null &&
-      (window.clearTimeout(this.longPressTimer), (this.longPressTimer = null)),
-      (this.longPressStart = null));
   }
   handleKeyDown(e) {
     if (this.disposed) return;
@@ -65209,6 +65114,27 @@ class c8 {
     ((this.difficulty = this.engine.state.difficulty),
       this.wegoOrders.clear(),
       this.engine.state.turnMode === "wego" && (this.turnMode = "wego"),
+      this.engine.state.turnMode === "wego" &&
+        Array.isArray(e.orders) &&
+        e.orders.forEach((order) => {
+          const unit = this.engine.getUnit(order?.unitId);
+          if (unit?.side !== 0 || unit.strength <= 0) return;
+          if (
+            order.kind === "move" &&
+            (!Array.isArray(order.path) ||
+              !order.path.every((k) => this.engine.getTile(k)) ||
+              !this.engine.computeReachable(unit.id)[order.destination])
+          )
+            return;
+          if (order.kind === "attack" && !this.engine.getUnit(order.targetId))
+            return;
+          if (
+            ["move", "attack", "fortify", "resupply", "rotate"].includes(
+              order.kind,
+            )
+          )
+            this.wegoOrders.set(unit.id, order);
+        }),
       (this.campaignSession = e.campaign ? structuredClone(e.campaign) : null),
       (this.lastTurnReview = null),
       (this.basePhase =
@@ -65410,7 +65336,7 @@ class c8 {
       this.refreshView());
   }
   persistSave(e) {
-    const t = UL(this.engine, e, this.campaignSession);
+    const t = UL(this.engine, e, this.campaignSession, this.wegoOrders);
     return (
       t && ((this.hasSaved = !0), (this.savedAt = new Date().toISOString())),
       t
@@ -65461,10 +65387,15 @@ class c8 {
       p = Wt(unit.q, unit.r),
       center = v.mapCenter;
     const direction = p.z > center.z ? 1 : -1;
-    const x = p.x * 0.77 + center.x * 0.23,
+    const x = v.camera.aspect < 1 ? p.x : p.x * 0.77 + center.x * 0.23,
       z = p.z - direction * 2;
     v.controls.target.set(x, 0.49, z);
-    v.camera.position.set(x + direction * 3.45, 13.7, z + direction * 13.2);
+    const scale = handheld && v.camera.aspect > 1 ? 0.72 : 1;
+    v.camera.position.set(
+      x + direction * 3.45 * scale,
+      13.7 * scale,
+      z + direction * 13.2 * scale,
+    );
     v.controls.update();
   }
   inspection = null;
@@ -65481,6 +65412,7 @@ class c8 {
       v.camera.position.copy(this.inspection.cam);
       v.controls.target.copy(this.inspection.target);
       v.inspecting = false;
+      v.controls.touches.ONE = ka.PAN;
       this.inspection = null;
       field.updateSightline(v);
       v.controls.update();
@@ -65500,6 +65432,7 @@ class c8 {
       units[(Math.max(0, current) + step + units.length) % units.length];
     this.inspection.unit = u.id;
     v.inspecting = true;
+    v.controls.touches.ONE = ka.ROTATE;
     v.inspectedId = u.id;
     const angle = v.unitVisuals.get(u.id).body.rotation.y + 0.78;
     const radius = Math.max(3.06, Math.min(6, 3.5 / v.camera.aspect));
@@ -67264,7 +67197,8 @@ class c8 {
         this.input.dispose(),
         this.audio.dispose(),
         this.view.dispose(),
-        this.clearLongPress(),
+        delete window.__ironSuspend,
+        delete window.__ironResume,
         delete window.__gameProbe,
         delete window.__androidBack,
         delete window.__IRON_DEBUG__,
@@ -67763,7 +67697,7 @@ function WT() {
           M.jsx("h3", { children: "Touch controls" }),
           M.jsx("p", {
             children:
-              "Tap to select, move, or target. Long-press a hex or visible enemy performs the same action as right-click: immediate move/attack in Sequential PG, or plotting a move/fire order in WEGO. Drag one finger to pan the map, pinch with two fingers to zoom. Use the ↺ / ↻ buttons to rotate the camera. Android Back acts like Esc.",
+              "Tap a unit, then tap a highlighted hex or a spotted enemy. Tap the unit name at the bottom for orders and details. Drag to pan and pinch to zoom. In inspection, drag to orbit. Long presses and pinches never issue orders. Android Back acts like Esc.",
           }),
         ],
       }),
@@ -67870,7 +67804,16 @@ function f8() {
     [t, i] = ge.useState(null),
     [r, o] = ge.useState("standard"),
     [l, u] = ge.useState(!1),
+    [details, setDetails] = ge.useState(false),
     [h, p] = ge.useState(null);
+  ge.useEffect(() => {
+    setDetails(false);
+    u(false);
+  }, [t?.modal, t?.phase, t?.selectedId, t?.cinema?.clipId]);
+  ge.useEffect(() => {
+    if (t?.lockedTargetId != null && compact() && t.activeTurnMode !== "wego")
+      setDetails(true);
+  }, [t?.lockedTargetId]);
   (ge.useEffect(() => {
     const re = n.current;
     if (!re) return;
@@ -68011,7 +67954,7 @@ function f8() {
         {
           className: `unit-card ${H ? "selected" : ""} ${J && !de ? "complete" : ""} ${de && Me.has(re.id) ? "ordered" : ""}`,
           onClick: () => {
-            (d.selectUnit(re.id), u(!1));
+            (d.selectUnit(re.id, compact()), u(!1));
           },
           "data-testid": `unit-${re.id}`,
           children: [
@@ -68131,154 +68074,177 @@ function f8() {
                         M.jsxs("div", {
                           className: "scenario-card glass-strong",
                           children: [
-                            t.titleSelection.mode === "campaign"
-                              ? M.jsxs(M.Fragment, {
-                                  children: [
-                                    M.jsx("div", {
-                                      className: "campaign-selector",
-                                      role: "group",
-                                      "aria-label": "Campaign",
-                                      children: vc.map((re) =>
-                                        M.jsxs(
-                                          "button",
-                                          {
-                                            className:
-                                              R.id === re.id ? "active" : "",
-                                            onClick: () =>
-                                              d.selectCampaign(re.id),
-                                            "data-testid": `campaign-${re.id}`,
-                                            children: [
-                                              M.jsx("b", { children: re.name }),
-                                              M.jsx("small", {
-                                                children:
-                                                  re.faction === "allies"
-                                                    ? "US task force"
-                                                    : "German korps",
-                                              }),
-                                            ],
-                                          },
-                                          re.id,
-                                        ),
-                                      ),
-                                    }),
-                                    M.jsx("div", {
-                                      className: "campaign-meta",
-                                      children: M.jsx("span", {
-                                        children: R.subtitle,
-                                      }),
-                                    }),
-                                    M.jsx("div", {
-                                      className: "mission-timeline",
-                                      role: "group",
-                                      "aria-label": "Campaign missions",
-                                      children: R.missionIds.map((re, H) => {
-                                        const he = as(re),
-                                          J = Fv(t.campaignProgress, R.id, H),
-                                          le =
-                                            t.campaignProgress.records[
-                                              `${R.id}:${H}`
-                                            ],
-                                          Ne = H === P;
-                                        return M.jsxs(
-                                          "button",
-                                          {
-                                            className: `mission-node ${Ne ? "active" : ""} ${le?.completed ? "completed" : ""}`,
-                                            disabled: !J,
-                                            onClick: () =>
-                                              d.selectCampaignMission(R.id, H),
-                                            title: J
-                                              ? `${he.name}${le?.completed ? ` — best turn ${le.bestRound}` : ""}`
-                                              : "Complete the previous operation to unlock",
-                                            "data-testid": `campaign-mission-${H}`,
-                                            children: [
-                                              M.jsx("span", {
-                                                className: "mission-node-badge",
-                                                children: J
-                                                  ? le?.completed
-                                                    ? M.jsx(zP, { size: 13 })
-                                                    : H + 1
-                                                  : M.jsx(JP, { size: 12 }),
-                                              }),
-                                              M.jsx("b", {
-                                                children: d8[he.id] ?? he.name,
-                                              }),
-                                              M.jsx("small", {
-                                                children: J
-                                                  ? le?.completed
-                                                    ? `Best T${le.bestRound}`
-                                                    : "Unlocked"
-                                                  : "Locked",
-                                              }),
-                                            ],
-                                          },
-                                          re,
-                                        );
-                                      }),
-                                    }),
-                                    ie &&
-                                      ie.missionIndex === P &&
-                                      P > 0 &&
-                                      M.jsxs("div", {
-                                        className: "campaign-core-note",
-                                        "data-testid": "campaign-core-note",
-                                        children: [
-                                          "Campaign core ready · ",
-                                          Q,
-                                          " veteran unit",
-                                          Q === 1 ? "" : "s",
-                                          " carried forward",
-                                        ],
-                                      }),
-                                    M.jsx(XT, { mission: L }),
-                                  ],
-                                })
-                              : M.jsxs(M.Fragment, {
-                                  children: [
-                                    M.jsxs("div", {
-                                      className: "skirmish-picker",
+                            M.jsx("div", {
+                              className: "mission-info",
+                              children:
+                                t.titleSelection.mode === "campaign"
+                                  ? M.jsxs(M.Fragment, {
                                       children: [
-                                        M.jsx("label", {
-                                          htmlFor: "skirmish-select",
-                                          children:
-                                            "Single mission · all six maps unlocked",
-                                        }),
-                                        M.jsx("select", {
-                                          id: "skirmish-select",
-                                          className: "skirmish-select",
-                                          value: V.id,
-                                          onChange: (re) =>
-                                            d.selectSkirmishMission(
-                                              re.target.value,
-                                            ),
-                                          "data-testid": "skirmish-select",
+                                        M.jsx("div", {
+                                          className: "campaign-selector",
+                                          role: "group",
+                                          "aria-label": "Campaign",
                                           children: vc.map((re) =>
-                                            M.jsx(
-                                              "optgroup",
+                                            M.jsxs(
+                                              "button",
                                               {
-                                                label: re.name,
-                                                children: re.missionIds.map(
-                                                  (H) => {
-                                                    const he = as(H);
-                                                    return M.jsx(
-                                                      "option",
-                                                      {
-                                                        value: he.id,
-                                                        children: he.name,
-                                                      },
-                                                      he.id,
-                                                    );
-                                                  },
-                                                ),
+                                                className:
+                                                  R.id === re.id
+                                                    ? "active"
+                                                    : "",
+                                                onClick: () =>
+                                                  d.selectCampaign(re.id),
+                                                "data-testid": `campaign-${re.id}`,
+                                                children: [
+                                                  M.jsx("b", {
+                                                    children: re.name,
+                                                  }),
+                                                  M.jsx("small", {
+                                                    children:
+                                                      re.faction === "allies"
+                                                        ? "US task force"
+                                                        : "German korps",
+                                                  }),
+                                                ],
                                               },
                                               re.id,
                                             ),
                                           ),
                                         }),
+                                        M.jsx("div", {
+                                          className: "campaign-meta",
+                                          children: M.jsx("span", {
+                                            children: R.subtitle,
+                                          }),
+                                        }),
+                                        M.jsx("div", {
+                                          className: "mission-timeline",
+                                          role: "group",
+                                          "aria-label": "Campaign missions",
+                                          children: R.missionIds.map(
+                                            (re, H) => {
+                                              const he = as(re),
+                                                J = Fv(
+                                                  t.campaignProgress,
+                                                  R.id,
+                                                  H,
+                                                ),
+                                                le =
+                                                  t.campaignProgress.records[
+                                                    `${R.id}:${H}`
+                                                  ],
+                                                Ne = H === P;
+                                              return M.jsxs(
+                                                "button",
+                                                {
+                                                  className: `mission-node ${Ne ? "active" : ""} ${le?.completed ? "completed" : ""}`,
+                                                  disabled: !J,
+                                                  onClick: () =>
+                                                    d.selectCampaignMission(
+                                                      R.id,
+                                                      H,
+                                                    ),
+                                                  title: J
+                                                    ? `${he.name}${le?.completed ? ` — best turn ${le.bestRound}` : ""}`
+                                                    : "Complete the previous operation to unlock",
+                                                  "data-testid": `campaign-mission-${H}`,
+                                                  children: [
+                                                    M.jsx("span", {
+                                                      className:
+                                                        "mission-node-badge",
+                                                      children: J
+                                                        ? le?.completed
+                                                          ? M.jsx(zP, {
+                                                              size: 13,
+                                                            })
+                                                          : H + 1
+                                                        : M.jsx(JP, {
+                                                            size: 12,
+                                                          }),
+                                                    }),
+                                                    M.jsx("b", {
+                                                      children:
+                                                        d8[he.id] ?? he.name,
+                                                    }),
+                                                    M.jsx("small", {
+                                                      children: J
+                                                        ? le?.completed
+                                                          ? `Best T${le.bestRound}`
+                                                          : "Unlocked"
+                                                        : "Locked",
+                                                    }),
+                                                  ],
+                                                },
+                                                re,
+                                              );
+                                            },
+                                          ),
+                                        }),
+                                        ie &&
+                                          ie.missionIndex === P &&
+                                          P > 0 &&
+                                          M.jsxs("div", {
+                                            className: "campaign-core-note",
+                                            "data-testid": "campaign-core-note",
+                                            children: [
+                                              "Campaign core ready · ",
+                                              Q,
+                                              " veteran unit",
+                                              Q === 1 ? "" : "s",
+                                              " carried forward",
+                                            ],
+                                          }),
+                                        M.jsx(XT, { mission: L }),
+                                      ],
+                                    })
+                                  : M.jsxs(M.Fragment, {
+                                      children: [
+                                        M.jsxs("div", {
+                                          className: "skirmish-picker",
+                                          children: [
+                                            M.jsx("label", {
+                                              htmlFor: "skirmish-select",
+                                              children:
+                                                "Single mission · all six maps unlocked",
+                                            }),
+                                            M.jsx("select", {
+                                              id: "skirmish-select",
+                                              className: "skirmish-select",
+                                              value: V.id,
+                                              onChange: (re) =>
+                                                d.selectSkirmishMission(
+                                                  re.target.value,
+                                                ),
+                                              "data-testid": "skirmish-select",
+                                              children: vc.map((re) =>
+                                                M.jsx(
+                                                  "optgroup",
+                                                  {
+                                                    label: re.name,
+                                                    children: re.missionIds.map(
+                                                      (H) => {
+                                                        const he = as(H);
+                                                        return M.jsx(
+                                                          "option",
+                                                          {
+                                                            value: he.id,
+                                                            children: he.name,
+                                                          },
+                                                          he.id,
+                                                        );
+                                                      },
+                                                    ),
+                                                  },
+                                                  re.id,
+                                                ),
+                                              ),
+                                            }),
+                                          ],
+                                        }),
+                                        M.jsx(XT, { mission: V }),
                                       ],
                                     }),
-                                    M.jsx(XT, { mission: V }),
-                                  ],
-                                }),
+                            }),
                             M.jsx("div", {
                               className: "difficulty-label",
                               children: "Command difficulty",
@@ -68620,7 +68586,11 @@ function f8() {
                         children: [
                           M.jsxs("button", {
                             className: "mobile-taskforce-toggle glass-strong",
-                            onClick: () => u(!l),
+                            "aria-expanded": l,
+                            onClick: () => {
+                              setDetails(false);
+                              u(!l);
+                            },
                             children: [
                               M.jsx(iD, { size: 16 }),
                               " Task force (",
@@ -68706,7 +68676,7 @@ function f8() {
                       }),
                     !t.cinema &&
                       M.jsxs("aside", {
-                        className: `detail-panel glass-strong ${_ ? "" : "detail-empty"}`,
+                        className: `detail-panel glass-strong ${_ ? "" : "detail-empty"} ${details ? "details-open" : ""}`,
                         children: [
                           _
                             ? M.jsxs(M.Fragment, {
@@ -68755,7 +68725,10 @@ function f8() {
                                       M.jsx("button", {
                                         className:
                                           "close-selection icon-button",
-                                        onClick: () => d.deselect(),
+                                        onClick: () =>
+                                          compact()
+                                            ? setDetails(false)
+                                            : d.deselect(),
                                         "aria-label": "Close unit inspector",
                                         title: "Close inspector",
                                         children: M.jsx(Gd, { size: 15 }),
@@ -69335,6 +69308,36 @@ function f8() {
                       M.jsxs("footer", {
                         className: `command-dock glass-strong ${m.activeSide === 1 ? "enemy-turn" : ""} ${de ? "wego-planning" : ""}`,
                         children: [
+                          _ &&
+                            M.jsxs("button", {
+                              className: "unit-toggle",
+                              "aria-expanded": details,
+                              "aria-label": "Unit orders and details",
+                              onClick: () => {
+                                u(false);
+                                setDetails(!details);
+                              },
+                              children: [
+                                M.jsx(Iy, { type: _.cls, size: 24 }),
+                                M.jsxs("div", {
+                                  children: [
+                                    M.jsx("b", { children: _.name }),
+                                    M.jsx("small", {
+                                      children:
+                                        Ee?.label ??
+                                        "Strength " +
+                                          _.strength +
+                                          "  ·  " +
+                                          _.movementLeft +
+                                          " MP",
+                                    }),
+                                  ],
+                                }),
+                                M.jsx("span", {
+                                  children: details ? "▾" : "▴",
+                                }),
+                              ],
+                            }),
                           M.jsxs("div", {
                             className: "doctrine-tip",
                             children: [
