@@ -1,3 +1,6 @@
+import { undergrowth } from "./undergrowth.js";
+import { equipment } from "./equipment.js";
+import { vegetation } from "./vegetation.js";
 import { landscape } from "./landscape.js";
 import { structures } from "./structures.js";
 import { makeRiver } from "./river.js";
@@ -42,7 +45,10 @@ export function fieldKit({
   function photo(name) {
     if (!library.has(name)) {
       const image = new Image();
-      image.src = new URL(name + ".jpg", import.meta.url).href;
+      image.src = new URL(
+        name.endsWith(".webp") ? name : name + ".jpg",
+        import.meta.url,
+      ).href;
       library.set(name, image);
     }
     return library.get(name);
@@ -135,13 +141,15 @@ export function fieldKit({
   // The original matrices stay intact, including shadows and instance colours on return.
   function updateSightline(v) {
     if (!v.occluders) return;
+    v.trimPlants?.();
+    v.updateGrass?.();
     const a = v.camera.position,
       b = v.controls.target;
     const close =
       v.inspecting || (v.cinema?.directed && v.controls.getDistance() < 6);
     const key = close
       ? [a.x, a.y, a.z, b.x, b.y, b.z].map((x) => x.toFixed(3)).join("/")
-      : "";
+      : "map";
     if (key === v.cutawayKey) return;
     v.cutawayKey = key;
     const dx = b.x - a.x,
@@ -157,7 +165,7 @@ export function fieldKit({
           close &&
           t > -0.28 &&
           t < 1.11 &&
-          side < (v.cinema?.directed ? 0.39 : 1.3) &&
+          side < (v.cinema?.directed ? 0.53 : 1.3) &&
           a.y + t * (b.y - a.y) < y + 2.55;
         const h = obstructs ? -140 : Math.fround(y);
         if (data[i * 16 + 13] !== h) {
@@ -274,7 +282,7 @@ export function fieldKit({
       ctx.fillStyle = a;
       ctx.fillRect(x + offset - r, z + offset / 2 - r, 2 * r, 2 * r);
     }
-    const resolution = handheld ? 7 : 9,
+    const resolution = handheld ? 8 : 11,
       nx = Math.ceil(width * resolution),
       nz = Math.ceil(depth * resolution);
     const geo = new Plane(width, depth, nx, nz);
@@ -317,6 +325,9 @@ export function fieldKit({
     geo.computeVertexNormals();
     const biome = fromCanvas(v, ctx, true);
     const uniforms = {
+      closeTurf: { value: texture(v, "leafy_grass_diff") },
+      closeNormal: { value: texture(v, "leafy_grass_nor_gl", true) },
+      litter: { value: texture(v, "forest_leaves_04_diff") },
       worn: { value: texture(v, "aerial_grass_rock_diff") },
       dirt: { value: texture(v, "brown_mud_02_diff") },
       mudNormal: { value: texture(v, "brown_mud_02_nor_gl", true) },
@@ -343,7 +354,7 @@ export function fieldKit({
           "#include <begin_vertex>\nground=cover; fieldUV=uv;fieldY=position.y;",
         );
       shader.fragmentShader =
-        "varying vec3 ground; varying vec2 fieldUV; varying float fieldY; uniform sampler2D worn,dirt,leaf,rock,fieldMask,mudNormal,meadow;\n" +
+        "varying vec3 ground; varying vec2 fieldUV; varying float fieldY; uniform sampler2D worn,dirt,leaf,rock,fieldMask,mudNormal,meadow,closeTurf,closeNormal,litter;\n" +
         shader.fragmentShader
           .replace(
             "#include <map_fragment>",
@@ -351,21 +362,30 @@ export function fieldKit({
         #include <map_fragment>
         vec2 uv0=vMapUv;
         vec3 dry=texture2D(worn,uv0*.22).rgb;
-        vec2 soilUV=uv0*1.09;
+        vec2 soilUV=uv0*3.64;
         vec3 mud=texture2D(dirt,soilUV).rgb;
         vec3 path=texture2D(meadow,uv0*.73).rgb;
         vec3 route=texture2D(fieldMask,fieldUV+.0011*(dry.rg+path.rg-.32)).rgb;
         float sod=smoothstep(.047,.27,dry.r+.3*path.g);
         vec3 grass=mix(diffuseColor.rgb*vec3(.65,.91,.53),path*vec3(.66,.74,.59),.11+.32*sod);
-        grass*=.55+texture2D(worn,uv0*.078).g*2.34;
-        vec3 col=mix(grass,texture2D(rock,uv0*.73).rgb,smoothstep(.12,1.,ground.r+.7*(dry.r-.17)));
-        col=mix(col,texture2D(leaf,uv0*.76).rgb,ground.g*.89);
+        vec2 closeUV=mat2(.82,.57,-.57,.82)*uv0*3.36;
+        vec3 blade=texture2D(closeTurf,closeUV).rgb;
+        vec3 flecks=texture2D(litter,closeUV*3.1).rgb;
+        vec3 leaves=texture2D(litter,uv0*2.24).rgb;
+        grass=mix(grass,blade*vec3(.42,.66,.45),.56)*(.44+texture2D(worn,uv0*.078).g*2.5);
+        vec3 col=mix(grass,texture2D(rock,uv0*1.8).rgb*vec3(.60,.54,.48),smoothstep(.24,1.,ground.r+.9*(dry.r-.17))*.68);
+        col=mix(col,mix(texture2D(leaf,uv0*1.31).rgb,leaves*.82,.55),ground.g*.93);
         float bank=1.-smoothstep(.115,.2,fieldY+.09*(path.g-.18));
-        float road=smoothstep(.14,.94,route.r+path.r*.47-.06);
-        float wet=max(bank,route.b*smoothstep(.04,.25,dry.r+mud.g));
+        float road=smoothstep(.16,.94,route.r+path.r*.45+blade.g*.62-.22);
+        float rut=smoothstep(.13,.96,route.b+.74*(leaves.g-.21)+.95*(mud.g-.13)+.62*(flecks.r-.24));
+        float pool=route.b*smoothstep(.23,.31,dry.r+mud.r*.37+path.r*.21);
+        float wet=max(bank,max(pool,rut*.65));
         float exposed=max(road,bank);
         vec3 earth=mix(path*vec3(.97,.8,.68),mud*1.32,clamp(.66+.61*route.b+.44*bank,0.,1.));
-        col=mix(col,earth*(1.-.55*wet),exposed);
+        earth=mix(earth,leaves*vec3(.73,.78,.73),.26+.28*bank);
+        col=mix(col,earth*vec3(.54,.47,.43)*(1.-.39*wet),exposed);
+        col*=clamp(.45+flecks.r*2.75,.38,1.63);
+        col*=.72+1.5*blade.g;
         diffuseColor.rgb=col*route.g*mix(vec3(.33,.4,.41),vec3(1.),ground.b);
       `,
           )
@@ -373,7 +393,7 @@ export function fieldKit({
             "#include <roughnessmap_fragment>",
             `
           #include <roughnessmap_fragment>
-          roughnessFactor=mix(.97,.39,wet);
+          roughnessFactor=mix(.96,.155,wet);
         `,
           )
           .replace(
@@ -381,7 +401,10 @@ export function fieldKit({
             `
           vec3 micro=mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(mudNormal,soilUV).xyz,max(exposed,ground.r));
           micro=micro*2.-1.;
-          micro.xy*=mix(.56,.36,wet);
+          vec2 fibers=texture2D(closeNormal,closeUV).xy*2.-1.;
+          micro.xy+=mat2(.82,-.57,.57,.82)*fibers*.84;
+          micro.xy+=texture2D(mudNormal,soilUV*2.1).xy-.5;
+          micro.xy*=mix(.91,.05,wet);
           normal=normalize(tbn*micro);
         `,
           );
@@ -445,110 +468,27 @@ export function fieldKit({
           }
       }
     v.fieldLines(linePositions);
-    decorate(v, points, sample, shade);
+    // Interpolate the exact two triangles used by PlaneGeometry. This
+    // prevents tufts from ending above the surface on steep riverbanks.
+    v.soilHeight = (x, z) => {
+      const dx = ((x - cx + width / 2) * nx) / width,
+        dz = ((z - cz + depth / 2) * nz) / depth;
+      const u = Math.floor(dx),
+        w = Math.floor(dz),
+        i = u + w * (nx + 1);
+      if (u < 0 || w < 0 || u >= nx || w >= nz) return sample(x, z);
+      const a = dx - u,
+        b = dz - w;
+      const y1 = pos.getY(i + 1),
+        y2 = pos.getY(i + nx + 1);
+      return a + b <= 1
+        ? (1 - a - b) * pos.getY(i) + a * y1 + b * y2
+        : (a + b - 1) * pos.getY(i + nx + 2) + (1 - b) * y1 + (1 - a) * y2;
+    };
+    decorate(v, points, v.soilHeight, shade);
     structures(v, { Parts, merge, texture, instances, shade });
     makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh });
     biome.needsUpdate = true;
-  }
-  // Branch cards are arranged in whorls, with upward-biased normals for soft foliage lighting.
-  function foliage(v, pine) {
-    const ctx = canvas(512);
-    let seed = pine ? 199 : 17;
-    const rand = () => noise(seed++, 74, 239);
-    function branch(x, y, angle, length, level) {
-      const X = x + Math.cos(angle) * length,
-        Y = y + Math.sin(angle) * length;
-      ctx.strokeStyle = "#524331";
-      ctx.lineWidth = 1 + level * 1.03;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(X, Y);
-      ctx.stroke();
-      if (level) {
-        for (let j = -1; j <= 1; j++)
-          branch(
-            X,
-            Y,
-            angle + j * (0.54 + rand() * 0.45) + (rand() - 0.5) * 0.5,
-            length * (0.53 + rand() * 0.24),
-            level - 1,
-          );
-      } else
-        for (let j = 0; j < (pine ? 39 : 26); j++) {
-          const a = rand() * tau,
-            r = Math.sqrt(rand()) * 41;
-          const light = 15 + rand() * 28 + (1 - Y / 512) * 12;
-          ctx.fillStyle =
-            "hsl(" +
-            (pine ? 73 + rand() * 19 : 49 + rand() * 28) +
-            ", " +
-            (22 + rand() * 24) +
-            "%, " +
-            light +
-            "%)";
-          ctx.beginPath();
-          ctx.ellipse(
-            X + r * Math.cos(a),
-            Y + r * Math.sin(a),
-            pine ? 5 : 4,
-            pine ? 12 : 6,
-            a,
-            0,
-            tau,
-          );
-          ctx.fill();
-        }
-    }
-    if (pine)
-      for (let j = 0; j < 10; j++)
-        branch(
-          256,
-          500 - j * 41,
-          -PI / 2 + (j % 2 ? 1 : -1) * 1.12,
-          85 - j * 6,
-          2,
-        );
-    else
-      for (let j = -1; j <= 1; j++)
-        branch(256, 500, -PI / 2 + j * 0.46, 138, 4);
-    const mat = v.material({
-      map: fromCanvas(v, ctx),
-      alphaTest: 0.35,
-      roughness: 1,
-      side: DoubleSide,
-      vertexColors: true,
-    });
-    const parts = new Parts();
-    mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_begin>",
-        "#include <normal_fragment_begin>\n normal*=faceDirection;",
-      );
-    };
-    const count = handheld ? (pine ? 17 : 12) : pine ? 30 : 19;
-    for (let j = 0; j < count; j++) {
-      const t = j / count,
-        a = j * 2.4;
-      const dist = pine ? 0.21 * (1 - t) + 0.035 : 0.205 * Math.sqrt(1 - t);
-      const w = pine ? 0.68 * (1 - t) + 0.21 : 0.69;
-      const h = pine ? 0.71 * (1 - t) + 0.17 : 0.72;
-      const card = new Plane(w, h);
-      card.rotateX(pine ? 0.94 - t * 0.41 : 0.28 + rand() * 0.79);
-      card.rotateY(a);
-      card.translate(
-        Math.sin(a) * dist,
-        (pine ? 0.36 : 0.55) + t * (pine ? 1.04 : 0.61),
-        Math.cos(a) * dist,
-      );
-      const n = card.attributes.normal;
-      for (let i = 0; i < n.count; i++)
-        n.setXYZ(i, Math.sin(a) * 0.42, 0.91, Math.cos(a) * 0.42);
-      parts.add(
-        card,
-        new Color().setScalar((0.51 + t * 0.51) * (0.68 + rand() * 0.25)),
-      );
-    }
-    return [merge(parts.geos, false), mat];
   }
   function decorate(v, points, height, shade) {
     const pines = [],
@@ -557,7 +497,6 @@ export function fieldKit({
       stones = [],
       reeds = [],
       grass = [],
-      stems = [],
       fences = [];
     const palette = [0xf8f1cf, 0xc3cba1, 0xd6cb97, 0xb4bf93, 0xedae6a];
     let seed = 3886;
@@ -570,7 +509,7 @@ export function fieldKit({
           height(x, z) < 0.156
         )
           return;
-        s *= small ? 0.74 : 0.83;
+        s *= small ? 0.94 : 0.88;
       }
       const y = far ? -0.18 : height(x, z) - 0.025,
         rot = rnd() * tau,
@@ -578,21 +517,21 @@ export function fieldKit({
       (small ? shrubs : pine ? pines : oaks).push({
         x,
         z,
-        y: y - (small ? 0.39 * s : 0),
+        y,
         s,
         rot,
         c: pine ? 0xb0b6a7 : c,
       });
-      if (!small) stems.push({ x, z, y: y + 0.52 * s, s, rot, c: 0x493728 });
+
       if (!far)
-        shade(x, z, s * (small ? 1.24 : 0.91), small ? 0.54 : 0.82, 0.17 * s);
+        shade(x, z, s * (small ? 1.24 : 0.91), small ? 0.42 : 0.56, 0.17 * s);
     }
     for (const { t, x, z, land } of points) {
       seed = Math.floor(noise(t.q, t.r, 7789) * 2147483647);
       // Scatter along both banks of any river. Group rushes into beds and
       // leave some open reaches, independent of map orientation.
       if (!land) {
-        for (let j = 0; j < 155; j++) {
+        for (let j = 0; j < 290; j++) {
           const a = rnd() * tau,
             d = 0.84 + rnd() * 0.64,
             X = x + d * Math.cos(a),
@@ -606,12 +545,12 @@ export function fieldKit({
             reeds.push({
               x: X,
               z: Z,
-              y: y - 0.015,
-              w: 0.65 + rnd() * 0.52,
-              h: 0.98 + rnd() * 1.26,
-              d: 1,
+              y: y - 0.008,
+              w: 0.5 + rnd() * 0.5,
+              h: 0.37 + rnd() * 0.72,
+              d: 0.55,
               rot: rnd() * PI,
-              c: rnd() < 0.5 ? 0xd5bb8d : 0xb6bf83,
+              c: rnd() < 0.5 ? 0xffda8a : 0xe3e89d,
             });
           } else if (rnd() < 0.55) {
             const s = 0.028 + rnd() * 0.079;
@@ -713,7 +652,7 @@ export function fieldKit({
           );
         }
       }
-      const amount = handheld ? 17 : 28;
+      const amount = handheld ? 85 : 136;
       for (let j = 0; j < amount; j++) {
         const a = rnd() * tau,
           d = Math.sqrt(rnd()) * 1.17,
@@ -727,18 +666,18 @@ export function fieldKit({
         )
           continue;
         const scale =
-          (0.6 + rnd() * 0.65) *
+          (0.26 + rnd() * 0.37) *
           (d < 0.37 ? 0.46 : 1) *
           (t.type === "forest" ? 0.66 : 1);
         grass.push({
           x: X,
           z: Z,
-          y: y - 0.013,
-          w: 1 + rnd() * 0.46,
-          d: 1,
+          y: y - 0.007,
+          w: 0.46 + rnd() * 0.42,
+          d: 0.56,
           h: scale,
           rot: a,
-          c: rnd() < 0.3 ? 0xd2b784 : 0xc5cb9a,
+          c: rnd() < 0.3 ? 0xffde98 : 0xf7ffd7,
         });
       }
     }
@@ -754,76 +693,33 @@ export function fieldKit({
         true,
       );
     }
-    const [oak, leaves] = foliage(v, false),
-      [fir, needles] = foliage(v, true);
-    instances(v, oak, leaves, oaks);
-    instances(v, fir, needles, pines);
-    instances(v, oak, leaves, shrubs, false);
-    instances(
+    vegetation(
       v,
-      new Cylinder(0.009, 0.029, 1.04, 6),
-      v.material({ roughness: 1 }),
-      stems,
+      { oaks, pines, shrubs, grass, reeds },
+      {
+        Parts,
+        Cylinder,
+        Plane,
+        Vector,
+        Color,
+        merge,
+        texture,
+        instances,
+        DoubleSide,
+        handheld,
+        noise,
+      },
     );
-    // Tapered tufts with darker roots. Split by sector so the frustum can
-    // reject whole areas of the map during the low camera passes.
-    seed = 453;
-    function tufts(sites, number, width, length) {
-      const positions = [],
-        colors = [],
-        normals = [];
-      for (let j = 0; j < number; j++) {
-        const a = rnd() * tau,
-          d = Math.sqrt(rnd()) * 0.104,
-          x = Math.sin(a) * d,
-          z = Math.cos(a) * d;
-        const angle = rnd() * tau,
-          dx = width * Math.cos(angle),
-          dz = width * Math.sin(angle);
-        const y = length * (0.48 + 0.58 * rnd()) * (1 - d * 3.6);
-        positions.push(
-          x - dx,
-          -0.012,
-          z - dz,
-          x + dx,
-          -0.012,
-          z + dz,
-          x * 1.39 + 0.01,
-          y,
-          z * 1.41,
-        );
-        const tint = 0.42 + rnd() * 0.55;
-        for (const k of [0.21, 0.31, 1.22]) {
-          colors.push(0.28 * k * tint, 0.36 * k * tint, 0.13 * k * tint);
-          normals.push(Math.cos(a) * 0.24, 0.94, Math.sin(a) * 0.24);
-        }
-      }
-      const geo = new Buffer();
-      for (const [name, array] of [
-        ["position", positions],
-        ["color", colors],
-        ["normal", normals],
-      ])
-        geo.setAttribute(name, new Attribute(new Float32Array(array), 3));
-      const mat = v.material({
-        vertexColors: true,
-        roughness: 1,
-        metalness: 0,
-        envMapIntensity: 0.09,
-        side: DoubleSide,
-      });
-      mat.onBeforeCompile = leaves.onBeforeCompile;
-      const bins = new Map();
-      for (const item of sites) {
-        const key = Math.floor(item.x / 14) + "/" + Math.floor(item.z / 14);
-        if (!bins.has(key)) bins.set(key, []);
-        bins.get(key).push(item);
-      }
-      for (const bin of bins.values())
-        instances(v, geo, mat, bin, false, false);
-    }
-    tufts(grass, handheld ? 12 : 19, 0.004, 0.079);
-    tufts(reeds, handheld ? 27 : 43, 0.004, 0.091);
+    undergrowth(v, {
+      Buffer,
+      Attribute,
+      noise,
+      DoubleSide,
+      Instanced,
+      Color,
+      handheld,
+      nearestTile: (x, z) => axial(x, z),
+    });
     const stone = new GeometrySphere(0.6, handheld ? 6 : 9, handheld ? 5 : 7),
       sp = stone.attributes.position;
     for (let i = 0; i < sp.count; i++) {
@@ -1045,7 +941,14 @@ export function fieldKit({
       }
     }
   }
+  const { crew, leg, infantry, rifle, fit, weatherSteel } = equipment({
+    Cylinder,
+    Vector,
+    Box,
+    texture,
+  });
   function tankDetails(part, c, t) {
+    fit(part, c, t);
     if (t.trackLength >= 1.22) {
       // Hatches and sights follow the glacis pitch.
       const heavy = t.trackLength === 1.4;
@@ -1315,57 +1218,7 @@ export function fieldKit({
       0,
       16,
     );
-    part.sphere(c.cloth, 0.076, x, Y + 0.056, z, 1.07, 1.19, 0.81);
-    part.cyl(
-      0x9f7356,
-      0.039,
-      0.031,
-      0.072,
-      x,
-      Y + 0.158,
-      z + 0.022,
-      0,
-      0,
-      0,
-      12,
-    );
-    part.sphere(c.helmet, 0.055, x, Y + 0.176, z + 0.014, 1, 0.97, 1.1, true);
-    part.cyl(c.helmet, 0.056, 0.061, 0.012, x, Y + 0.171, z + 0.014);
-    part.box(0xc49a75, 0.013, 0.016, 0.014, x, Y + 0.15, z + 0.063);
-    for (const s of [-1, 1]) {
-      part.box(
-        0x241f19,
-        0.008,
-        0.005,
-        0.008,
-        x + s * 0.015,
-        Y + 0.16,
-        z + 0.058,
-      );
-      part.cyl(
-        0x332c22,
-        0.023,
-        0.023,
-        0.016,
-        x + s * 0.041,
-        Y + 0.16,
-        z + 0.012,
-        0,
-        0,
-        PI / 2,
-      );
-      part.cyl(
-        c.cloth,
-        0.024,
-        0.025,
-        0.121,
-        x + s * 0.066,
-        Y + 0.078,
-        z + 0.047,
-        -1.19,
-      );
-      part.sphere(0xaf8564, 0.022, x + s * 0.058, Y + 0.059, z + 0.105);
-    }
+    crew(part, c, x, Y, z, axis);
     const g = 0.128;
     part.cyl(c.steel, 0.013, 0.016, 0.105, g, 0.301, 0.045);
     part.box(0x282c29, 0.05, 0.047, 0.165, g, 0.36, 0.076);
@@ -1374,146 +1227,6 @@ export function fieldKit({
     part.cyl(0x151715, 0.012, 0.014, 0.026, g, 0.364, 0.41, PI / 2);
     for (let j = 0; j < 5; j++)
       part.box(0x756e5c, 0.027, 0.024, 0.007, g, 0.362, 0.165 + j * 0.012);
-  }
-  // Shoulder, elbow, wrist and knee endpoints in the existing articulated rig.
-  function limb(part, color, r1, r2, start, end) {
-    const a = new Vector(...start),
-      b = new Vector(...end),
-      dir = b.clone().sub(a),
-      mid = a.clone().lerp(b, 0.5);
-    const g = new Cylinder(r2, r1, dir.length() + 0.01, 8);
-    g.rotateX(Math.acos(Math.max(-1, Math.min(1, dir.y / dir.length()))));
-    g.rotateY(Math.atan2(dir.x, dir.z));
-    part.add(g, color, mid.x, mid.y, mid.z);
-  }
-  function leg(part, c, side, stance) {
-    const stride = side * (stance % 2 ? 0.067 : -0.071),
-      knee = [0.008 * side, -0.137, stride * 0.5 + 0.036],
-      ankle = [0.015 * side, -0.264, stride];
-    limb(part, c.cloth, 0.045, 0.032, [0, 0, 0], knee);
-    limb(part, c.cloth, 0.035, 0.023, knee, ankle);
-    limb(
-      part,
-      0x564b35,
-      0.028,
-      0.026,
-      [0.012 * side, -0.204, stride * 0.8 + 0.018],
-      ankle,
-    );
-    part.sphere(
-      0x30281f,
-      0.034,
-      ankle[0],
-      -0.278,
-      stride + 0.016,
-      0.89,
-      0.68,
-      1.69,
-    );
-    part.box(0x24231f, 0.052, 0.012, 0.096, ankle[0], -0.294, stride + 0.019);
-  }
-  function infantry(w, c, axis, stance) {
-    const cloth = axis ? 0x596053 : 0x6e694b,
-      strap = axis ? 0x3a352d : 0x958357;
-    w.sphere(cloth, 0.084, 0, 0.089, 0.012, 1, 1.58, 0.76);
-    w.cyl(cloth, 0.078, 0.086, 0.101, 0, 0.036, 0, 0, 0, 0, 12);
-    w.cyl(0x40372a, 0.088, 0.088, 0.026, 0, 0.061, 0, 0, 0, 0, 12);
-    w.sphere(cloth, 0.078, 0, 0.177, 0.021, 1.23, 0.64, 0.83);
-    w.cyl(c.skin, 0.026, 0.03, 0.059, 0, 0.231, 0.044);
-    w.sphere(0xb58662, 0.044, 0, 0.269, 0.062, 0.88, 1.16, 1.02);
-    w.sphere(c.helmet, 0.059, 0, 0.288, 0.059, 1, 0.89, 1.09, true);
-    w.cyl(
-      c.helmet,
-      0.059,
-      0.065,
-      axis ? 0.026 : 0.013,
-      0,
-      0.285,
-      0.059,
-      -0.066,
-      0,
-      0,
-      16,
-    );
-    w.cyl(0x413b2d, 0.058, 0.06, 0.012, 0, 0.298, 0.059, 0, 0, 0, 16);
-    w.box(0xb78764, 0.012, 0.016, 0.012, 0, 0.262, 0.106);
-    w.box(0x603b2c, 0.019, 0.004, 0.008, 0, 0.245, 0.096);
-    for (const s of [-1, 1]) {
-      w.box(0x34271f, 0.014, 0.006, 0.006, s * 0.017, 0.271, 0.102);
-      limb(
-        w,
-        0x493d28,
-        0.004,
-        0.005,
-        [s * 0.042, 0.28, 0.062],
-        [s * 0.02, 0.233, 0.083],
-      );
-      limb(
-        w,
-        strap,
-        0.013,
-        0.012,
-        [s * 0.046, 0.217, 0.001],
-        [s * 0.059, 0.073, 0.062],
-      );
-      w.box(0x54452e, 0.052, 0.05, 0.034, s * 0.036, 0.076, 0.077);
-      w.box(strap, 0.055, 0.013, 0.039, s * 0.036, 0.096, 0.078);
-      w.box(strap, 0.014, 0.114, 0.021, s * 0.033, 0.148, -0.108);
-    }
-    w.box(c.trim, 0.13, 0.149, 0.059, 0, 0.145, -0.072, 0.11);
-    w.cyl(strap, 0.027, 0.027, 0.146, 0, 0.217, -0.075, 0, 0, PI / 2);
-    const right = [0.04, 0.176, 0.143],
-      left = [0.038, 0.18, 0.249];
-    for (const [shoulder, elbow, hand] of [
-      [[0.079, 0.186, 0.028], [0.123, 0.113, 0.086], right],
-      [[-0.079, 0.185, 0.022], [-0.075, 0.122, 0.155], left],
-    ]) {
-      limb(w, cloth, 0.034, 0.028, shoulder, elbow);
-      limb(w, cloth, 0.028, 0.019, elbow, hand);
-      w.sphere(c.skin, 0.018, ...hand, 1, 1, 1.28);
-    }
-    if (stance === 0)
-      w.cyl(0x444335, 0.003, 0.004, 0.26, -0.052, 0.345, -0.074, 0.08);
-  }
-  function rifle(part, c, axis) {
-    part.box(0x583a24, 0.027, 0.043, 0.115, 0, -0.008, -0.071, 0.102);
-    part.box(c.wood, 0.026, 0.024, 0.228, 0, 0.004, 0.079);
-    part.box(0x292924, 0.021, 0.018, 0.119, 0, 0.017, 0.01);
-    part.box(0x302f28, 0.019, 0.032, 0.037, 0, -0.013, 0.014);
-    part.cyl(0x292923, 0.007, 0.008, 0.213, 0, 0.014, 0.183, PI / 2);
-    for (const z of [0.118, 0.182, 0.272])
-      part.box(c.steel, 0.019, 0.028, 0.008, 0, 0.014, z);
-    if (axis)
-      part.cyl(c.steel, 0.006, 0.006, 0.03, 0.016, 0.013, -0.022, 0, 0, PI / 2);
-  }
-  function weatherSteel(v, mat) {
-    const patina = texture(v, "forest_ground_04_diff", true);
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.patina = { value: patina };
-      shader.vertexShader =
-        "varying vec3 metalPos;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nmetalPos=position;",
-        );
-      shader.fragmentShader =
-        "varying vec3 metalPos; uniform sampler2D patina;\n" +
-        shader.fragmentShader.replace(
-          "#include <color_fragment>",
-          `
-        #include <color_fragment>
-        vec2 uvP=metalPos.xy+metalPos.zy*vec2(.76,.29)+metalPos.xz*vec2(.32,.38);
-        float worn=texture2D(patina,uvP*.51).r;
-        float grit=texture2D(patina,uvP*1.41).r;
-        float dirt=clamp(.63-metalPos.y*1.75+(grit-.49)*1.4,0.,.86);
-        diffuseColor.rgb*=clamp(-.36+worn*2.18+grit*.92,.34,1.98);
-        float lum=dot(diffuseColor.rgb,vec3(.3,.57,.13));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum),.38)*vec3(.92,.83,.82);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.078,.052,.029)*(.28+grit),dirt*.8);
-        diffuseColor.rgb+=vec3(.17,.155,.127)*smoothstep(.53,.72,grit);
-      `,
-        );
-    };
   }
   function scout(h, g, c, allied) {
     for (const side of [-1, 1]) {

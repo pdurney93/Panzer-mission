@@ -4,7 +4,7 @@ The original v10 game supplied the scenarios, rules, AI, audio, WEGO simulation,
 
 ## Photographic materials
 
-The following [Poly Haven assets](https://polyhaven.com/license) are CC0. Local JPEGs ship with the game.
+The following [Poly Haven assets](https://polyhaven.com/license) are CC0. Local JPEG and WebP files ship with the game.
 
 | Asset | Artist | Use |
 |---|---|---|
@@ -28,6 +28,20 @@ The following 1024 × 1024 photographs and surface maps from Poly Haven are also
 | [Medieval Red Brick](https://polyhaven.com/a/medieval_red_brick) | Rob Tuytel | Village brickwork |
 | [Old Stone Wall 02](https://polyhaven.com/a/old_stone_wall_02) | Charlotte Baglioni | Abutments and house footings |
 | [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva and Rico Cilliers | Timber decks and barn siding |
+
+### Additional v16 materials
+
+| Asset | Artist | Use |
+|---|---|---|
+| [Bark Willow](https://polyhaven.com/a/bark_willow) | Dario Barresi and Dimitrios Savva | Bark colour and building stains |
+| [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | Close ground colour and OpenGL normals |
+| [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | Leaf litter, road surface and weathering detail |
+| [Rusty Metal 05](https://polyhaven.com/a/rusty_metal_05) | Amal Kumar | Armour weathering, paint and rust masks |
+| [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers | Leaf cutouts arranged on procedural twigs in `bough.webp` |
+| [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) | Rob Tuytel and Rico Cilliers | Fir sprigs in `needles.webp` |
+| [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) | Rob Tuytel and Rico Cilliers | Grass clumps in `sward.webp` |
+
+The three WebP textures combine cropped colour and opacity maps from the CC0 assets above. The game places them on its own geometry.
 
 ## Libraries and fonts
 

@@ -116,6 +116,36 @@ def run(page, url, output, work):
         return times.map((t,i)=>[t,i]).reverse().every(([t,i])=>sample(t)===first[i]);
     }"""), "Camera, units or effects changed after reverse seek"
     print("PASS  Chronology, hidden fire and reverse seeks", flush=True)
+    # Revisit a gunner after a cut to the squad and a trip to the overview.
+    # Sample the canvas immediately on render, before Chromium clears it.
+    ev("""()=>{
+        const canvas=document.createElement('canvas');
+        canvas.width=320;
+        canvas.height=144;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        const gl=v.renderer.getContext();
+        function frame(time){
+          v.updateCinema(time);
+          v.render();
+          if(gl.getError()!==gl.NO_ERROR) throw Error("Replay WebGL error");
+          if(v.composer.readBuffer.depthTexture!==v.optics.uniforms.zBuffer.value)
+            throw Error("Wrong depth texture after replay cut");
+          ctx.drawImage(game.canvas,0,0,320,144);
+          return ctx.getImageData(0,0,320,144).data;
+        }
+        const first=frame(6.25);
+        const squad=frame(13.0);
+        frame(.3);
+        const revisit=frame(6.25);
+        let change=0, error=0;
+        for(let i=0;i<first.length;i++){
+          change+=Math.abs(first[i]-squad[i]);
+          error+=Math.abs(first[i]-revisit[i]);
+        }
+        if(change/first.length<5) throw Error("Replay shots blank or identical");
+        if(error/first.length>1) throw Error("Replay frame changed after seeking");
+    }""")
+    print("PASS  High graphics, scene depth and repeatable rendered frames", flush=True)
     if output:
         # Use exactly the game's fixed-clock frames and sound effects, without HUD.
         for i in range(count):

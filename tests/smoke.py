@@ -1,4 +1,4 @@
-"""Browser smoke checks for v15. Run with Python Playwright and Chromium installed."""
+"""Browser smoke checks for v16. Run with Python Playwright and Chromium installed."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -109,6 +109,19 @@ def check_landscape(ev):
     return ev("""()=>{
       const engine=game.engine, map=v.landscape;
       const bridges=engine.state.tiles.filter(tile=>tile.bridge);
+      const positions=v.fieldSurface.geometry.attributes.position;
+      for(let i=1;i<positions.count;i+=241){
+        const height=v.soilHeight(positions.getX(i),positions.getZ(i));
+        if(!Number.isFinite(height)||Math.abs(height-positions.getY(i))>.0001)
+          throw Error("Grass surface is detached from a terrain vertex");
+      }
+      for(const {body} of v.unitVisuals.values()){
+        body.traverse(m=>{
+          const p=m.geometry?.attributes.position;
+          if(!p) return;
+          if(!p.array.every(Number.isFinite)) throw Error("Invalid model coordinates");
+        });
+      }
       if(!bridges.length || bridges.length!==map.crossings.length) throw Error("Missing bridge");
       if(!map.lots.length || map.lots.some(l=>map.nearRoute(l.x,l.z,.54)||!Number.isFinite(l.y)))
         throw Error("Invalid building plot");

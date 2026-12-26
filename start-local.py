@@ -19,6 +19,7 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
         '.css': 'text/css',
         '.ttf': 'font/ttf',
         '.webm': 'video/webm',
+        '.webp': 'image/webp',
         '.html': 'text/html',
         '.json': 'application/json',
     }

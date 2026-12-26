@@ -1,12 +1,22 @@
-# Iron Front Command · v15
+# Iron Front Command · v16
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
-![Sherman M4A3 in the live 3D unit inspector](docs/sherman.png)
+![Havel Gate, second turn on High, from the replay camera](docs/havel-gate-v16.jpg)
+
+## Close views in v16
+
+Choose **High** under **Pause → Preferences**. Use **V** or the eye button to inspect a unit, or watch a WEGO turn with the cinematic camera. The same vehicle and soldier meshes appear in the planning view. The camera moves closer to moving squads in replays. The rules, weapon ranges and separation between opposing units are unchanged.
+
+- `field/equipment.js` builds infantry, the Sherman commander, and vehicle fittings from sections, joint endpoints and hull dimensions. The Sherman and Panzer IV get separate rear plate and exhaust details. The material on a moving part stays attached as it rotates. Canvas, leather, skin and painted steel have separate responses to light, surface wear and dirt.
+- `field/vegetation.js` places detailed tree branches near the camera, switches to lighter crowns farther away and groups grass into batches. `field/undergrowth.js` keeps a five-by-five window of small grass patches around close High views. It uses the triangles of the current map to place roots and skips lanes and building sites.
+- `field/optics.js` uses the current frame's depth for contact shadows and a small amount of defocus at close range. The focus distance follows the subject of each shot. The tactical overview stays in focus. The Performance setting skips these filters, individual foreground blades and the river mirror.
+
+![Infantry moving through woods in the same turn](docs/infantry-v16.jpg)
 
 ## Terrain and structures
 
-The scenery is built locally from the current map. The renderer needs no per-mission backgrounds, external asset server or generated video. Switch to **High** in Preferences to see nearby banks, buildings, trees and bridges reflected in the water. **Performance** uses a sky tint with animated ripples and fewer vegetation details.
+The scenery is built locally from the current map. The renderer needs no per-mission backgrounds, external asset server or generated video. Switch to **High** in Preferences to see nearby banks, buildings, trees and bridges reflected in the water. **Performance** uses a sky tint with animated ripples.
 
 - `field/landscape.js` derives the bridge axis from neighbouring land and roads. The painted road, deck, movement paths and replay heights share those coordinates. To add a crossing, mark a river hex as a bridge and connect it to a road hex on each bank. Keep enough space for approach ramps.
 - `field/structures.js` builds instanced timber and girder spans with stone abutments. A town tile seeds roadside plots for farmhouses, barns and brick dwellings. The layout skips plots that overlap roads or other buildings.
@@ -46,7 +56,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v15.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v16.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -86,7 +96,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v15.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v16.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

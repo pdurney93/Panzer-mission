@@ -29,14 +29,14 @@ export function makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh }) {
         `
      vec2 p=surfaceXZ;
      vec2 st=projected.xy/projected.w*vec2(.5,-.5)+.5;
-     vec2 a=texture2D(normalMap,p*vec2(1.1,2.3)+vec2(clock*.016,clock*.009)).xy-.5;
-     vec2 b=texture2D(normalMap,p.yx*vec2(5.8,2.5)-vec2(clock*.021,clock*.012)).yx-.5;
-     vec2 waves=(a+.62*b)*vec2(.029,.126);
+     vec2 a=texture2D(normalMap,p*vec2(1.72,3.47)+vec2(clock*.016,clock*.009)).xy-.5;
+     vec2 b=texture2D(normalMap,p.yx*vec2(8.6,4.1)-vec2(clock*.021,clock*.012)).yx-.5;
+     vec2 waves=(a+.62*b)*vec2(.043,.196);
      vec3 reflection=texture2D(mirrorMap,clamp(st+waves,.002,.998)).rgb;
      float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
      vec3 sky=mix(vec3(.065,.079,.059),vec3(.21,.23,.24),grazing);
      vec3 image=mix(sky,reflection,reflecting);
-     outgoingLight=outgoingLight*.53+image*(.15+.38*grazing)+.052*(a.x+b.y);
+     outgoingLight=outgoingLight*.53+image*(.15+.38*grazing)+.114*(a.x+b.y);
      #include <opaque_fragment>
    `,
       );

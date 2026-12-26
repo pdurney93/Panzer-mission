@@ -2,7 +2,8 @@
 // Build each kit once per map, then instance it at every selected site.
 export function structures(v, { Parts, merge, texture, instances, shade }) {
   const { lots, crossings } = v.landscape;
-  const materials = new Map();
+  const materials = new Map(),
+    stains = texture(v, "bark_willow_diff", true);
   function material(map, normal) {
     if (!materials.has(map)) {
       const m = v.material({
@@ -12,6 +13,29 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
         ...(normal ? { normalMap: texture(v, normal, true) } : {}),
       });
       m.normalScale.set(0.55, 0.55);
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.stains = { value: stains };
+        shader.vertexShader =
+          "varying vec3 wallPos;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nwallPos=position;",
+          );
+        shader.fragmentShader =
+          "varying vec3 wallPos;uniform sampler2D stains;\n" +
+          shader.fragmentShader.replace(
+            "#include <color_fragment>",
+            `
+          #include <color_fragment>
+          vec2 tc=wallPos.xy+wallPos.z*vec2(.78,.53);
+          vec3 grain=texture2D(stains,tc*vec2(3.4,1.92)).rgb;
+          float patina=texture2D(stains,tc*.64).r;
+          diffuseColor.rgb*=clamp(.14+grain.r*1.45+patina*.81,.46,1.81);
+          diffuseColor.rgb*=.66+.46*smoothstep(-.18,.13,wallPos.y+.2*(grain.r-.5));
+          diffuseColor.rgb+=grain.g*.042;
+        `,
+          );
+      };
       materials.set(map, m);
     }
     return materials.get(map);
@@ -39,7 +63,7 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
     // different narrow strip of grain, with small expansion joints.
     for (let j = 0; j < 32; j++) {
       wood.box(
-        j % 3 ? 0xbda488 : 0xd7c0a9,
+        j % 3 ? 0xe8d5b9 : 0xffecd6,
         0.618,
         0.031,
         0.069,
@@ -54,8 +78,27 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
       masonry.box(0xaca59b, 0.79, 0.34, 0.224, 0, -0.228, sign * 1.014);
       masonry.box(0xdbd2bc, 0.825, 0.052, 0.235, 0, -0.032, sign * 1.014);
       for (const x of [-0.34, 0.34]) {
-        masonry.box(0xd8cbb9, 0.102, 0.31, 0.415, x, -0.148, sign * 1.221);
-        masonry.box(0xe1ddcf, 0.117, 0.027, 0.435, x, 0.024, sign * 1.221);
+        masonry.box(0x736c5f, 0.102, 0.48, 0.415, x, -0.235, sign * 1.221);
+        for (let k = 0; k < 4; k++)
+          masonry.box(
+            k % 2 ? 0xb7ab9b : 0xc8b5a2,
+            0.115,
+            0.029,
+            0.105,
+            x,
+            0.019,
+            sign * (1.06 + 0.109 * k),
+          );
+        for (let k = 0; k < 5; k++)
+          masonry.box(
+            k % 2 ? 0xb3a694 : 0x9d8f7e,
+            0.018,
+            0.092,
+            0.086,
+            x + Math.sign(x) * 0.048,
+            -0.039,
+            sign * (1.05 + 0.09 * k),
+          );
       }
       const x = sign * 0.285;
       iron.box(steel, 0.033, 0.098, 2.02, x, -0.083, 0);
@@ -64,7 +107,30 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
       for (let k = -5; k <= 5; k++) {
         const z = k * 0.207;
         iron.box(rim, 0.043, 0.101, 0.018, x, -0.082, z);
-        wood.box(0xbcab91, 0.025, 0.148, 0.024, x, 0.069, z);
+        wood.box(
+          k % 3 === 0 ? 0xffedd0 : 0xe7d5b8,
+          0.024,
+          0.162,
+          0.023,
+          x,
+          0.077,
+          z,
+        );
+        wood.box(0xdacbb7, 0.027, 0.005, 0.027, x, 0.158, z);
+        for (const y of [0.058, 0.131])
+          iron.cyl(
+            0x564c41,
+            0.004,
+            0.004,
+            0.032,
+            x,
+            y,
+            z,
+            0,
+            0,
+            Math.PI / 2,
+            7,
+          );
         iron.box(steel, 0.033, 0.042, 0.038, x, 0.015, z);
         for (const y of [-0.055, -0.111])
           iron.cyl(
@@ -82,7 +148,20 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
           );
       }
       for (const y of [0.061, 0.137])
-        wood.box(0xac987f, 0.028, 0.023, 2.195, x, y, 0);
+        for (let i = -1; i <= 1; i++) {
+          wood.box(
+            i ? 0xe8d7c0 : 0xffeed9,
+            0.016,
+            0.019,
+            0.728,
+            x - sign * 0.009,
+            y,
+            0.731 * i,
+          );
+          const uv = wood.geos.at(-1).attributes.uv;
+          for (let t = 0; t < uv.count; t++)
+            uv.setY(t, (uv.getY(t) + i + 3) / 9);
+        }
     }
     put(masonry, crossings, stone, null, false);
     put(wood, crossings, timber, null, false);

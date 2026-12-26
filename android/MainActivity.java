@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
         if (path.endsWith(".ttf")) return "font/ttf";
         if (path.endsWith(".jpg")) return "image/jpeg";
         if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".webp")) return "image/webp";
         if (path.endsWith(".webm")) return "video/webm";
         return "application/octet-stream";
     }
@@ -78,7 +79,7 @@ public final class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setUseWideViewPort(true);
         settings.setTextZoom(100);
-        settings.setUserAgentString(settings.getUserAgentString() + " IronFrontAndroid/15");
+        settings.setUserAgentString(settings.getUserAgentString() + " IronFrontAndroid/16");
         game.setWebViewClient(new LocalClient(getAssets()));
         game.setWebChromeClient(new WebChromeClient());
         setContentView(game);

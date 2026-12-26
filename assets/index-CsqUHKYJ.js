@@ -1,3 +1,4 @@
+import { lens, finish } from "../field/optics.js";
 import { syncEffects, stopEffects } from "../field/foley.js";
 import { planFilm, sampleFilm, frameFilm } from "../field/director.js";
 import {
@@ -47947,7 +47948,15 @@ function sL() {
     d = Rf(
       128,
       (v, b) => {
-        const _ = Math.hypot(v - 0.5, b - 0.5) * 2,
+        const radial = Math.hypot(v - 0.5, b - 0.5) * 2,
+          angle = Math.atan2(b - 0.5, v - 0.5),
+          _ =
+            radial *
+            (1.04 +
+              0.17 * Math.sin(7 * angle + radial * 3) +
+              0.11 * Math.sin(13 * angle) +
+              0.08 * Math.cos(24 * angle - radial * 4) +
+              0.1 * wt(v, b, 234)),
           w = Math.pow(pn(1 - _), 2.2),
           S = Math.pow(pn(1 - _), 0.8) * 0.45,
           E = pn(w + S);
@@ -49116,7 +49125,7 @@ function WM(n, e) {
       (t.sphere(i.trim, 0.055, -0.18, 0.42, 0.5),
         t.box(i.trim, 0.14, 0.05, 0.12, 0.2, 0.45, 0.45, -0.5),
         t.box(i.steel, 0.42, 0.02, 0.22, 0, 0.51, -0.4),
-        t.box(i.trim, 0.42, 0.13, 0.1, 0, 0.36, -0.68));
+        t.box(i.hull, 0.59, 0.013, 0.04, 0, 0.48, -0.597));
       for (const r of [-0.34, 0.34])
         t.cyl(i.hub, 0.03, 0.035, 0.05, r, 0.4, 0.58, Math.PI / 2, 0, 0, 8);
     },
@@ -49233,7 +49242,7 @@ function mL(n, e) {
             r * 0.04,
           );
       (t.box(i.steel, 0.46, 0.02, 0.24, 0, 0.53, -0.42),
-        t.box(i.trim, 0.36, 0.12, 0.09, 0, 0.38, -0.69));
+        t.box(i.hull, 0.76, 0.018, 0.054, 0, 0.503, -0.608));
       for (const r of [-0.34, 0.34])
         t.cyl(i.hub, 0.03, 0.035, 0.05, r, 0.4, 0.6, Math.PI / 2, 0, 0, 8);
     },
@@ -49764,10 +49773,10 @@ function xL(n, e) {
   const o = [],
     l = [],
     u = [
-      [-0.25, 0.2, 0.12],
-      [0.25, 0.24, -0.08],
-      [-0.26, -0.22, 0.08],
-      [0.27, -0.2, -0.14],
+      [-0.29, 0.26, 0.18],
+      [0.22, 0.35, -0.16],
+      [-0.19, -0.36, 0.12],
+      [0.39, -0.14, -0.28],
     ];
   for (const [h, p, d] of u) {
     const m = new xt();
@@ -49784,6 +49793,8 @@ function xL(n, e) {
     }
     const b = new xt(),
       _ = 0.3;
+    b.rotation.x = 0.055 + 0.018 * o.length;
+    b.rotation.y = o.length % 2 ? 0.04 : -0.09;
     ((b.position.y = _), m.add(b));
     const w = new Bi();
     (field.infantry(w, t, n === "axis", o.length), w.buildInto(b, e));
@@ -49978,37 +49989,6 @@ function QM(n, e = 256, t = 96) {
   const o = new _c(i);
   return ((o.colorSpace = zi), (o.minFilter = Gn), { canvas: i, texture: o });
 }
-const wL = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uVignette: { value: 0.26 },
-    uSaturation: { value: 0.95 },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uVignette;
-    uniform float uSaturation;
-    varying vec2 vUv;
-    void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec3 col = texel.rgb;
-      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(luma), col, uSaturation);
-      // Subtle warm-highlight / cool-shadow split tone and purely spatial vignette (no time uniform -> seek deterministic).
-      col += (luma - 0.5) * vec3(0.018, 0.008, -0.014);
-      vec2 d = vUv - 0.5;
-      float vig = 1.0 - smoothstep(0.32, 0.86, dot(d, d) * 2.2) * uVignette;
-      gl_FragColor = vec4(col * vig, texel.a);
-    }
-  `,
-};
 function _L(n, e, t) {
   const i = n.clone();
   return (
@@ -50148,9 +50128,9 @@ class k1 {
       }),
       e.addEventListener("wheel", this.onUserCameraStart, { passive: !0 }),
       this.controls.update(),
-      (this.hemi = new LN(0xc9defa, 0x877662, 1.55)),
+      (this.hemi = new LN(0xe2ecfa, 0xc3ab94, 1.68)),
       this.scene.add(this.hemi));
-    const i = new cM(0xffe5bc, 3.15);
+    const i = new cM(0xffebd0, 3.15);
     ((this.sun = i),
       i.position.set(this.mapCenter.x - 24, 50, this.mapCenter.z + 26),
       i.target.position.set(this.mapCenter.x, 0, this.mapCenter.z),
@@ -50342,9 +50322,11 @@ class k1 {
       this.composer ||
         ((this.composer = new WO(this.renderer)),
         this.composer.addPass(new XO(this.scene, this.camera)),
-        (this.composer.renderTarget2.samples = this.isSoftwareRenderer()
-          ? 0
-          : 2),
+        (this.optics = new CE(lens)),
+        (this.optics.uniforms.zBuffer.value =
+          this.composer.renderTarget2.depthTexture =
+            new cE(1, 1)),
+        this.composer.addPass(this.optics),
         (this.bloomPass = new pc(
           new Se(window.innerWidth, window.innerHeight),
           0.115,
@@ -50353,7 +50335,11 @@ class k1 {
         )),
         this.composer.addPass(this.bloomPass),
         this.composer.addPass(new $O()),
-        this.composer.addPass(new CE(wL))),
+        (this.finish = new CE(finish)),
+        // This pass writes directly to the canvas. Leave RT2 in place for the
+        // next scene render so its depth attachment never alternates.
+        (this.finish.needsSwap = false),
+        this.composer.addPass(this.finish)),
       this.composer.setPixelRatio(this.renderer.getPixelRatio()),
       this.composer.setSize(window.innerWidth, window.innerHeight));
   }
@@ -50554,12 +50540,15 @@ class k1 {
         vertexColors: !0,
         roughness: 0.78,
         metalness: 0.22,
-        bumpMap: t.armourGrain,
-        bumpScale: 0.0028,
-        roughnessMap: t.armourRoughness,
-        envMapIntensity: 0.9,
+        envMapIntensity: 0.82,
       });
-    field.weatherSteel(this, i);
+    const uniform = this.material({
+      vertexColors: true,
+      roughness: 0.93,
+      metalness: 0,
+      envMapIntensity: 0.34,
+    });
+    field.weatherSteel(this, i, uniform);
     this.wreckMaterial = this.material({
       vertexColors: !0,
       color: 8221803,
@@ -50587,7 +50576,7 @@ class k1 {
             : this.faction === "axis"
               ? "allies"
               : "axis",
-        b = bL(m, v, i),
+        b = bL(m, v, m.cls === "infantry" ? uniform : i),
         _ =
           this.hybridRules || m.facing !== void 0
             ? Ur(ws(m))
@@ -50614,7 +50603,12 @@ class k1 {
       const E = new Tt(w, S);
       ((E.position.y = 0.028), (E.renderOrder = 3), g.add(E));
       const T = new Tt(r, o);
-      ((T.position.y = 0.016), (T.renderOrder = 1), g.add(T));
+      T.scale.set(
+        m.cls === "infantry" ? 0.67 : 0.59,
+        1,
+        m.cls === "infantry" ? 0.68 : 0.84,
+      );
+      ((T.position.y = 0.009), (T.renderOrder = 1), g.add(T));
       const A = new Tt(l, u);
       (A.position.set(0, 0.56, -0.14), (A.visible = !1), g.add(A));
       let D = null;
@@ -50681,7 +50675,9 @@ class k1 {
     for (const t of e.wheels) ((t.rotation.y = 0), (t.rotation.z = 0));
     e.recoilSlide && (e.recoilSlide.position.z = 0);
     for (const t of e.soldiers)
-      ((t.leftLeg.rotation.x = 0),
+      ((t.upper.rotation.x = 0.055 + 0.018 * e.soldiers.indexOf(t)),
+        (t.upper.rotation.y = e.soldiers.indexOf(t) % 2 ? 0.04 : -0.09),
+        (t.leftLeg.rotation.x = 0),
         (t.rightLeg.rotation.x = 0),
         (t.upper.position.y = t.upperRestY),
         (t.rifle.position.z = t.rifleRestZ),
@@ -51383,8 +51379,8 @@ class k1 {
         (this.scene.fog.far = o)),
       this.smokeLayer && this.smokeLayer.setFog(i, r, o),
       (this.sun.intensity =
-        e === "clear" ? 3.33 : e === "overcast" ? 2.15 : 1.65),
-      (this.hemi.intensity = e === "snow" ? 1.95 : e === "rain" ? 1.4 : 1.45),
+        e === "clear" ? 3.09 : e === "overcast" ? 2.15 : 1.65),
+      (this.hemi.intensity = e === "snow" ? 1.95 : e === "rain" ? 1.48 : 1.68),
       this.weatherMesh.material &&
         this.weatherMesh.material.color.setHex(
           e === "snow" ? 16054261 : 13163229,
@@ -52066,7 +52062,7 @@ class k1 {
         e,
         t + h * 0.55,
         i,
-        (1 + h * 2.7) * o,
+        (0.69 + h * 2.24) * o,
         l,
         2.5,
         1.3,
@@ -52077,7 +52073,7 @@ class k1 {
           e,
           t + 0.1 + h * 0.4,
           i,
-          (0.7 + h * 1.8) * o,
+          (0.42 + h * 1.36) * o,
           -l,
           2.8,
           2,
@@ -52231,7 +52227,7 @@ class k1 {
           i.from.x,
           i.from.y,
           i.from.z,
-          1.12 * a + 0.3,
+          0.52 * a + 0.12,
           0,
           4,
           1.72,
@@ -52242,13 +52238,46 @@ class k1 {
           i.from.x,
           i.from.y,
           i.from.z,
-          0.57 * a,
+          0.29 * a,
           0,
           4,
           3,
           2,
           a,
         );
+      }
+      if (t.directed && i.kind === "explosion" && r < 0.52) {
+        for (let j = 0; j < 15; j++) {
+          const f = r / 0.52,
+            a = i.seed + j * 2.3999;
+          const spread =
+            Math.sqrt(f) * (0.27 + 0.77 * wt(i.seed, j, 36)) * i.scale;
+          const x = i.from.x + Math.cos(a) * spread,
+            z = i.from.z + Math.sin(a) * spread;
+          const y = i.from.y + 0.06 + f * (0.44 + wt(i.seed, j, 41) * 0.7);
+          this.fireLayer.push(
+            x,
+            y,
+            z,
+            (0.18 + wt(i.seed, j, 82) * 0.55) * i.scale,
+            a,
+            3.4,
+            1.18,
+            0.19,
+            (1 - f) ** 2,
+          );
+          this.smokeLayer.push(
+            x,
+            y + 0.07,
+            z,
+            0.22 + f * 0.98,
+            a,
+            0.14,
+            0.113,
+            0.086,
+            Math.sin(f * Math.PI) * 0.71,
+          );
+        }
       }
       if (t.directed && i.kind === "explosion" && r < 0.63) {
         for (let j = 0; j < 34; j++) {
@@ -52364,7 +52393,9 @@ class k1 {
       r || (this.flashLightB.intensity = 0));
   }
   filmGround(point) {
-    return this.landscape.travel(point.x, point.z);
+    const { x, z } = point;
+    const h = this.landscape.travel(x, z);
+    return h === this.landscape.height(x, z) ? this.soilHeight(x, z) : h;
   }
   tileSurface(tile, point) {
     return tile.bridge ? this.landscape.travel(point.x, point.z) : tile.height;
@@ -53585,14 +53616,14 @@ class k1 {
           m.baseSuspensionY +
           Math.abs(Math.sin(v.distance * 4.5)) * 0.022 * v.speedEnv),
         m.soldiers.forEach((w, S) => {
-          const E = Math.sin(v.distance * 6.5 + S * 1.3) * 0.5 * v.speedEnv;
+          const phase = v.distance * 15.8 + S * 1.8;
+          const E = Math.sin(phase) * 0.32 * v.speedEnv;
+          w.upper.rotation.x += 0.05 * v.speedEnv + 0.015 * Math.cos(phase * 2);
+          w.upper.rotation.y += 0.072 * Math.sin(phase) * v.speedEnv;
           ((w.leftLeg.rotation.x = E),
             (w.rightLeg.rotation.x = -E),
             (w.upper.position.y =
-              w.upperRestY +
-              Math.abs(Math.cos(v.distance * 6.5 + S * 1.3)) *
-                0.018 *
-                v.speedEnv));
+              w.upperRestY + Math.abs(Math.cos(phase)) * 0.012 * v.speedEnv));
         }));
       const b = r.get(u);
       m.turret &&
@@ -54248,6 +54279,8 @@ class k1 {
       for (const [id, u] of this.unitVisuals) {
         hide(u.label);
         hide(u.baseDisc);
+        if (u.rig.soldiers.length) hide(u.contactShadow);
+        else u.contactShadow.rotation.y = u.body.rotation.y;
         if (this.inspecting && id !== this.inspectedId && u.root.visible) {
           const dir = this.controls.target
             .clone()
@@ -54284,8 +54317,8 @@ class k1 {
     this.grid.material.opacity = this.cinema
       ? 0
       : Math.min(0.143, dist * 0.006);
-    this.sun.shadow.normalBias = low ? 0.004 : 0.013;
-    this.sun.shadow.bias = low ? -0.00009 : -0.00022;
+    this.sun.shadow.normalBias = low ? 0.0019 : 0.013;
+    this.sun.shadow.bias = low ? -0.000035 : -0.00022;
     if (this.sun.castShadow) {
       const radius = Math.max(
         this.cinema?.directed ? 2.7 : 6,
@@ -54301,6 +54334,18 @@ class k1 {
       this.sun.position.set(a.x - 30, 32, a.z - 16);
       this.sun.target.position.set(a.x, 0, a.z);
       this.sun.target.updateMatrixWorld();
+    }
+    if (this.optics) {
+      const u = this.optics.uniforms;
+      u.near.value = this.camera.near;
+      u.far.value = this.camera.far;
+      u.lensScale.value = this.camera.projectionMatrix.elements[5] * 0.5;
+      u.focus.value = low
+        ? this.cinema?.directed
+          ? (this.cinema.focusDistance ?? dist)
+          : dist
+        : 0;
+      this.finish.uniforms.film.value = low ? 1 : 0;
     }
     this.drawReflection?.();
     (this.renderer.info.reset(),

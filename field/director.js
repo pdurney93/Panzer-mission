@@ -149,8 +149,8 @@ export function frameFilm(view, c, frame) {
       angle = 2.9 - 0.4 * t;
       break;
     case "track":
-      radius = (infantry ? 3.35 : 3.92) * unit;
-      height = (0.82 + 0.31 * t) * unit;
+      radius = (infantry ? 1.89 + 0.24 * t : 3.18) * unit;
+      height = (infantry ? 0.35 + 0.13 * t : 0.56 + 0.21 * t) * unit;
       angle = heading + side * (1.08 + 0.46 * drift);
       break;
     default: {
@@ -158,13 +158,13 @@ export function frameFilm(view, c, frame) {
       const near = axis.lengthSq() < 0.01;
       if (firing) {
         // Offset to one side so the horizon and distant target stay visible.
-        radius = (4.85 - 0.39 * t) * unit;
+        radius = (4.45 - 0.39 * t) * unit;
         height = (1.3 - 0.18 * t) * unit;
         angle = heading + Math.PI - side * (0.31 + 0.09 * drift);
-        lead = 0.87;
+        lead = 0.63;
         target.y += 0.24 * unit;
       } else {
-        radius = (4.1 - 0.62 * t) * unit;
+        radius = (3.62 - 0.62 * t) * unit;
         height = (index % 3 === 1 ? 0.74 : 1.18) * unit;
         angle = heading + side * (near ? 1.5 : 0.88 + 0.32 * drift);
         lead = near ? 0 : -0.59;
@@ -177,6 +177,7 @@ export function frameFilm(view, c, frame) {
       }
     }
   }
+  const subjectPosition = target.clone();
   target.x += Math.sin(heading) * lead * unit;
   target.z += Math.cos(heading) * lead * unit;
   radius *= Math.max(1, Math.min(1.9, 1.35 / camera.aspect));
@@ -186,4 +187,5 @@ export function frameFilm(view, c, frame) {
   eye.y = Math.max(eye.y + height, view.filmGround(eye) + 0.42 * unit);
   view.controls.target.copy(target);
   camera.lookAt(target);
+  c.focusDistance = eye.distanceTo(subjectPosition);
 }
