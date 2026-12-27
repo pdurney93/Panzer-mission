@@ -66,3 +66,7 @@ Jolt can help with presentation-only rigid body debris in a future client. Repla
 ## Capture verification
 
 See the [Havel and Elbe stills](render-tests/README.md). On the software Vulkan test host some Godot 4.7.2 capture jobs stopped responding during shutdown after saving the requested PNGs. The Havel frame 192 capture from the packaged cache was byte-identical to the development PNG. A local experiment delaying shutdown until after the post-draw callback reproduced the hang, so it is not included here. Check output dimensions, frame numbers and logs before treating a capture as complete. Headless startup and export tests are separate from framebuffer tests.
+
+## Visible tracks
+
+The converter writes a first-contact map for tyre and belt marks. It uses only consecutive samples of visible, moving vehicles and skips gaps, wrecks and jumps. The RG channels store the first sample number and B selects the amount of disturbance. Native ground and grass shaders read the same sample number when seeking in either direction. This is cosmetic soil shading with grass compression. It does not change the simulation heightfield. Reconvert older captures to enable it.

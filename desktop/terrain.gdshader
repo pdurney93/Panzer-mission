@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+#include "res://contact.gdshaderinc"
 uniform sampler2D roads : filter_linear_mipmap, repeat_disable;
 uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,9 +21,12 @@ void fragment() {
     float churn = texture(mud,rotated*0.16).r;
     float road = smoothstep(0.07,0.90,mask.r + (churn-0.2)*mask.r*(1.0-mask.r));
     vec3 base = mix(pasture,soil*vec3(0.88,0.84,0.78),road);
+    float rut = track_mask(ground) * (1.-smoothstep(25.,110.,length(VERTEX)));
+    base = mix(base,soil*vec3(.51,.48,.43),rut*(.75+.25*churn));
     ALBEDO = base * (1.0-0.34*mask.b) * mix(0.54,1.0,mask.g);
     vec2 detail = mix(texture(meadow_normal,ground*0.28).rg,
                       texture(rut_normal,ground*0.5).rg,mask.r)*2.0-1.0;
+    detail *= 1.+rut*.6;
     vec3 bump = mat3(VIEW_MATRIX) * vec3(detail.x,0.0,-detail.y);
     NORMAL = normalize(NORMAL + 0.35*bump);
     ROUGHNESS = mix(0.97,0.48,clamp(mask.b+0.15*road*churn,0.0,1.0));

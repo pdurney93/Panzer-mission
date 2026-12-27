@@ -5,6 +5,7 @@ var folder: String
 var manifest: Dictionary
 var stream: FileAccess
 var textures := {}
+var contact_materials: Array[ShaderMaterial] = []
 var meshes: Array[ArrayMesh] = []
 var tracks := []
 var flashes := []
@@ -64,6 +65,7 @@ func _ready():
     camera.current = true
     cameras = floats(manifest.camera)
     times = floats(manifest.times)
+    var plume_texture := load_plumes()
     for fx in manifest.flashes:
         var light := OmniLight3D.new()
         light.light_color = Color("ffb05b")
@@ -73,8 +75,11 @@ func _ready():
         add_child(light)
         flashes.append(light)
         var plume := Sprite3D.new()
-        if FileAccess.file_exists(folder.path_join("plume.webp")):
-            plume.texture = texture_for("plume.webp", Color.TRANSPARENT)
+        if plume_texture:
+            plume.texture = plume_texture
+            plume.hframes = 4
+            plume.vframes = 4
+            plume.frame = (flashes.size()*7)%16
             plume.billboard = BaseMaterial3D.BILLBOARD_ENABLED
             plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             plume.shaded = false
@@ -184,6 +189,26 @@ func read_bytes(ref: Array) -> PackedByteArray:
 func floats(ref: Array) -> PackedFloat32Array:
     return read_bytes(ref).to_float32_array()
 
+func load_plumes() -> Texture2D:
+    # The browser atlas encodes density, illumination and heat. A Sprite3D
+    # expects colour and opacity. Decode once and select one billow per cue.
+    var path := folder.path_join("plume.webp")
+    if not FileAccess.file_exists(path):
+        return null
+    var img := Image.new()
+    if img.load(path) != OK:
+        return null
+    img.convert(Image.FORMAT_RGBA8)
+    var size := Vector2(img.get_size())/4.0
+    for y in img.get_height():
+        for x in img.get_width():
+            var uv := ((Vector2(x,y)+Vector2(0.5,0.5))/size).posmod(1.0)
+            var data := img.get_pixel(x,y)
+            var density := data.r*(1.0-smoothstep(0.35,0.475,uv.distance_to(Vector2(0.5,0.5))))
+            var value := clampf(0.27+1.19*data.g+0.17*(1.0-uv.y),0.0,1.0)
+            img.set_pixel(x,y,Color(value,value,value,density))
+    return ImageTexture.create_from_image(img)
+
 func texture_for(filename: String, fallback: Color) -> Texture2D:
     var key := filename if filename != "" else fallback.to_html()
     if not textures.has(key):
@@ -195,6 +220,13 @@ func texture_for(filename: String, fallback: Color) -> Texture2D:
         textures[key] = ImageTexture.create_from_image(img)
     return textures[key]
 
+func bind_contact(mat: ShaderMaterial):
+    if manifest.has("contact"):
+        var box: Array = manifest.contact
+        mat.set_shader_parameter("contact_box",Vector3(box[0],box[1],box[2]))
+        mat.set_shader_parameter("contact_map",texture_for("contact.png",Color.BLACK))
+        contact_materials.append(mat)
+
 func material_for(d: Dictionary) -> Material:
     if d.role == "terrain":
         var terrain := ShaderMaterial.new()
@@ -204,6 +236,7 @@ func material_for(d: Dictionary) -> Material:
         terrain.set_shader_parameter("mud",texture_for(manifest.textures.get("mud",""),Color("796450")))
         for key in ["meadow_normal","rut_normal"]:
             terrain.set_shader_parameter(key,texture_for(manifest.textures.get(key,""),Color(0.5,0.5,1.0)))
+        bind_contact(terrain)
         return terrain
     var info: Dictionary = d.info if d.info is Dictionary else {}
     if info.get("hasPatina",false) and d.has("color") and FileAccess.file_exists(folder.path_join("rusty_metal_05_diff.jpg")):
@@ -219,6 +252,8 @@ func material_for(d: Dictionary) -> Material:
         plant.set_shader_parameter("leaves",texture_for(d.texture,Color.WHITE))
         plant.set_shader_parameter("grass",d.texture == "sward.webp")
         plant.set_shader_parameter("cutoff",float(info.get("alphaTest",0.4)))
+        if d.texture == "sward.webp":
+            bind_contact(plant)
         return plant
     mat.vertex_color_use_as_albedo = d.has("color")
     mat.albedo_color = Color.from_string(str(info.get("color","ffffff")),Color.WHITE)
@@ -304,6 +339,8 @@ func apply_pose(node, a: PackedFloat32Array, f: int, size: int):
 
 func show_frame(f: int):
     frame = clampi(f,0,int(manifest.frames)-1)
+    for mat in contact_materials:
+        mat.set_shader_parameter("sample_number",float(frame+1))
     camera.transform = pose(cameras,frame*13)
     camera.fov = cameras[frame*13+12]
     for k in flashes.size():
@@ -320,7 +357,7 @@ func show_frame(f: int):
         if puff.visible:
             var phase := elapsed / life
             var diameter := (6.8 if impact else 3.2) * sqrt(phase + 0.04)
-            puff.pixel_size = diameter / puff.texture.get_width()
+            puff.pixel_size = diameter * puff.hframes / puff.texture.get_width()
             puff.position = flashes[k].position + Vector3(0.65*elapsed, diameter*0.36, -0.16*elapsed)
             puff.modulate = Color(0.52,0.48,0.41,0.82*(1.0-phase)) if impact else Color(0.82,0.8,0.72,0.52*(1.0-phase))
     for track in tracks:

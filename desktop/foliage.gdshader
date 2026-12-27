@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://contact.gdshaderinc"
 uniform sampler2D leaves : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float cutoff = 0.4;
 uniform bool grass = false;
@@ -11,6 +12,7 @@ void vertex() {
     if (grass) {
         // Root the grass cards in the soil and vary their silhouette per clump.
         VERTEX.y *= 0.54 + 0.18*patch;
+        VERTEX.y *= 1.-.93*track_mask(world.xz);
         VERTEX.y -= 0.009;
     }
 }

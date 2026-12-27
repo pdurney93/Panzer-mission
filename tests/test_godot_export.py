@@ -11,7 +11,22 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "cinematic"))
-from export_godot import R, matrices, rows, normals, visible, export
+from export_godot import R, matrices, rows, normals, visible, export, wheel_marks, save_marks
+
+
+class WheelContacts(unittest.TestCase):
+    def test_hidden_gaps_and_first_contact(self):
+        tr={"visible":np.array([[1],[1],[0],[1],[1]]),"wreck":np.zeros((5,1))}
+        body=np.tile(np.eye(4),(5,1,1))
+        body[:,2,3]=[0,1,2,1,0]
+        marks=list(wheel_marks(tr,0,body,3,True))
+        self.assertEqual([r[0] for r in marks],[1,4,1,4])
+        with TemporaryDirectory() as tmp:
+            save_marks(Path(tmp),marks,128)
+            with Image.open(Path(tmp)/"contact.png") as raster:
+                self.assertEqual(set(map(tuple,np.asarray(raster).reshape(-1,3))),{(0,0,0),(0,2,255)})
+        tr["visible"][:]=0
+        self.assertFalse(list(wheel_marks(tr,0,body,3,True)))
 
 
 class Capture:

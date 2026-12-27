@@ -42,6 +42,44 @@ def normals(pos, triangles):
     return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
 
 
+def wheel_marks(tr, col, body, width, tracked):
+    """Only join adjacent visible samples. Never interpolate through a cut."""
+    centre = body[:, (0, 2), 3]
+    right = body[:, (0, 2), 0].copy()
+    right /= np.maximum(np.linalg.norm(right, axis=1, keepdims=True), 1e-8)
+    seen = tr["visible"][:, col].astype(bool) & ~tr["wreck"][:, col].astype(bool)
+    travel = np.linalg.norm(np.diff(centre, axis=0), axis=1)
+    moving = (travel > .002) & (travel < 2.) & seen[1:] & seen[:-1]
+    breadth = .53 if tracked else .27
+    for sign in (-1, 1):
+        path = centre + right * (sign * (width - breadth) / 2)
+        for i in np.flatnonzero(moving):
+            yield int(i+1), path[i], path[i+1], breadth
+
+
+def save_marks(folder, marks, size=4096):
+    """Pack first contact as a 1-based sample in two channels, with track width in B."""
+    from PIL import Image, ImageDraw
+    if not marks:
+        return None
+    ends = np.array([[a,b] for _,a,b,_ in marks]).reshape(-1,2)
+    lo, hi = ends.min(axis=0)-2, ends.max(axis=0)+2
+    span = max(float(max(hi-lo)), 32.)
+    pixels = size/span
+    img = Image.new("RGB",(size,size))
+    draw = ImageDraw.Draw(img)
+    # Earliest contact wins, allowing arbitrary backward seeks without state.
+    for index,a,b,width in sorted(marks, key=lambda m:m[0], reverse=True):
+        number = index+1
+        if number>65535:
+            raise ValueError("Contact map supports up to 65535 frames")
+        colour = (number//256, number%256, 255 if width>.4 else 145)
+        points = [tuple(np.floor((p-lo)*pixels).astype(int)) for p in (a,b)]
+        draw.line(sorted(points),fill=colour,width=max(1,round(width*pixels)))
+    img.save(folder/"contact.png",compress_level=2)
+    return [float(lo[0]),float(lo[1]),span]
+
+
 def visible(tracks, col, label):
     mask = tracks["visible"][:, col].astype(bool)
     slot, _, part = label.partition("_")
@@ -182,6 +220,7 @@ def export(pkg, folder):
             data["flashes"].append({"kind": fx["kind"], "pos": point[:3].tolist(), "at": fx["time"],
                                     "length": 0.064 if muzzle else 0.139,
                                     "energy": 2 if fx.get("small") else 10 if muzzle else 18})
+        marks = []
         world = pkg.world_pivot_matrices()
         for unit in m["units"]:
             uid = int(unit["id"])
@@ -189,6 +228,9 @@ def export(pkg, folder):
             template = m["templates"][unit["archetype"]]
             for slot, pivot in enumerate(template["pivots"]):
                 label = pivot["label"]
+                if label == "body" and unit.get("profile") and unit.get("method") != "leg":
+                    body = R @ world[:, pkg.unit_pivot_flat[uid, slot]]
+                    marks.extend(wheel_marks(tr, col, body, unit["profile"][1], bool(template.get("track"))))
                 mask = visible(tr, col, label)
                 if not mask.any() or not pivot["groups"]:
                     continue
@@ -209,6 +251,8 @@ def export(pkg, folder):
                 data["moving"].append({"unit": uid, "label": label, "meshes": ids,
                                        "poses": put(rows(poses)), "count": poses.shape[1],
                                        "visible": put(mask, "u1"), "wreck": put(tr["wreck"][:, col] * mask, "u1")})
+    if marks:
+        data["contact"] = save_marks(folder, marks)
     (folder / "replay.json").write_text(json.dumps(data, allow_nan=False), encoding="utf-8")
 
 
