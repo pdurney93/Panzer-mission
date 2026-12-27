@@ -28,7 +28,7 @@ What is complete and verified:
   - S4 Sherman turret finishes traverse and fires with recoil, muzzle flash and pressure dust; discharge
     step time maps to Blender frame 290 (`i = 4.3128` s step clock) (58 mm, f/4.0).
   - S5 impact on Panzer IV 12 at recorded penetration step time (Blender frame 370, `i = 4.6728` s),
-    wreck flag and `-0.4904 m` datum delta faithfully recorded (70 mm, f/4.0, 26 m).
+    wreck flag and recorded gun-forward envelope (6.5296 m vs 7.02 m profile, delta `-0.4904 m`) faithfully recorded (70 mm, f/4.0, 26 m).
   - S6 wider aftermath / advance with wreck smoke, M10 and infantry in frame (28 mm, f/8.0).
 - Audio synthesiser (`render_audio.py`) produces 48 kHz stereo 24.0 s WAV from the same recorded cues
   mapped to film time, with speed-of-sound delay (`343 m/s`), stereo pan, distance attenuation and air
@@ -57,8 +57,12 @@ verified by comparing GitHub git blob SHA-1s against local `git hash-object`):
   and `cinematography.json`, `qa_report.json` and `soundtrack.audio_report.json` inside
   `cinematic/replays/havel-gate-round3/`.
 - Because GitHub commits were created through MCP `push_files` (text content per commit), the commit SHAs on
-  GitHub differ from the three local stage commits recorded in the git bundle; file contents of the files
-  listed above are identical (SHA-1 verified).
+  GitHub differ from the three local stage commits recorded in the git bundle; all 35 files listed above were
+  verified byte-identical by comparing GitHub recursive-tree git blob SHA-1s against local `git hash-object`
+  (35/35 match at head `0e707f658957149e0facd5fd3d9e9225c1ecfe86`, with this documentation note pushed
+  immediately after). Recursive-tree comparison also confirms zero changes to game, simulation, test or
+  Android files (`field/`, `src/`, `tests/`, `android/`, `scripts/`, `package.json`, `index.html`, `build.sh`)
+  relative to baseline commit `6367b1b9345d71f9ccf34824a0db55b0b31cb736`.
 
 Only in the downloadable self-contained **git bundle** (`Panzer-mission-phase1-2-pause.bundle` in the
 session output artifacts) or via local regeneration:
@@ -128,13 +132,13 @@ Run from repository root. `--package` is `cinematic/replays/havel-gate-round3` a
    ```
    Key flags of `render_cinematic.py`:
    - `--mode {build,stills,anim}` (`build` saves `.blend` without rendering).
-   - `--preset {720p,1080p,1440p,4k}` or explicit `--res WxH` and `--scale` percentage.
+   - `--preset {720p,1080p,1440p,4k}` or explicit `--res WxH` and `--scale` factor (`0..1`, default `1.0`).
    - `--fps` (float, default `24.0`; package shot times are defined at 24 fps — pass `24` or `30` per spec; non-24 fps resamples frame times, disclose if used).
    - `--samples N`, `--adaptive-threshold`, `--adaptive-min`.
    - `--device {CPU,GPU}`, `--gpu-backend {OPTIX,CUDA,...}`.
    - `--frames 48,140,...` (explicit frame list) or `--start`, `--end`, `--frame-step`.
    - `--resume` (skips existing non-empty PNG frames > 1024 bytes), `--no-vfx`, `--log-json`.
-   - Writes `render_log_<mode>.json` with per-frame wall times and peak memory.
+   - Writes `render_log_<mode>.json` with per-frame wall times, camera name, resolution and sample count.
    - Single-pass stills currently exhibit smoke stipple at low sample counts (see audit domain 11).
 
 7. Two-pass compositing (currently library-only, `tools/cinematic/two_pass.py`):
@@ -185,9 +189,9 @@ identical settings should be compared and reported before claiming bit-identical
 - Sherman / Panzer IV armour materials port the game's `armour.js` fragment formula (dust, mud, camo wave,
   20 cm stencils, cavity and char); `kind` channel and patina attributes are baked from exported mesh
   attributes. Dynamic battle damage/char state beyond the recorded wreck/char flags is not simulated.
-- Pre-existing simulation discrepancy disclosed rather than hidden: recorded Panzer IV hull datum differs
-  from expected ground by `-0.4904 m` in one axis and pre-existing gun-forward offset remains as exported;
-  QA asserts these recorded values rather than masking them. Panther asset is absent from the recorded
+- Pre-existing imported-model discrepancy disclosed rather than hidden: imported Panzer IV H measured
+  rear-bumper-to-muzzle gun-forward envelope is 6.5296 m vs `SCALE.md` profile 7.02 m (delta `-0.4904 m`,
+  -7.0%); QA asserts this recorded value rather than masking it. Left unchanged for Phase 3. Panther asset is absent from the recorded
   Havel Gate OOB and therefore never appears in replay shots (any asset showcase still must be labelled
   separately, and none is shipped yet).
 - Licences: Toshueyi vehicle models are CC BY 4.0 (`licenses/CC-BY-4.0.txt`, attribution in `CREDITS.md` and
