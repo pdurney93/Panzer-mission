@@ -1,3 +1,4 @@
+import { deformGround } from "./groundDamage.js";
 import { destruction } from "./destruction.js";
 import { wheelMarks, rutSampler } from "./ruts.js";
 import { grove } from "./grove.js";
@@ -308,7 +309,7 @@ export function fieldKit({
     geo.computeVertexNormals();
     const biome = fromCanvas(v, ctx, true);
     const tracks = canvas(handheld ? 512 : 1536);
-    v.ruts = wheelMarks(v, tracks, fromCanvas(v,tracks,true), Vector);
+    v.ruts = wheelMarks(v, tracks, fromCanvas(v,tracks,true), Vector, deformGround(geo,nx,nz));
     const uniforms = {
       ...v.ruts.uniforms,
       closeTurf: { value: texture(v, "leafy_grass_diff") },

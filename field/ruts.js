@@ -23,11 +23,12 @@ export function softGround(landscape, x, z) {
   return landscape.height(x,z)>.078;
 }
 
-export function wheelMarks(view, ctx, texture, Vector) {
+export function wheelMarks(view, ctx, texture, Vector, deform) {
   const next = new Vector(), size = ctx.canvas.width;
   texture.flipY = false;
   const uniforms = {wheelMarks:{value:texture}, markWindow:{value:next}};
   const history = new Map();
+  let vertices = 0;
   let rev = 0, previous = "", count = 0;
   const random = i => {
     const a = Math.sin(i*857.91+19.47)*7654.99;
@@ -156,18 +157,26 @@ export function wheelMarks(view, ctx, texture, Vector) {
       if(past===clip || (clip && past.round>=clip.round)) continue;
       if(past.wego) for(const mark of marks) draw(mark,scale,x,z);
     }
+    const holes = [];
     // During review, only restore holes that existed before the first pulse.
     if(engine?.ops) for(const entry of (c ? clip?.initialTerrain ?? [] : engine.state.tiles)) {
       if(!entry.shellHoles?.length)continue;
       const t=engine.getTile(entry.key), {api,metres}=engine.ops;
       if(!t)continue;
       const centre=api.world(t.q,t.r);
-      for(const h of entry.shellHoles)
-        draw({x:centre.x+h.x/metres,z:centre.z+h.z/metres,blast:1.45},scale,x,z);
+      for(const h of entry.shellHoles) {
+        const hole={x:centre.x+h.x/metres,z:centre.z+h.z/metres,blast:1.45};
+        holes.push(hole);
+        draw(hole,scale,x,z);
+      }
     }
     if (!c) for(const mark of live) draw(mark,scale,x,z);
-    for(let j=0;j<end;j++)draw(current[j],scale,x,z);
+    for(let j=0;j<end;j++) {
+      if(current[j].excavation) holes.push(current[j].excavation);
+      draw(current[j],scale,x,z);
+    }
+    vertices=deform(holes);
     texture.needsUpdate=true;
   }
-  return {uniforms,record,move,crater,update,get count(){return count;}};
+  return {uniforms,record,move,crater,update,get count(){return count;},get displaced(){return vertices;}};
 }

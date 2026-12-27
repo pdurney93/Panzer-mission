@@ -161,6 +161,23 @@ def exercise(page, url):
       if(e.constructor.fromSaved(legacy).ops)throw Error("Legacy mode lost");
     }""")
     print("PASS  Capacity, crew, wrecked crossing, rubble and repair",flush=True)
+    if os.getenv("IFC_METRIC")=="1":
+        ev("""()=>{
+          dbg.startMission("havel-gate","standard");
+          if(game.engine.ops.request(2,"-2,15","he") || !dbg.executeWego(true).ok)
+            throw Error("HE order");
+          dbg.watchTurnReview();
+          const first=v.cinema.steps.find(s=>s.event?.excavated);
+          if(!first)throw Error("No crater event");
+          const seek=t=>{game.seekReview(t);v.ruts.update();return v.ruts.displaced};
+          const at=first.start+first.impact+.01;
+          const n=seek(at);
+          if(!n || seek(0)!==0 || seek(at)!==n)throw Error("Irreversible shell hole");
+          dbg.skipPlayback();
+          v.ruts.update();
+          if(!v.ruts.displaced)throw Error("Shell hole lost after playback");
+        }""")
+        print("PASS  HE impact and reversible terrain mesh",flush=True)
     ev("""()=>{
       game.turnMode="sequential";
       dbg.startMission("havel-gate","standard");

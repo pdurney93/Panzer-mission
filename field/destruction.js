@@ -122,7 +122,18 @@ export function destruction(view, Vector, Color, axial) {
         const strength=blastStrength(e,units.get(e.unitId));
         const at=s.start+s.impact;
         blast(log,centre,at,strength);
-        if(strength>.25)marks.push({at,x:centre.x,z:centre.z,blast:strength,seed});
+        if(strength>.25 || e.excavated) {
+          const mark={at,x:centre.x,z:centre.z,blast:strength,seed};
+          if(e.excavated && e.targetPost) {
+            const tile=view.engineRef.getTile(e.to);
+            if(tile) {
+              const p=view.engineRef.ops.api.world(tile.q,tile.r);
+              mark.excavation={x:p.x+e.targetPost.x,z:p.z+e.targetPost.z};
+              Object.assign(mark,mark.excavation,{blast:1.45});
+            }
+          }
+          marks.push(mark);
+        }
       }
     }
     // Keep just the contacts once the larger replay is released.

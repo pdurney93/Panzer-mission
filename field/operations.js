@@ -347,8 +347,9 @@ export class Operations {
     }
     this.refresh(u);
   }
-  impact(t,post,n) {
+  impact(t,post,n,event) {
     if (this.rules.metricGeometry && shellHole(t,post,this.metres)) {
+      if(event)event.excavated=true;
       this.env.revision++;
       for (const u of this.units(t)) this.refresh(u);
     }
@@ -481,7 +482,7 @@ export class Operations {
           "combat",
         );
     }
-    if (area) this.impact(t,post,2);
+    if (area) this.impact(t,post,2,ev);
     else if (a.method !== "leg" && ev.outcome !== "ricochet" && ev.outcome !== "miss")
       this.damage(t,1);
     ev.damage = t.damage;
@@ -697,7 +698,7 @@ export class Operations {
       });
       if (m.kind === "smoke") hit.smoke = 4;
       else {
-        this.impact(hit,post,1);
+        this.impact(hit,post,1,events.at(-1));
         events.at(-1).damage = hit.damage;
         this.blastAt(hit, post, events, null, n);
         if (ranging && this.e.state.status==="active") {
@@ -713,7 +714,7 @@ export class Operations {
   }
   snapshot() {
     return this.e.state.tiles
-      .filter((t) => t.damage || t.fire || t.smoke)
+      .filter((t) => t.damage || t.fire || t.smoke || t.shellHoles?.length)
       .map(({ key, damage, smoke, fire, shellHoles }) => ({
         key, damage, smoke, fire,
         ...(shellHoles ? {shellHoles:shellHoles.map(h=>({...h}))} : {}),

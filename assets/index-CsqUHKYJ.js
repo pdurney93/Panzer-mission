@@ -54334,7 +54334,7 @@ class k1 {
       const l = o(i?.unitId),
         u = o(i?.targetId);
       if(i?.obstacle) return "Shot stopped by "+i.obstacle;
-      if(i?.offmap) return "Off-map "+i.offmap.toUpperCase()+" · "+i.to;
+      if(i?.offmap) return supportCaption(i);
       if (i?.sourceVisible === !1)
         return `${i.opportunity ? "Opportunity fire" : i.support ? "Incoming support fire" : "Incoming fire"} from unseen position · ${u?.name ?? "Target"} loses ${i.casualties ?? 0}`;
       const h = i?.opportunity
@@ -54417,7 +54417,7 @@ class k1 {
         d = o(p.unitId),
         m = o(p.targetId);
       if(p.obstacle) return r+" · Shot stopped by "+p.obstacle;
-      if(p.offmap) return r+" · Off-map "+p.offmap.toUpperCase()+" · "+p.to;
+      if(p.offmap) return r+" · "+supportCaption(p);
       if (p.sourceVisible === !1)
         return `${r} · ${p.opportunity ? "Opportunity fire" : "Incoming fire"} on ${m?.name ?? "unit"} (−${p.casualties ?? 0}) from unseen position`;
       const g = p.opportunity
@@ -64736,6 +64736,11 @@ function jT(n) {
   if (n.type === "capture" || n.type === "destroyed") return n.position;
   if (n.type === "retreat") return n.path?.[0];
 }
+function supportCaption(event) {
+  const phase=event.spottingRound ? " · spotting round" :
+    event.adjusted===true ? " · adjusted" : event.adjusted===false ? " · uncorrected" : "";
+  return "Off-map "+event.offmap.toUpperCase()+phase+" · "+event.to;
+}
 function Vu(n, e, t) {
   if (n.type === "strike" && n.to && (n.targetId !== void 0 || n.offmap || n.obstacle)) {
     const r = n.unitId!==undefined && (t(n.unitId) === 0 || n.sourceVisible !== !1);
@@ -64744,6 +64749,8 @@ function Vu(n, e, t) {
       ...(r ? {unitId:n.unitId, ammoAfter:n.ammoAfter} : {}),
       targetId: n.targetId, targetPost:n.targetPost,
       offmap:n.offmap, observerId:n.observerId, collateral:n.collateral,
+      ...(n.excavated ? {excavated:true} : {}),
+      ...(n.offmap ? {spottingRound:n.spottingRound, adjusted:n.adjusted} : {}),
       cookoff:n.cookoff, roundIndex:n.roundIndex, damage:n.damage,
       obstacle:n.obstacle, contactPost:n.contactPost, impactY:n.impactY,
       ...(r ? { from: n.from, post:n.post, flight:n.flight, rise:n.rise } : {}),

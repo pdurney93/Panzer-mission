@@ -200,3 +200,22 @@ test("Bridge rails reject skewed, offset and turning hulls in either direction",
     assert.ok(hits([point(2,25),point(0,0)]));
   }
 });
+
+import {deformGround,soilRelief} from '../field/groundDamage.js';
+test('shell holes displace the ground, merge and rewind exactly',()=>{
+  const ys=new Float32Array(121).fill(.4), original=ys.slice();
+  const position={getX:i=>(i%11-5)*.06,getZ:i=>(Math.floor(i/11)-5)*.06,
+    getY:i=>ys[i],setY:(i,y)=>ys[i]=y};
+  let normals=0;
+  const update=deformGround({attributes:{position},computeVertexNormals(){normals++}},10,10);
+  const hit={x:0,z:0};
+  assert.ok(update([hit])>0);
+  assert.ok(ys[60]<.4 && ys[63]>.4 && ys[65]===original[65]);
+  assert.ok(Math.abs(ys[60]-.4-soilRelief(0))<1e-6);
+  const initial=ys.slice();
+  update([hit]);assert.equal(normals,1);
+  update([hit,hit]);assert.deepEqual(ys,initial);
+  update([hit,{x:.12,z:.06}]);assert.ok(ys[73]<initial[73]);
+  update([]);assert.deepEqual(ys,original);
+  update([hit]);assert.deepEqual(ys,initial);
+});

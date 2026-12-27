@@ -11,7 +11,7 @@ Baseline main 18c7e02. The GitHub API reports [workflow 52163123433](https://git
 | Replay | 1× preserves 60 seconds. Private 3D review and restricted JSON and offline map exports. Rewind tests | Side-specific 3D distribution, additional observers and multiplayer support |
 | Desktop | [Forward+ and Cycles output](render-tests/README.md), software Vulkan, native viewer package | GPU timings, capture shutdown reliability and interactive native controls |
 | Art | Ground contact, independent wheel motion, vehicle wear, smoke, terrain detail and scale controls | Photorealism, species and building variety, interiors and independently validated historical specifications |
-| Personnel and terrain | Roster, treatment, suppression, cover, artillery craters and damage stages | Anatomical rigs, further casualty pose variation and physical deformation of the terrain mesh |
+| Personnel and terrain | Roster, treatment, suppression, cover, artillery craters and damage stages | Anatomical rigs, further casualty pose variation and terrain contact over shell holes |
 | Combat | Provisional armour tables, fire correction, command succession and Veteran cooperation | Historical loadouts, ammunition selection, gun reliability and balance |
 | Reuse | Portable rules, doctrine, motion and damage modules with six theatre presets | Extract remaining game logic from bundled UI and author actual period equipment datasets |
 | Film and delivery | Browser capture, stereo mix, FFmpeg, verified short MP4, desktop archive, Android debug package | Hardware playback, release signing and full manual campaign playthroughs |
@@ -142,3 +142,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] GitHub [run 52183685081](https://github.com/pdurney93/Panzer-mission/actions/runs/52183685081) passed. Three checkpoint tests passed locally, including order histories and refusal of changed prior mission orders. The recorder checks the expected core progression, active units and paths and captures the plotted orders screen.
 - [ ] Verify the six-chapter movie after all frames have rendered.
+
+## Artillery relief and replay
+
+- [x] Ground vertices now sink into shallow bowls around metric HE shell holes. Rims overlap without stacking. The mesh recomputes normals when the set changes. The original heights are restored on rewind. The 0.31 m centre depth and 0.09 m lip are visual approximations. The tactical model uses saved hole locations for cover and travel costs. Collision, undercarriage and LOS still use the undisturbed height sampler.
+- [x] All 42 Node tests passed. The metric browser field suite caught a missing excavation flag in the replay event projection, then passed after the fix. It verified displacement at impact, zero on rewind, identical changed vertex count on repeat and persistent relief after review. Ranging and correction information now accompany public off-map events. Pre-change recordings retain their old event format.
