@@ -1,0 +1,61 @@
+name: Build game and field film
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/game-build.yml']
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble portable desktop game
+        run: |
+          git archive --format=zip --prefix=Iron-Front-Command/ --output=Desktop.zip HEAD index.html assets field media licenses CREDITS.md start-local.py start-local.bat HOW-TO-RUN.txt film_lab docs
+          unzip -tq Desktop.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Desktop
+          path: Desktop.zip
+          compression-level: 0
+      - name: Assemble development APK and verify signature
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.1"
+          bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android
+          path: android/out/*.apk
+          compression-level: 0
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      EGL_PLATFORM: surfaceless
+      LP_NUM_THREADS: '3'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install local capture dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python3 -m venv .venv
+          .venv/bin/pip install playwright numpy Pillow
+          .venv/bin/playwright install chromium
+          ln -s "$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" .venv/bin/chromium
+      - name: Record and decode Havel Gate review
+        run: |
+          source .venv/bin/activate
+          python tools/cinematic/browser_movie.py --work frames --out Havel-Gate.mp4 --start 17 --end 27
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Field-film
+          path: |
+            Havel-Gate.mp4
+            CREDITS.md
+            licenses
+            docs/render-tests
+          compression-level: 0
