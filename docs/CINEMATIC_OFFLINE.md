@@ -117,3 +117,15 @@ EGL_PLATFORM=surfaceless python tools/cinematic/browser_movie.py \
   --scenario havel-gate --turn 2 --start 18 --end 23 --fps 24 \
   --work cinematic/renders/havel-web --out cinematic/renders/havel-web.mp4
 ```
+
+### Recovering an interrupted browser export
+
+Use a dedicated work directory for each recording. An example for a full minute at 720p is
+
+```sh
+EGL_PLATFORM=surfaceless python tools/cinematic/browser_movie.py \
+  --quality high --width 1280 --height 720 --start 0 --end 60 --fps 24 \
+  --work cinematic/renders/havel-work --out cinematic/renders/havel.mp4
+```
+
+If interrupted, repeat the command with `--resume`. Choose a new output name if a partial MP4 exists. The settings, game assets and field source must match the checkpoint. The exporter checks each JPEG's dimensions and decodes it before reuse. Missing and damaged samples are redrawn and the entire audio mix is regenerated. Use the same Chromium version, platform and graphics driver throughout. The checkpoint does not fingerprint the system renderer. Do not use cache files supplied by others.

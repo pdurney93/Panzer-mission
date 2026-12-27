@@ -7,6 +7,8 @@ on:
       - 'assets/index-*.js'
       - 'tests/metric*'
       - 'tests/map_replay.py'
+      - 'tests/test_movie_checkpoint.py'
+      - 'tools/cinematic/browser_movie.py'
       - 'tests/turn_boundaries.py'
       - 'tests/field_stress.py'
       - 'tests/simulation.mjs'
@@ -41,6 +43,7 @@ jobs:
         run: |
           source .venv/bin/activate
           python tests/test_godot_export.py
+          python tests/test_movie_checkpoint.py
       - name: Verify real turn playback in Chromium
         env:
           EGL_PLATFORM: surfaceless

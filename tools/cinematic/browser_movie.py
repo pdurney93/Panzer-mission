@@ -1,6 +1,9 @@
 """Export an excerpt of the actual player review with in-game sound, offline."""
 import argparse
 import base64
+import hashlib
+import json
+from PIL import Image
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,13 +19,44 @@ class Local(SimpleHTTPRequestHandler):
         pass
 
 
+def checkpoint(args):
+    """Refuse to splice different game versions or camera ranges together."""
+    path=args.work/"capture.json"
+    fingerprint=hashlib.sha256()
+    for folder in ("assets","field"):
+        for file in sorted((REPO_ROOT/folder).rglob("*")):
+            if file.is_file():
+                fingerprint.update(file.relative_to(REPO_ROOT).as_posix().encode())
+                fingerprint.update(hashlib.sha256(file.read_bytes()).digest())
+    spec={k:getattr(args,k) for k in ("scenario","turn","start","end","fps","width","height","quality")}
+    spec["game"]=fingerprint.hexdigest()
+    if args.resume:
+        if not path.exists() or json.loads(path.read_text())!=spec:
+            raise ValueError("Capture settings or game files changed. Choose a fresh work directory.")
+    else:
+        args.work.mkdir(parents=True,exist_ok=False)
+        path.write_text(json.dumps(spec,sort_keys=True,indent=2))
+
+
+def good_frame(path,width,height):
+    try:
+        with Image.open(path) as img:
+            if img.size!=(width,height) or img.format!="JPEG":
+                return False
+            img.load()
+            return True
+    except (OSError,ValueError):
+        return False
+
+
 def render(page, url, args):
     page.route("**/assets/index-*.js", manual_clock)
     page.goto(url + "?metricGeometry=1")
     page.wait_for_function("window.__IRON_DEBUG__!=null", timeout=240000)
-    duration = page.evaluate("""async ([scenario,turn,width,height])=>{
+    duration = page.evaluate("""async ([scenario,turn,width,height,quality])=>{
       const dbg=__IRON_DEBUG__, v=game.view;
       game.crewSight=true;
+      if(quality!=="auto")dbg.setQualityMode(quality);
       dbg.startMission(scenario,"standard");
       await Promise.all(v.battlefieldTextures.map(t=>t.userData.pending?.decode?.()));
       for(let i=0;i<turn;i++){
@@ -33,17 +67,24 @@ def render(page, url, args):
       dbg.watchTurnReview();
       v.resize(width,height);
       return v.cinema.film.duration;
-    }""", [args.scenario,args.turn,args.width,args.height])
+    }""", [args.scenario,args.turn,args.width,args.height,args.quality])
     if args.end > duration:
         raise ValueError(f"Review ends at {duration}")
     frames = round((args.end - args.start)*args.fps)
     for i in range(frames):
+        path=args.work / f"{i:05d}.jpg"
+        if args.resume and good_frame(path,args.width,args.height):
+            continue
         data = page.evaluate("""t=>{
           game.view.updateCinema(t);
           game.view.render();
           return game.canvas.toDataURL("image/jpeg",.97).split(",")[1];
         }""", args.start+i/args.fps)
-        (args.work / f"{i:05d}.jpg").write_bytes(base64.b64decode(data))
+        part=path.with_suffix(".part")
+        part.write_bytes(base64.b64decode(data))
+        if not good_frame(part,args.width,args.height):
+            raise RuntimeError(f"Invalid framebuffer at {i}")
+        part.replace(path)
         if i%12 == 0:
             print(f"{i+1}/{frames}", flush=True)
     audio = page.evaluate("""async ()=>{
@@ -68,12 +109,18 @@ def main():
     parser.add_argument("--fps", type=int, default=24, choices=[12,24,30])
     parser.add_argument("--width", type=int, default=960)
     parser.add_argument("--height", type=int, default=540)
+    parser.add_argument("--quality", default="auto",choices=["low","high","auto"])
+    parser.add_argument("--resume",action="store_true",help="Validate existing frames and fill gaps")
     parser.add_argument("--work", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     if args.turn < 1 or not 0 <= args.start < args.end or (args.end-args.start)*args.fps < 1:
         parser.error("Choose a positive turn and a valid frame range")
-    args.work.mkdir(parents=True,exist_ok=False)
+    if args.width<=0 or args.height<=0 or args.width%2 or args.height%2:
+        parser.error("H.264 output requires positive even dimensions")
+    if args.out.exists():
+        parser.error("Choose a new output filename")
+    checkpoint(args)
     args.out.parent.mkdir(parents=True,exist_ok=True)
     with ThreadingHTTPServer(("127.0.0.1",0),partial(Local,directory=str(REPO_ROOT))) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever,daemon=True).start()
