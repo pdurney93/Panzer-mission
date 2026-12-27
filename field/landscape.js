@@ -5,7 +5,7 @@ const smooth = (n) => {
   return t * t * (3 - 2 * t);
 };
 const between = (a, b, t) => a + (b - a) * t;
-export function landscape(points, nearest, baseHeight, noise) {
+export function landscape(points, nearest, baseHeight, noise, mapScale = 1) {
   const crossings = [],
     roads = [],
     routes = new Map(),
@@ -42,6 +42,7 @@ export function landscape(points, nearest, baseHeight, noise) {
       y: p.t.height + 0.125,
       key: p.t.key,
       half: 1.12,
+      approaches: [],
     };
     crossings.push(bridge);
     for (const b of land) {
@@ -58,6 +59,7 @@ export function landscape(points, nearest, baseHeight, noise) {
         curve.push({ x: coord("x"), z: coord("z") });
       }
       link(p, b, curve);
+      if (mapScale > 1.01) bridge.approaches.push(curve);
       if (b.t.road) roads.push(curve);
     }
   }
@@ -79,16 +81,32 @@ export function landscape(points, nearest, baseHeight, noise) {
         v = z - c.z,
         along = Math.abs(c.dx * u + c.dz * v),
         side = Math.abs(c.dz * u - c.dx * v);
-      if (side > 0.58 || along > 1.88) continue;
+      if (side > 0.58 * mapScale || along > 1.88 * mapScale) continue;
       const w =
-        (1 - smooth((side - 0.17) / 0.41)) *
-        (1 - smooth((along - 1.24) / 0.64));
+        (1 - smooth((side - 0.17) / (0.58 * mapScale - 0.17))) *
+        (1 - smooth((along - 1.24) / (1.88 * mapScale - 1.24)));
       // Raised earthen seats on both banks, free water below the span.
       y = between(
         y,
         between(-0.025, c.y - 0.004, smooth((along - 0.82) / 0.29)),
         w,
       );
+    }
+    // Keep curved approaches dry beyond the abutments, without filling
+    // the channel under the deck. Fade into the bank at each road edge.
+    for (const c of crossings) {
+      if (!c.approaches.length) continue;
+      const u=x-c.x, v=z-c.z;
+      if (u*u+v*v > (2.12*mapScale+0.5)**2 || Math.abs(u*c.dx+v*c.dz)<c.half) continue;
+      let distance2 = 0.45**2;
+      for (const curve of c.approaches) {
+        for (let j=3; j<curve.length; j++) {
+          const a=curve[j-1], dx=curve[j].x-a.x, dz=curve[j].z-a.z;
+          const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));
+          distance2=Math.min(distance2,(x-a.x-dx*t)**2+(z-a.z-dz*t)**2);
+        }
+      }
+      y=Math.max(y,between(c.y-0.004,y,smooth((Math.sqrt(distance2)-0.14)/0.31)));
     }
     return y;
   }
@@ -106,7 +124,7 @@ export function landscape(points, nearest, baseHeight, noise) {
   }
   function nearRoute(x, z, r) {
     for (const curve of roads) {
-      if (Math.abs(x - curve[0].x) > 3 + r || Math.abs(z - curve[0].z) > 3 + r)
+      if (Math.abs(x - curve[0].x) > 3 * mapScale + r || Math.abs(z - curve[0].z) > 3 * mapScale + r)
         continue;
       for (let i = 1; i < curve.length; i++) {
         const a = curve[i - 1],
@@ -222,6 +240,9 @@ export function mapGround(tiles, world, axial, neighbours, noise) {
         .map((a) => lookup(a.q, a.r))
         .filter(Boolean),
     ];
+  const origin=world(0,0), next=world(1,0);
+  const ratio=Math.hypot(next.x-origin.x,next.z-origin.z)/(Math.sqrt(3)*1.22);
+  const mapScale=Math.abs(ratio-1)<1e-6 ? 1 : ratio || 1;
   function nearest(x, z) {
     const a = axial(x, z);
     return lookup(a.q, a.r);
@@ -232,7 +253,7 @@ export function mapGround(tiles, world, axial, neighbours, noise) {
       y = 0;
     for (const b of p.near) {
       const r2 = (b.x - x) ** 2 + (b.z - z) ** 2;
-      const f = ease((2.75 - r2) * 0.47);
+      const f = ease((2.75 - r2 / (mapScale * mapScale)) * 0.47);
       y += f * (b.land ? b.t.height : -0.06);
       w += f;
     }
@@ -244,5 +265,5 @@ export function mapGround(tiles, world, axial, neighbours, noise) {
       y / (w || 1) + ripple * clamp(2 * (Math.hypot(p.x - x, p.z - z) - 0.49))
     );
   }
-  return { points, nearest, ground: landscape(points, nearest, baseHeight, noise) };
+  return { points, nearest, ground: landscape(points, nearest, baseHeight, noise, mapScale) };
 }

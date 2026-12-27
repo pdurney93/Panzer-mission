@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 import shutil
 from threading import Thread
 
@@ -35,7 +36,7 @@ def exercise(page, url):
             if m.type == "error" or "GL_INVALID" in m.text else None)
     page.set_default_timeout(120000)
     page.route("**/assets/index-*.js", manual_clock)
-    page.goto(url)
+    page.goto(url + ("?metricGeometry=1" if os.getenv("IFC_METRIC") == "1" else ""))
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     ev = page.evaluate
     ev("window.dbg = __IRON_DEBUG__; window.v = game.view")
@@ -196,6 +197,8 @@ def check_landscape(ev):
       for(const {root} of v.unitVisuals.values())
         root.traverse(mesh=>{if(mesh.layers.isEnabled(3)) throw Error("Actor in mirror layer")});
       for(const c of map.crossings){
+        if(engine.state.field?.rules.metricGeometry===1 && map.height(c.x,c.z)>=0)
+          throw Error("Filled river under deck "+c.key);
         const ends=[...map.routes].filter(([name,curve])=>name.startsWith(c.key+"/")&&map.roads.includes(curve));
         if(ends.length!==2) throw Error("Unexpected approach count "+c.key);
         const [a,b]=ends.map(([name])=>name.split('/')[1]);

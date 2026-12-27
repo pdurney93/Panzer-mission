@@ -52,7 +52,8 @@ def run(page, url, output, work):
     assert ev("c.film.shots.every(s=>c.baseUnits.get(s.id).side===0)")
     assert ev("c.steps.some(s=>s.kind==='strike' && s.event.sourceVisible===false)")
     assert ev("""c.steps.filter(s=>s.kind==='strike' && s.event.sourceVisible===false)
-        .every(s=>s.path[0].distanceTo(s.path[1])===0)""")
+        .every(s=>s.path[0].distanceTo(s.path[1])===0 &&
+          ["from","unitId","ammoAfter","flight","rise","post"].every(k=>!(k in s.event)))""")
     ev("""()=>{
         // Include gun barrels and tracks in the footprint. Use the widest
         // radius so the check holds even for two tanks facing one another.

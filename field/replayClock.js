@@ -5,6 +5,7 @@
 import { worldMetre } from "./scale.js";
 
 export function reviewClock(c) {
+  if (c.physical) return [[0,0],[c.duration,c.duration]];
   const windows = [];
   const edges = new Set([0, c.duration]);
   function allow(start, duration, seconds) {

@@ -1,7 +1,18 @@
-# Metric geometry prototype
+# Metric playtest
 
-The experimental `metricGeometry: 1` field rule uses the published hull dimensions directly for vehicle collision footprints. Scenario authors can provide it in `fieldOverrides`. It is serialized with the field rules. Existing scenarios and saves retain their original collision geometry. The experimental profile does not yet change the rendered map, building footprints, path geometry or replay clock.
+Open the game with `?metricGeometry=1` and start a new field mission. The test profile uses its own campaign and battle save keys. Open the original URL for the existing campaign. Graphics preferences are shared.
 
-`field/simulation/metric.js` provides regular hex coordinates in metres, a bridge deck with an independent underside, clearance checks, line-of-sight sweeps and a simple versioned event record. It is a prototype API, not the game's turn record format. The game still uses the existing review clock. Do not use this API for exchanging hidden information until a side-specific redaction format has been designed and tested.
+A 4,000 m² regular hex puts adjacent centres 67.962 m apart. The renderer uses 0.06 scene units per metre on all three axes, keeping the hulls and houses at their model dimensions. The terrain blends across wider tiles. Roads follow the raised bridge approaches and leave an open channel below each span. The 4.26 m clear width and 37.33 m span are fictional scenario dimensions. The field rule alone selects collision dimensions. Use the URL to select the matching map and clock as well.
 
-Run `node --test tests/metric.mjs tests/simulation.mjs` for the geometry kernels and `EGL_PLATFORM=surfaceless python tests/field.py` for game integration. The 4.26 m deck and 37.33 m length in the test are the existing fictional crossing dimensions, not a measured historic structure.
+Crew sight checks ground and damaged walls with the same sweep implementation used for ballistics. Only static terrain visibility is cached. Intervening units and projectile drop remain specific to fire.
+
+The WEGO review uses the full 60-second timeline. Muzzle events retain the recorded time and visible projectiles use the recorded flight interval. Travel time is based on measured route length at approximate limits of 3.5 m/s on foot, 9 m/s for reconnaissance vehicles and 6.5 m/s for other vehicles. Orders still resolve in five-second pulses with time reserved for detours. The game still resolves combat at discrete locations. Retreat animations may extend beyond the review boundary. The director can select cuts.
+
+The standalone metric module includes rotated clearance checks and immutable event records for plain JSON data. These records are separate from the campaign save format. The game hides the unseen shooter's origin, ID, ammunition and trajectory on strike events. Full local clips retain private simulation snapshots and must not be distributed as side-safe replays.
+
+## Checks
+
+- `node --test tests/metric.mjs tests/simulation.mjs tests/desktop.mjs`
+- `IFC_METRIC=1 EGL_PLATFORM=surfaceless python tests/smoke.py` checks the six missions and bridge approaches.
+- `EGL_PLATFORM=surfaceless python tests/metric_review.py` checks the time scale, travel, shots and seeking.
+- Run the existing smoke and replay tests without the experimental flag to check the original profile.

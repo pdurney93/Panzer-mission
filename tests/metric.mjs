@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bridge, deckHeight, eventsAt, hexCentre, lineOfSight, turnRecord, vehicleFits } from '../field/simulation/metric.js';
+import { mapGround } from '../field/landscape.js';
+import { reviewClock } from '../field/replayClock.js';
+import { PhysicalMap } from '../field/physicalMap.js';
+import { bridge, hullFitsBridge, deckHeight, eventsAt, hexCentre, lineOfSight, turnRecord, vehicleFits } from '../field/simulation/metric.js';
 
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/metric-crossing.json',import.meta.url)));
 
@@ -37,4 +40,49 @@ test('concurrent events retain their independent timestamps and seek consistentl
   assert.throws(()=>turnRecord([{id:'x',at:0},{id:'x',at:1}]));
   assert.throws(()=>turnRecord([{id:'bad',at:2,end:1}]));
   assert.throws(()=>turnRecord([],Infinity));
+});
+
+test('rotated hulls and invalid dimensions cannot pass through rails',()=>{
+  const b=bridge(fixture.bridge);
+  const hull=fixture.vehicles[1];
+  assert.ok(hullFitsBridge(b,hull));
+  assert.equal(hullFitsBridge(b,{...hull,yaw:.3}),false);
+  assert.equal(hullFitsBridge(b,hull,.4),false);
+  assert.equal(vehicleFits(b,-1),false);
+  assert.throws(()=>bridge({...b,x:Infinity}));
+});
+
+test('metric ground blends between tiles and leaves water beneath the deck',()=>{
+  const d=hexCentre(1,0).x*.06;
+  const tiles=[-1,0,1,2].map(q=>({q,r:0,key:q+',0',road:true,
+    type:q===0?'river':'clear',height:q===0?.16:.3,bridge:q===0}));
+  const {ground}=mapGround(tiles,q=>({x:q*d,z:0}),x=>({q:Math.round(x/d),r:0}),
+    q=>[{q:q-1,r:0},{q:q+1,r:0}],()=>.5);
+  assert.ok(ground.height(d*1.5,0)>.24);
+  assert.ok(ground.height(0,0)<0);
+  assert.ok(ground.travel(0,0)>.28);
+  for(let i=-100;i<=100;i++) assert.ok(ground.travel(i*d/100,0)>.11);
+});
+
+test('terrain blocks sight even without an obstacle ID and walls update on damage',()=>{
+  const m=Object.create(PhysicalMap.prototype);
+  const tile={damage:0};
+  const wall={id:'test',kind:'building',x:5,z:0,halfWidth:1,halfLength:1,base:0,top:4,tile};
+  m.point=p=>p;
+  m.buildings={between:()=>[wall]};
+  m.height=(x,z)=>z>0 && x===5 ? 3 : 0;
+  const visible=z=>m.sight({x:0,y:2,z},{x:10,y:2,z});
+  assert.equal(visible(0),false);
+  tile.damage=3;
+  assert.equal(visible(0),true);
+  assert.equal(visible(2),false);
+  tile.damage=0;
+  assert.equal(visible(0),false);
+});
+
+test('physical replay clock preserves a minute and protects nested snapshots',()=>{
+  assert.deepEqual(reviewClock({physical:true,duration:60}),[[0,0],[60,60]]);
+  const record=turnRecord([{id:'a',at:0,path:[{x:1}]}]);
+  assert.ok(Object.isFrozen(record.events[0].path[0]));
+  assert.throws(()=>{record.events[0].path[0].x=2});
 });

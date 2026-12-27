@@ -17041,7 +17041,11 @@ class xD {
     (this.musicOsc?.stop(), (this.musicOsc = null));
   }
 }
-const Fn = 1.22,
+// The experimental profile uses the same physical scale in plan and elevation.
+const metricMap = new URLSearchParams(location.search).get("metricGeometry") === "1";
+const metricSpacing = Math.sqrt(8000 / Math.sqrt(3));
+const marchSpeed = u => u?.method === "leg" ? 3.5 : u?.cls === "recon" ? 9 : 6.5;
+const Fn = metricMap ? metricSpacing * worldMetre / Math.sqrt(3) : 1.22,
   Jf = 24,
   Fy = 18,
   S2 = [
@@ -18370,7 +18374,7 @@ class Ir {
             ? { timeoutDefeatSummary: i.timeoutDefeatSummary }
             : {}),
         }),
-      i?.fieldRules && (this.state.field = newField(i.ruleProfile, i.fieldOverrides)),
+      i?.fieldRules && (this.state.field = newField(i.ruleProfile, metricMap ? {...i.fieldOverrides, area:4000, metricGeometry:1} : i.fieldOverrides)),
       i?.combatModel === "classic" && (this.state.combatModel = "classic"),
       i?.turnMode === "wego" && (this.state.turnMode = "wego"),
       i?.crewSight && i.turnMode === "wego" && i.combatModel !== "classic" &&
@@ -18427,14 +18431,14 @@ class Ir {
     );
   }
   rebuildIndex() {
-    this.groundSight = this.state.crewSight
-      ? sightMap(this.state.tiles, Wt, wD, ac, wt, this.state.field)
-      : null;
     this.tileLookup.clear();
     for (const e of this.state.tiles) this.tileLookup.set(e.key, e);
     this.ops = this.state.field ? new Operations(this, {
       random:_u, adjacent:ac, distance:ut, world:Wt, radius:Fn, base:Ot, axial:wD, noise:wt, yaw:u=>Ur(ws(u))
     }) : null;
+    this.groundSight = !this.state.crewSight ? null
+      : metricMap && this.ops ? (from,to) => this.ops.map.sight(from,to)
+      : sightMap(this.state.tiles, Wt, wD, ac, wt, this.state.field);
   }
   getUnitsAt(q,r) {
     return this.state.units.filter(u=>u.strength>0 && u.q===q && u.r===r);
@@ -19768,7 +19772,7 @@ class Ir {
         m = [],
         g = (E) => {
           for (let T = E; T < m.length; T++)
-            ((m[T].pulse = p), (m[T].simTime = d));
+            ((m[T].pulse = p), (m[T].simTime = d + (metricMap ? (m[T].roundIndex || 0)*0.31 : 0)));
         };
       if(this.ops) { this.ops.pulse(p,m); g(0); if(this.state.status!=="active") {h.push(...m); break;} }
       if (p === 0) {
@@ -19860,6 +19864,7 @@ class Ir {
               continue;
             }
             if (O.method === "leg" && Gt(O) === "pinned" && T > 0) continue;
+            if (metricMap && (p === 0 || T > 0)) continue;
             U.carry += T === 0 ? U.perPulse : 0;
             const R = U.path[U.index],
               P = this.getTile(R);
@@ -19868,6 +19873,7 @@ class Ir {
               continue;
             }
             const L = this.movementCost(O, P);
+            if (metricMap && (d - (U.readyAt ?? 0)) * marchSpeed(O) < metricSpacing * 1.3) continue;
             U.carry + 1e-6 < L ||
               A.push({ plan: U, fromKey: lt(O.q, O.r), tile: P, cost: L });
           }
@@ -19909,6 +19915,7 @@ class Ir {
               (P.movementLeft = Math.max(0, P.movementLeft - R)),
               (P.movedThisTurn = !0),
               (P.entrenchment = Ot[O.type].baseEntrenchment), this.ops?.enter(P,O),
+              (U.readyAt = d),
               (U.carry = Math.max(0, U.carry - R)),
               (U.index += 1),
               N.add(P.id),
@@ -19980,7 +19987,8 @@ class Ir {
             path: T, post:A?.unit.post,
             ...(A?.unit.side === 1 ? { observedSegments: U } : {}),
             pulse: p,
-            simTime: d,
+            ...(metricMap ? {moveSeconds:metricSpacing/marchSpeed(A?.unit),
+              simTime:d-metricSpacing/marchSpeed(A?.unit)} : {simTime:d}),
           });
         }
       }
@@ -20130,6 +20138,13 @@ class Ir {
         this.invalidateVision(),
         this.evaluateResult(m),
         h.push(...m));
+      // A later arrival cannot borrow time from a shot fired at the
+      // previous post. Start the next leg after recoil has settled.
+      if (metricMap) for (const event of m) {
+        if (event.type !== "strike" || event.offmap) continue;
+        const plan = o.get(event.unitId);
+        if (plan) plan.readyAt = Math.max(plan.readyAt ?? 0, event.simTime + 0.5);
+      }
       if (sight) this.reports = sight.reports;
     }
     this.reports = null;
@@ -47454,15 +47469,19 @@ function PE(n) {
 function DE(n) {
   return PE(n).reduce((e, t) => e + t.duration, 0);
 }
-const Na = 1.6,
-  Fu = 2.2,
-  fp = 0.38;
+const Na = metricMap ? 0 : 1.6,
+  Fu = metricMap ? 0 : 2.2,
+  fp = metricMap ? 1 : 0.38;
 function Bv() {
   return Na + N2 * fp + Fu;
 }
 function hy(n) {
   const e = Na + (n.simTime ?? 0) * fp;
   if (n.type === "strike") {
+    if (metricMap) {
+      const impact = n.flight ?? (n.support ? 0.46 : 0.36);
+      return {start:e, duration:impact+0.62, muzzleAt:0, impact};
+    }
     const t = n.support || n.opportunity ? 0.16 : 0.14,
       i = n.flight!=null ? t+Math.max(1/24,n.flight) : n.support ? 0.62 : 0.5;
     // Each pulse resolves movement before fire. Give the rigs time to reach
@@ -50182,7 +50201,7 @@ class k1 {
         37,
         window.innerWidth / window.innerHeight,
         0.055,
-        175,
+        metricMap ? 350 : 175,
       )),
       this.camera.position.set(this.mapCenter.x, 43, this.mapCenter.z + 31),
       (this.controls = new RO(this.camera, e)),
@@ -50192,7 +50211,7 @@ class k1 {
       (this.controls.panSpeed = 0.85),
       (this.controls.zoomSpeed = 0.9),
       (this.controls.minDistance = 2.06),
-      (this.controls.maxDistance = 82),
+      (this.controls.maxDistance = metricMap ? 160 : 82),
       (this.controls.minPolarAngle = 0.22),
       (this.controls.maxPolarAngle = 1.456),
       (this.controls.screenSpacePanning = !1),
@@ -52469,7 +52488,7 @@ class k1 {
     }
     if(i.length) { atPost(i[0],fromPost); atPost(i.at(-1),toPost); }
     for (const u of i)
-      (!r.length || r[r.length - 1].distanceTo(u) > 0.05) && r.push(u);
+      (!r.length || r[r.length - 1].distanceTo(u) > (metricMap ? 1e-7 : 0.05)) && r.push(u);
     r.length || r.push(new B());
     const o = [];
     let l = 0;
@@ -52709,11 +52728,13 @@ class k1 {
             h.type === "retreat"
               ? Math.min(0.75, Math.max(0.45, p.duration))
               : p.duration;
+        const duration = metricMap
+          ? d.total/worldMetre/marchSpeed(e.initialUnits.find(u=>u.id===h.unitId)) : b;
         posts.set(h.unitId,h.post);
         l.push({
           kind: h.type,
-          start: v,
-          duration: b,
+          start: metricMap && h.moveSeconds != null ? Math.max(0,v+h.moveSeconds-duration) : v,
+          duration,
           event: h,
           path: d.path,
           lengths: d.lengths,
@@ -52807,7 +52828,7 @@ class k1 {
     const duration = clip.wego ? Bv() : clip.kind === "turn-review"
       ? DE(clip.events) : steps.at(-1).start + steps.at(-1).duration;
     const baseUnits = new Map(clip.initialUnits.map(unit => [unit.id, unit]));
-    const clock = reviewClock({ steps, duration, baseUnits });
+    const clock = reviewClock({ steps, duration, baseUnits, physical:metricMap && clip.wego });
     clipDurations.set(clip, clock.at(-1)[0]);
     return { steps, duration, reviewClock: clock };
   }
@@ -54830,9 +54851,9 @@ function eT(n, e) {
   }
   return { events: i, summary: r };
 }
-const UE = "iron-front.save.v1",
+const UE = metricMap ? "iron-front.save.metric.v1" : "iron-front.save.v1",
   kE = "iron-front.settings.v1",
-  IE = "iron-front.campaign.v1";
+  IE = metricMap ? "iron-front.campaign.metric.v1" : "iron-front.campaign.v1";
 function CL() {
   return { version: 1, unlocked: {}, records: {}, runs: {} };
 }
@@ -64596,7 +64617,7 @@ function Vu(n, e, t) {
     const r = n.unitId!==undefined && (t(n.unitId) === 0 || n.sourceVisible !== !1);
     e.push({
       type: "strike",
-      unitId: n.unitId,
+      ...(r ? {unitId:n.unitId, ammoAfter:n.ammoAfter} : {}),
       targetId: n.targetId, targetPost:n.targetPost,
       offmap:n.offmap, observerId:n.observerId, collateral:n.collateral,
       cookoff:n.cookoff, roundIndex:n.roundIndex, damage:n.damage,
@@ -64606,7 +64627,6 @@ function Vu(n, e, t) {
       support: n.support,
       casualties: n.casualties,
       sourceVisible: r,
-      ammoAfter: n.ammoAfter,
       targetSuppressionAfter: n.targetSuppressionAfter,
       targetEntrenchmentAfter: n.targetEntrenchmentAfter,
       ...(n.outcome ? { outcome: n.outcome } : {}),
@@ -64742,6 +64762,7 @@ function o8(n, e) {
           type: "move",
           unitId: o.unitId,
           path: [...l], post:o.post,
+          ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds} : {}),
           ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
           ...(o.simTime !== void 0 ? { simTime: o.simTime } : {}),
         });
@@ -64756,7 +64777,8 @@ function o8(n, e) {
             path: [...h], post:h.at(-1)===l.at(-1)?o.post:undefined,
             observed: !0,
             ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
-            simTime: (o.simTime ?? 0) + d * Wu,
+            ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds} : {}),
+            simTime: (o.simTime ?? 0) + d * (o.moveSeconds ?? Wu),
           });
         }
     } else

@@ -11,7 +11,7 @@ export function hexCentre(q, r, area = 4000) {
 // Bridge direction points along its deck. The supporting surface is separate
 // from the ground below so the same location can contain a river and a deck.
 export function bridge({id, x, z, yaw = 0, length, width, deckY, undersideY}) {
-  if (!(length > 0 && width > 0 && deckY > undersideY)) throw RangeError('Invalid bridge');
+  if (![x,z,yaw,length,width,deckY,undersideY].every(Number.isFinite) || !(length > 0 && width > 0 && deckY > undersideY)) throw RangeError('Invalid bridge');
   return {id, x, z, yaw, length, width, deckY, undersideY};
 }
 export function deckHeight(b, x, z) {
@@ -19,7 +19,13 @@ export function deckHeight(b, x, z) {
   return Math.abs(dx*c-dz*s) <= b.width/2 && Math.abs(dx*s+dz*c) <= b.length/2 ? b.deckY : null;
 }
 export function vehicleFits(b, vehicleWidth, lateralOffset = 0) {
-  return Math.abs(lateralOffset) + vehicleWidth / 2 <= b.width / 2;
+  return Number.isFinite(vehicleWidth) && vehicleWidth > 0 && Number.isFinite(lateralOffset) && Math.abs(lateralOffset) + vehicleWidth / 2 <= b.width / 2;
+}
+// Full projected width between the rails, including the overhang in turns.
+export function hullFitsBridge(b, {width,length,yaw=b.yaw}, lateralOffset=0) {
+  if (![width,length,yaw].every(Number.isFinite) || width<=0 || length<=0) return false;
+  const angle = yaw-b.yaw;
+  return vehicleFits(b, width*Math.abs(Math.cos(angle))+length*Math.abs(Math.sin(angle)), lateralOffset);
 }
 export function lineOfSight(a, b, obstacles, ground) {
   return sweep(a, b, 0, obstacles, ground);
@@ -36,7 +42,16 @@ export function turnRecord(events, duration = 60) {
     if (e.end !== undefined && (!Number.isFinite(e.end) || e.end < e.at || e.end > duration)) throw RangeError('Invalid event end');
     return structuredClone(e);
   }).sort((a,b) => a.at-b.at || (String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0));
-  return {version: METRIC_VERSION, duration, events: result};
+  const seen = new WeakSet();
+  function freeze(value) {
+    if (value && typeof value === "object" && !seen.has(value)) {
+      seen.add(value);
+      Object.values(value).forEach(freeze);
+      Object.freeze(value);
+    }
+    return value;
+  }
+  return freeze({version: METRIC_VERSION, duration, events: result});
 }
 export function eventsAt(record, seconds) {
   return record.events.filter(e => e.at <= Math.max(0, Math.min(record.duration, seconds)));

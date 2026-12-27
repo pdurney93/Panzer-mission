@@ -56,6 +56,20 @@ export class PhysicalMap {
       return { ...w, top: w.base + (w.top - w.base) * fraction };
     });
   }
+  sight(from, to) {
+    const a = this.point(from);
+    const b = this.point(to, to.post, to.method === "leg" ? 1.3 : to.method ? 1.9 : 2.1);
+    // Wall heights change during a turn. Only reuse terrain samples, and
+    // only for identical endpoints on the same immutable ground mesh.
+    if (sweep(a,b,0,this.walls(a,b)).kind !== undefined) return false;
+    const key = [a.x,a.y,a.z,b.x,b.y,b.z].join("/");
+    const cache = this.terrainSight ??= new Map();
+    if (cache.has(key)) return cache.get(key);
+    const clear = sweep(a,b,0,[],this.height).kind === undefined;
+    if (cache.size >= 32768) cache.clear();
+    cache.set(key,clear);
+    return clear;
+  }
   body(u) {
     const { x, y: base, z } = this.point(u, u.post, 0);
     if (u.method === "leg")
