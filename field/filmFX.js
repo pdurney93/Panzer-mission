@@ -1,3 +1,4 @@
+import { secondsAt } from "./replayClock.js";
 import { impactPoint } from "./destruction.js";
 import { softGround } from "./ruts.js";
 import { worldMetre, metre } from "./scale.js";
@@ -234,10 +235,11 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
     const fatal =
       Math.abs((c.unitDeathTime.get(e.targetId) ?? Infinity) - e.time) < 1e-6;
     const centre=impactPoint(e.from,e.approach,e.outcome,seed);
-    if(miss)centre.y=view.filmGround(centre)+.014;
+    const foot=c.baseUnits.get(e.targetId)?.cls==="infantry";
+    if(miss||foot)centre.y=view.filmGround(centre)+.014;
     const burst = clamp(1 - age / 0.139);
     const rise = 1 - Math.exp(-age * 8);
-    const s = miss ? 0.61 : bounce ? 0.45 : fatal ? 0.96 : 0.7;
+    const s = foot ? .34 : miss ? 0.61 : bounce ? 0.45 : fatal ? 0.96 : 0.7;
     if (!miss && burst > 0) {
       const q = centre.clone();
       q.y += 0.008;
@@ -452,7 +454,8 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
     for (const e of c.effects) {
       if (e.time > t) break;
       if (t >= e.endTime || eye.distanceToSquared(e.from) > 165) continue;
-      const age = t - e.time;
+      const age = e.kind==="explosion" && c.baseUnits.get(e.targetId)?.cls==="infantry"
+        ? secondsAt(c.reviewClock,t)-secondsAt(c.reviewClock,e.time) : t-e.time;
       if (e.kind === "muzzle") muzzle(e, age);
       if (e.kind === "explosion") impact(e, age, c);
     }
@@ -465,12 +468,12 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
         continue;
       const p = u.root.position;
       if (
-        u.wreckApplied &&
+        u.wreckApplied && !u.rig.soldiers.length &&
         c.unitDeathTime.get(id) <= t &&
         p.distanceToSquared(eye) < 155
       )
         burn(p, t - c.unitDeathTime.get(id), id);
-      else if (c.unitMoveInfo.has(id) && p.distanceToSquared(eye)<15) {
+      else if (!u.rig.soldiers.length && c.unitMoveInfo.has(id) && p.distanceToSquared(eye)<15) {
         const yaw=c.unitYaws.get(id) ?? 0;
         const factor=c.unitMoveInfo.get(id).speedEnv;
         const pos=p.clone();

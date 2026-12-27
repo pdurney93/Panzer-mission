@@ -1,8 +1,14 @@
-# Iron Front Command · v23
+# Iron Front Command · v24
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Infantry in v24
+
+Each infantry strength point represents one active rifleman. A squad starting at seven fields seven soldiers. A ten-man squad losing three has seven mobile soldiers and three fallen figures. Only active soldiers fire or withdraw. A complete squad loss leaves the figures and dropped rifles at the impact site. Visibility still follows the squad’s fog-of-war rules.
+
+The combat log groups wounded and killed together. The animation treats each loss as out of action and assigns no extra medical result. Knees, hips, shoulders, head and rifle move independently during a fall. Replaying an impact uses the same people and timing. New saves retain fall locations for the current battle. Older saves resume with their recorded strength and no invented casualties.
 
 ## Tracks and battlefield damage in v23
 
@@ -126,11 +132,11 @@ Execute a turn with automatic review enabled or open **Turn review** after execu
 
 ### Reproduce the review clip
 
-Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The test automatically plots both sides of the first two Havel Gate turns, then checks turn two for firing distances, model scale, arrival before firing, increasing simulation time, hidden fire, repeatable camera and rig poses, infantry reactions and planted feet, smoke and debris after a reverse seek, repeatable audio, touch seeking and unchanged combat state. A separate skirmish checks save migration, spotting, weapon range and terrain blocking. Add `--mp4 havel-gate.mp4` to capture the clean game canvas at 1280 × 576 and 24 fps with the film's sound effects. This optional test export uses FFmpeg with libx264 and AAC. On headless Linux with Mesa, `EGL_PLATFORM=surfaceless` selects EGL rendering. The existing in-game desktop WebM recorder remains video-only.
+Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The test automatically plots both sides of the first two Havel Gate turns, then checks turn two for firing distances, model scale, arrival before firing, increasing simulation time, hidden fire, repeatable camera and rig poses, infantry reactions and planted feet, smoke and debris after a reverse seek, repeatable audio, touch seeking and unchanged combat state. Turn three checks infantry losses across two withdrawals, rewind and save recovery. A separate skirmish checks save migration, spotting, weapon range and terrain blocking. Add `--mp4 havel-gate.mp4` to capture the clean game canvas at 1280 × 576 and 24 fps with the film's sound effects. This optional test export uses FFmpeg with libx264 and AAC. On headless Linux with Mesa, `EGL_PLATFORM=surfaceless` selects EGL rendering. The existing in-game desktop WebM recorder remains video-only.
 
 ## Play on Android
 
-Open **Iron-Front-Command-v23.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v24.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -170,7 +176,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v23.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v24.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

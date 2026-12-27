@@ -398,6 +398,15 @@ def build_units(pkg, cine_step_times, cols, col_units_map):
             if s_idx is None or s_idx not in slot_objs:
                 continue
             parent_emp = slot_objs[s_idx]
+            hidden = tracks["visible"][:, col] == 0
+            slot, _, part = label.partition("_")
+            if "figures" in tracks and slot.startswith("s") and slot[1:].isdigit():
+                state = tracks["figures"][:, col, int(slot[1:])]
+                hidden |= state == 0
+                if part in ("leftLeg", "rightLeg"):
+                    hidden |= state != 1
+                elif part.startswith(("leftLeg_", "rightLeg_")):
+                    hidden |= state != 2
             for gi, g in enumerate(p["groups"]):
                 info = g["material"]
                 # Merge meshes in this group that share matKey (they already share group):
@@ -448,10 +457,10 @@ def build_units(pkg, cine_step_times, cols, col_units_map):
                             else:
                                 keyframe_object_transforms(obj, frames_1based[keep],
                                                            loc=loc[keep], quat=quat[keep])
-                        keyframe_bool_steps(object_fcurve_writer(obj), "hide_render", 0, frames_1based, tracks["visible"][:, col] == 0)
+                        keyframe_bool_steps(object_fcurve_writer(obj), "hide_render", 0, frames_1based, hidden)
                         unit_mesh_objs[uid].append(obj)
         # Keyframe charring per unit on wreck transition:
-        if char_sockets:
+        if char_sockets and not u.get("hasSoldiers"):
             wreck_arr = tracks["wreck"][:, col].astype(np.float64)
             # Smooth charring over 0.25 s film once wreck flag first turns on:
             char_val = np.zeros(n_frames, dtype=np.float64)

@@ -153,31 +153,35 @@ function followSquad(view, c, id, time) {
   let since = Infinity;
   for (const e of c.effects) {
     if (e.time > time) break;
-    if (e.kind === "explosion" && e.targetId === id) since = time - e.time;
+    if (e.kind === "explosion" && e.targetId === id) since = secondsAt(c.reviewClock,time) - secondsAt(c.reviewClock,e.time);
   }
   const ease = (x) => {
     const t = clamp(x);
     return t * t * (3 - 2 * t);
   };
   unit.rig.soldiers.forEach((man, i) => {
+    if(!man.active)return;
     // A near miss brings the squad down at different instants. Relax back
     // into the existing pose without changing a unit's path or suppression.
-    const age = since - [0.062, 0.109, 0.147, 0.085][i];
+    const age = since - [0.062, 0.109, 0.147, 0.085][i%4];
     const duck =
       ease(age / 0.155) *
-      (1 - ease((age - 1.1 - i * 0.22) / 1.34)) *
+      (1 - ease((age - 1.1 - i * 0.12) / 1.34)) *
       (1 - pace);
     const cycle = stride(move?.distance ?? 0, i);
     const sway = Math.sin(2.8 * time + i * 1.5);
+    const stance=[.016,.077,.024,.054,.002][i%5];
+    const ready=stance*(1-pace)*(1-duck);
     const hip =
-      man.upper.position.y -
+      man.upper.position.y - ready -
       0.012 -
-      i * 0.004 -
+      (i%4) * 0.004 -
       (0.032 + 0.012 * Math.cos(cycle * 2)) * pace -
-      [0.148, 0.103, 0.124, 0.16][i] * duck;
+      Math.max([.148,.103,.124,.16][i%4],.102+stance) * duck;
     man.upper.position.y = hip;
     man.upper.rotation.x +=
-      0.046 + 0.021 * sway + 0.145 * pace + [0.36, 0.445, 0.38, 0.31][i] * duck;
+      0.046 + ready*1.6 + 0.021 * sway + 0.145 * pace + [0.36, 0.445, 0.38, 0.31][i%4] * duck;
+    man.head.rotation.x-=ready*1.5;
     man.upper.rotation.y += 0.084 * sway + (i % 2 ? 0.23 : -0.26) * duck;
     for (const [leg, sign] of [
       [man.leftLeg, 1],
@@ -304,11 +308,21 @@ export function frameFilm(view, c, frame) {
   if (infantry) {
     followSquad(view, c, subject, time);
     if (strike && !firing) {
-      angle = heading + side * (1.36 - 0.21 * t);
-      height = 0.32 * unit;
-      target.y -= 0.13 * unit;
-      lead = -0.43;
-      radius = 4.3 * unit;
+      const age=seconds-secondsAt(c.reviewClock,hitTime);
+      const comeBack=clamp((age-1.15)/2.7);
+      const hold=1-comeBack*comeBack*(3-2*comeBack);
+      // Hold the impact site through the fall, then catch the withdrawing men.
+      if(age>0 && s.event.casualties>0) {
+        const site=s.path.at(-1);
+        target.x=mix(target.x,site.x,hold*.81);
+        target.z=mix(target.z,site.z,hold*.81);
+      }
+      angle=heading + side*(1.12+.32*t);
+      height=(1.08+.24*t)*unit;
+      target.y-=.24*unit;
+      lead=-.09;
+      radius=3.42*unit;
+      zoom=1.72;
     }
     if (kind === "withdraw") {
       angle = heading + side * (0.73 + 0.39 * t);

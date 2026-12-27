@@ -87,6 +87,15 @@ class ReplayTests(unittest.TestCase):
     def test_package_regressions(self):
         folder = Path(os.environ["IFC_REPLAY"])
         pkg = ReplayPackage(folder)
+        if "figures" in pkg.tracks:
+            for unit in pkg.manifest["units"]:
+                if not unit.get("hasSoldiers"):
+                    continue
+                index = list(pkg.tracks["unit_ids"]).index(unit["id"])
+                states = pkg.tracks["figures"][:, index]
+                self.assertTrue(np.isin(states, [0, 1, 2]).all())
+                self.assertTrue(np.all((states != 0).sum(axis=1) == unit["baseStrength"]))
+                self.assertTrue(np.all(states[pkg.tracks["wreck"][:, index] == 1] != 1))
         shot = pkg.manifest["shots"][4]
         impact = round(shot["impact_film_time"]*pkg.manifest["fps"])
         col = list(pkg.tracks["unit_ids"]).index(12)

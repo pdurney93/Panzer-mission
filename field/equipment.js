@@ -268,6 +268,17 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
         ]);
       }
     }
+    // Cloth strips and foliage tucked into the helmet band.
+    if (!crew && (variant===1 || variant===3)) {
+      for (let j=0;j<12;j++) {
+        const angle=j*2.4+variant;
+        const r=.045+.004*Math.sin(11*j);
+        p.box([0x454932,0x74704a,0x595836,0x464132][j%4],
+          .009,.021+.018*Math.sin(2*j)**2,.004,
+          x+r*Math.sin(angle),y+.036+.007*Math.cos(j),z-.005+1.15*r*Math.cos(angle),
+          -.21,angle,.48*Math.cos(2*j));
+      }
+    }
     for (const g of p.geos.slice(shell, shell + (axis ? 3 : 2))) {
       const xyz = g.attributes.position;
       for (let i = 0; i < xyz.count; i++) {
@@ -443,11 +454,11 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     tag(p, 0, HIDE);
     return { knee, ankle };
   }
-  function infantry(p, c, axis, i) {
+  function infantry(p, c, axis, i, head, right, left) {
     const fabric = axis
         ? [0x646d62, 0x595f51, 0x626657, 0x697062]
         : [0x887655, 0x786849, 0x827455, 0x706047],
-      cloth = fabric[i],
+      cloth = fabric[i%4],
       web = axis ? 0x483a29 : 0x998354;
     form(
       p,
@@ -567,7 +578,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       );
     tag(p, 0, CANVAS);
     arm(
-      p,
+      right,
       cloth,
       [0.078, 0.179, 0.032],
       [0.123, 0.116 + i * 0.006, 0.094],
@@ -575,14 +586,14 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       1,
     );
     arm(
-      p,
+      left,
       cloth,
       [-0.075, 0.181, 0.034],
       [-0.066, 0.119, 0.167],
       [0.033, 0.18, 0.255],
       -1,
     );
-    face(p, c, 0.016, 0.251 + 0.003 * i, 0.086, axis, false, i);
+    face(head, c, 0.016, 0.251 + 0.003 * i, 0.086, axis, false, i%4);
   }
   function rifle(p, c, axis) {
     p.profile(

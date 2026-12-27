@@ -4,6 +4,10 @@ The desktop workflow records the existing turn simulation in Chromium. Blender C
 
 The current motion test is a five-second extract at 640 × 360 and four samples per pixel. The full 24-second edit, high-resolution rendering, physical Android tests and a desktop GPU benchmark remain open. The scripts build a battle from the deterministic scenario and order settings below. They do not import arbitrary player videos.
 
+## Infantry in v24
+
+New captures include per-soldier transforms plus `figures` in `tracks.npz`. Each value identifies an absent slot (0), a figure using the straight leg mesh (1), or one using articulated joints (2). The renderer selects either leg assembly using this array. Both crouching and fallen soldiers use articulated legs. Whole-unit visibility remains a separate mask.
+
 ## Animated tracks in v23
 
 Each new capture includes a shoe template and loop per tracked vehicle. The exporter writes side travel and per-wheel suspension samples to `tracks.npz`. Blender reconstructs the links as animated instances sharing mesh data. Existing packages without track data remain usable. The Blender scenery snapshot omits the dynamic ground marks, falling vegetation and building transitions. Use the in-game recorder for those effects.

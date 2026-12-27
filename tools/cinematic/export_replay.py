@@ -254,6 +254,8 @@ def pack_animation(anim_raw: dict, unit_order: list, n_frames: int, fps: float, 
     visible = np.zeros((n_frames, len(ordered_ids)), dtype=np.uint8)
     wreck = np.zeros((n_frames, len(ordered_ids)), dtype=np.uint8)
     width = max((len(row["belts"][0]) for row in first_units.values() if row.get("belts")), default=1)
+    slots = max(len(row["figures"]) for row in first_units.values())
+    figures = np.zeros((n_frames, len(ordered_ids), slots), dtype=np.uint8)
     belts = np.zeros((n_frames, len(ordered_ids), 2, width), dtype="<f4")
     speed_env = np.zeros((n_frames, len(ordered_ids)), dtype="<f4")
     yaw = np.zeros((n_frames, len(ordered_ids)), dtype="<f4")
@@ -289,6 +291,7 @@ def pack_animation(anim_raw: dict, unit_order: list, n_frames: int, fps: float, 
                 muzzle_dir[fi, col] = np.asarray(urow["muzzle"]["dir"], dtype=np.float32)
             visible[fi, col] = 1 if urow["visible"] else 0
             wreck[fi, col] = 1 if urow["wreck"] else 0
+            figures[fi, col, :len(urow["figures"])] = urow["figures"]
             if urow.get("belts"):
                 belts[fi, col, :, :len(urow["belts"][0])] = urow["belts"]
             speed_env[fi, col] = float(urow["speedEnv"])
@@ -305,6 +308,7 @@ def pack_animation(anim_raw: dict, unit_order: list, n_frames: int, fps: float, 
             "visible": visible,
             "wreck": wreck,
             "speed_env": speed_env,
+            "figures": figures,
             "belts": belts,
             "yaw": yaw,
             "in_move_info": in_move_info,
@@ -472,6 +476,7 @@ def main() -> int:
     scene1, scene2 = geometry_hash(1), geometry_hash(2)
     det_ok = (scene1 == scene2 and state_hash_1 == state_hash_2 and
               steps_hash_1 == steps_hash_2 and anim_hash_1 == anim_hash_2 and
+              np.array_equal(pack1["npz"]["figures"], pack2["npz"]["figures"]) and
               np.array_equal(pack1["npz"]["belts"], pack2["npz"]["belts"]) and
               r1["record"]["observations"] == r2["record"]["observations"])
 

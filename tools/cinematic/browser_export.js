@@ -210,20 +210,24 @@
       if (!imported) drive.gear?.forEach((mesh,i) => addPivot(mesh,"runningGear"+i));
       addPivot(drive.mesh, "shoe");
     }
-    if (method === "leg" && rig.soldiers) {
-      for (const leg of rig.soldiers.flatMap((s) => [s.leftLeg, s.rightLeg])) {
-        if (leg) {
-          if (leg.straight) leg.straight.visible = true;
-          if (leg.flex) leg.flex.visible = false;
-        }
+    // Templates are shared by full and understrength squads. Keep both
+    // leg variants, then select one per soldier and frame during playback.
+    const toggled = new Set();
+    rig.soldiers.forEach((man, i) => {
+      const prefix = "s"+i+"_";
+      toggled.add(man.group);
+      addPivot(man.group,prefix+"stance");
+      for (const part of ["upper","head","leftArm","rightArm","rifle"])
+        addPivot(man[part],prefix+part);
+      for (const side of ["leftLeg","rightLeg"]) {
+        const leg=man[side];
+        toggled.add(leg.straight);
+        toggled.add(leg.flex);
+        addPivot(leg,prefix+side);
+        for (const key of ["top","calf","boot"])
+          addPivot(leg.joints[key],prefix+side+"_"+key);
       }
-      rig.soldiers.forEach((s, i) => {
-        if (s.upper) addPivot(s.upper, `s${i}_upper`);
-        if (s.leftLeg) addPivot(s.leftLeg, `s${i}_lleg`);
-        if (s.rightLeg) addPivot(s.rightLeg, `s${i}_rleg`);
-        if (s.rifle) addPivot(s.rifle, `s${i}_rifle`);
-      });
-    }
+    });
 
     // Compute parent pivot slot for each selected node (nearest selected ancestor).
     const pivots = selected.map(({ node, label }) => {
@@ -251,7 +255,7 @@
       let anc = mesh;
       let visibleUp = true;
       while (anc && anc !== u.body) {
-        if (!anc.visible) { visibleUp = false; break; }
+        if (!anc.visible && !toggled.has(anc)) { visibleUp = false; break; }
         anc = anc.parent;
       }
       if (!isDetailPart && !visibleUp) return;
@@ -725,6 +729,7 @@
             rootPos: [wp.x, wp.y, wp.z],
             muzzle: mi,
             pivots,
+            figures: u.rig.soldiers.map(m => !m.group.visible ? 0 : m.leftLeg.flex.visible ? 2 : 1),
             belts: u.rig.tracks?.travel.map((t, side)=>[t,...u.rig.tracks.springs[side]]),
             speedEnv: c.unitMoveInfo.get(id) ? c.unitMoveInfo.get(id).speedEnv : 0,
             inMoveInfo: c.unitMoveInfo.has(id),

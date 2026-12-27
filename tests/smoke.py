@@ -114,6 +114,14 @@ def check_landscape(ev):
       const kits=new Map();
       for(const [id,{rig}] of v.unitVisuals){
         const type=engine.getUnit(id).archetype;
+        const unit=engine.getUnit(id);
+        if(unit.cls==="infantry"){
+          const active=rig.soldiers.filter(m=>m.active && m.group.visible);
+          if(active.length!==unit.strength || rig.muzzles.length!==unit.strength ||
+             rig.soldiers.some(m=>m.group.visible!==m.active))throw Error("Squad roster "+id);
+          if(active.some(m=>![m.leftLeg,m.head,m.upper,m.rifle].every(part=>
+             part.matrixWorld.elements.every(Number.isFinite))))throw Error("Infantry transform "+id);
+        }
         if(!profiles[type]) continue;
         const [length,width,overall]=profiles[type];
         const hull=rig.suspension.children.find(o=>o.isMesh).geometry;

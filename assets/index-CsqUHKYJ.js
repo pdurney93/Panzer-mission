@@ -1,3 +1,4 @@
+import { formation, figure, squadRoster } from "../field/squad.js";
 import { wolverineTurret, wolverineHull } from "../field/equipment.js";
 import { sightMap, sampleSight, reviewSight } from "../field/sight.js";
 import { reviewClock, stepAt } from "../field/replayClock.js";
@@ -48738,63 +48739,6 @@ function dy(n, e) {
     o
   );
 }
-function qM(n) {
-  const e = n === "axis" ? 4014650 : 3687472,
-    t = n === "axis" ? 4540994 : 4016178;
-  return mc([
-    {
-      geo: new Xr(0.085, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      color: e,
-      x: 0.28,
-      y: 0.015,
-      z: 0.18,
-      rx: 0.4,
-      rz: 0.3,
-    },
-    {
-      geo: new Li(0.15, 0.07, 0.11),
-      color: t,
-      x: -0.3,
-      y: 0.035,
-      z: 0.22,
-      ry: 0.7,
-      rz: 0.12,
-    },
-    {
-      geo: new Li(0.14, 0.06, 0.1),
-      color: 3879464,
-      x: 0.14,
-      y: 0.03,
-      z: -0.32,
-      ry: -0.5,
-    },
-    {
-      geo: new Li(0.035, 0.03, 0.36),
-      color: 4864038,
-      x: -0.12,
-      y: 0.018,
-      z: -0.18,
-      ry: 0.9,
-    },
-    {
-      geo: new wn(0.01, 0.01, 0.32, 5),
-      color: 3817020,
-      x: 0.06,
-      y: 0.02,
-      z: -0.05,
-      rx: Math.PI / 2,
-      ry: 0.9,
-    },
-    {
-      geo: new wn(0.075, 0.075, 0.05, 8),
-      color: e,
-      x: -0.24,
-      y: 0.028,
-      z: -0.3,
-      rx: 1.3,
-    },
-  ]);
-}
 function Tc(n) {
   return n === "axis"
     ? {
@@ -49838,20 +49782,21 @@ function $M(n, e) {
     }
   );
 }
-function xL(n, e) {
-  const t = Tc(n),
-    i = new xt(),
-    r = new xt();
-  ((r.position.y = 0.012), i.add(r));
-  const o = [],
-    l = [],
-    u = [
-      [-0.29, 0.26, 0.18],
-      [0.22, 0.35, -0.16],
-      [-0.19, -0.36, 0.12],
-      [0.39, -0.14, -0.28],
-    ];
-  for (const [h, p, d] of u) {
+function xL(n, e, templates, count) {
+  const t = Tc(n), i = new xt(), r = new xt();
+  r.position.y = 0.012;
+  i.add(r);
+  const o = [], l = [];
+  for (const [h,p,d] of formation.slice(0,count)) {
+    const variant=o.length===0 ? 0 : 1+(o.length-1)%4;
+    const key=n+variant;
+    if (templates.has(key)) {
+      const man=figure(templates.get(key).clone(),h,p,d);
+      r.add(man.group);
+      o.push(man);
+      l.push(man.muzzle);
+      continue;
+    }
     const m = new xt();
     (m.position.set(h, 0, p), (m.rotation.y = d), r.add(m));
     const g = new xt();
@@ -49866,7 +49811,7 @@ function xL(n, e) {
         thigh,
         t,
         A === g ? 1 : -1,
-        o.length,
+        variant,
         shin,
         shoe,
       );
@@ -49882,7 +49827,7 @@ function xL(n, e) {
         boot = shoe.buildInto(A.flex, e);
       calf.geometry.translate(0, -knee[1], -knee[2]);
       boot.geometry.translate(0, -ankle[1], -ankle[2]);
-      A.joints = { top, calf, boot, knee, ankle };
+      A.userData.bind = {knee, ankle};
       m.add(A);
     }
     const b = new xt(),
@@ -49891,7 +49836,14 @@ function xL(n, e) {
     b.rotation.y = o.length % 2 ? 0.04 : -0.09;
     ((b.position.y = _), m.add(b));
     const w = new Bi();
-    (field.infantry(w, t, n === "axis", o.length), w.buildInto(b, e));
+    const head=new Bi(), right=new Bi(), left=new Bi();
+    field.infantry(w,t,n==="axis",variant,head,right,left);
+    w.buildInto(b,e);
+    for (const [parts,x,y,z] of [[head,.016,.22,.073],[right,.078,.179,.032],[left,-.075,.181,.034]]) {
+      const joint=parts.buildInto(b,e);
+      joint.geometry.translate(-x,-y,-z);
+      joint.position.set(x,y,z);
+    }
     const S = new xt();
     S.position.set(0.042, 0.198, 0.175);
     b.add(S);
@@ -49899,20 +49851,11 @@ function xL(n, e) {
     field.rifle(E, t, n === "axis");
     E.buildInto(S, e);
     const T = new pi();
-    (T.position.set(0, 0.012, 0.3),
-      S.add(T),
-      l.push(T),
-      o.push({
-        group: m,
-        leftLeg: g,
-        rightLeg: v,
-        upper: b,
-        upperRestY: _,
-        rifle: S,
-        rifleRestZ: 0.175,
-        muzzle: T,
-        baseYaw: d,
-      }));
+    T.position.set(0,.012,.3);
+    S.add(T);
+    l.push(T);
+    o.push(figure(m,h,p,d));
+    templates.set(key,m);
   }
   return {
     body: i,
@@ -49933,7 +49876,7 @@ function xL(n, e) {
     barrelLength: 0.3,
   };
 }
-function bL(n, e, t) {
+function bL(n, e, t, templates) {
   switch (n.archetype) {
     case "sherman":
       return WM(e, t);
@@ -49957,7 +49900,7 @@ function bL(n, e, t) {
       return $M(e, t);
     default:
       return n.cls === "infantry"
-        ? xL(e, t)
+        ? xL(e, t, templates, n.maxStrength)
         : n.cls === "antiTank"
           ? $M(e, t)
           : n.cls === "recon"
@@ -50671,9 +50614,8 @@ class k1 {
     const l = this.geometry(new Li(0.3, 0.05, 0.34)),
       u = new bi({ color: new bt(1.7, 0.45, 0.08) });
     this.sharedMaterials.push(u);
-    const h = this.geometry(qM("allies")),
-      p = this.geometry(qM("axis")),
-      d = this.material({ vertexColors: !0, roughness: 0.94 });
+    this.squads=squadRoster(this);
+    const templates=new Map();
     for (const m of e.state.units) {
       const g = new xt(),
         v =
@@ -50682,7 +50624,7 @@ class k1 {
             : this.faction === "axis"
               ? "allies"
               : "axis",
-        b = bL(m, v, m.cls === "infantry" ? uniform : i),
+        b = bL(m, v, m.cls === "infantry" ? uniform : i, templates),
         _ =
           this.hybridRules || m.facing !== void 0
             ? Ur(ws(m))
@@ -50714,12 +50656,6 @@ class k1 {
       ((T.position.y = 0.009), (T.renderOrder = 1), g.add(T));
       const A = new Tt(l, u);
       (A.position.set(0, 0.56, -0.14), (A.visible = !1), g.add(A));
-      let D = null;
-      if (m.cls === "infantry") {
-        D = new xt();
-        const W = new Tt(v === "axis" ? p : h, d);
-        ((W.castShadow = !0), D.add(W), (D.visible = !1), g.add(D));
-      }
       const { canvas: N, texture: U } = QM(() => {}),
         O = new pf(new Wf({ map: U, transparent: !0, depthTest: !1 }));
       (O.scale.set(1.68, 0.74, 1),
@@ -50752,10 +50688,12 @@ class k1 {
         baseDisc: E,
         meshEntries: L,
         emberMesh: A,
-        gearGroup: D,
+        lastStrength: m.strength,
+        unitId: m.id,
         wreckApplied: !1,
         contactShadow: T,
       };
+      this.squads.pose(V,m,this.elapsed);
       (this.unitVisuals.set(m.id, V),
         this.drawUnitLabel(m, V),
         m.strength <= 0 && this.setVisualWreckState(V, !0, m));
@@ -50779,10 +50717,11 @@ class k1 {
     e.recoilSlide && (e.recoilSlide.position.z = 0);
     for (const t of e.soldiers) {
       for (const leg of [t.leftLeg, t.rightLeg]) {
+        leg.rotation.y = 0;
         leg.flex.visible = false;
         leg.straight.visible = true;
       }
-      ((t.upper.rotation.x = 0.055 + 0.018 * e.soldiers.indexOf(t)),
+      ((t.upper.rotation.x = 0.055 + 0.018 * (e.soldiers.indexOf(t)%4)),
         (t.upper.rotation.y = e.soldiers.indexOf(t) % 2 ? 0.04 : -0.09),
         (t.leftLeg.rotation.x = 0),
         (t.rightLeg.rotation.x = 0),
@@ -50792,6 +50731,12 @@ class k1 {
     }
   }
   setVisualWreckState(e, t, i) {
+    if (e.rig.soldiers.length) {
+      e.wreckApplied=t;
+      e.emberMesh.visible=false;
+      e.baseDisc.visible=e.contactShadow.visible=!t;
+      return;
+    }
     if (e.wreckApplied !== t)
       if (((e.wreckApplied = t), t)) {
         const r = this.wreckMaterial;
@@ -50804,9 +50749,6 @@ class k1 {
           (e.contactShadow.visible = (i?.cls ?? "") !== "infantry"),
           (e.liveAimTimer = 0),
           (e.liveRecoilTime = -1),
-          i?.cls === "infantry" &&
-            ((e.rig.body.visible = !1),
-            e.gearGroup && (e.gearGroup.visible = !0)),
           i && this.applyWreckPose(e, i));
       } else {
         for (const r of e.meshEntries) r.mesh.material = r.material;
@@ -50817,7 +50759,6 @@ class k1 {
           (e.baseDisc.visible = !0),
           (e.contactShadow.visible = !0),
           (e.rig.body.visible = !0),
-          e.gearGroup && (e.gearGroup.visible = !1),
           this.resetRigPose(e.rig),
           (e.body.rotation.y = e.restYaw));
       }
@@ -50826,8 +50767,8 @@ class k1 {
     this.resetRigPose(e.rig);
     const i = wt(t.id, 3, 701) - 0.5,
       r = wt(t.id, 7, 709) - 0.5;
-    if (((e.body.rotation.y = e.restYaw + i * 0.6), t.cls === "infantry"))
-      return;
+    if (t.cls === "infantry") return;
+    e.body.rotation.y = e.restYaw + i * 0.6;
     const o = e.rig,
       l = t.id % 3;
     if (o.turret) {
@@ -51305,6 +51246,10 @@ class k1 {
         v =
           this.animations.some((_) => _.unitId === d.id) ||
           this.pendingVisuals.some((_) => _.unitId === d.id);
+      if (m.rig.soldiers.length) {
+        this.squads.live(d,m);
+        this.squads.pose(m,d,this.elapsed);
+      }
       this.setVisualWreckState(m, g, d);
       const b = g
         ? r || d.side === 0 || o.has(lt(d.q, d.r)) || v
@@ -51562,6 +51507,7 @@ class k1 {
           d = h !== void 0 ? (i.get(h) ?? 0) : 0,
           m = p !== void 0 ? (i.get(p) ?? 0) : 0,
           g = Math.max(d, m);
+        this.squads.strike(u,this.worldForKey(u.to,t),g);
         (l(g, h, () => this.playLiveStrike(u, t)),
           h !== void 0 && i.set(h, g + 0.6),
           p !== void 0 && i.set(p, Math.max(m, g + 0.35)));
@@ -51633,7 +51579,7 @@ class k1 {
             w = o.clone().add(new B((b - 1) * 0.22, 0, (b % 2) * 0.16));
           (this.spawnProjectile(_, w, 0.45, 0.2), this.spawnTracer(_, w, 0.3));
         }
-      else
+      else if (v.length)
         (this.spawnTracer(d, o, e.support ? 0.5 : 0.34),
           this.spawnProjectile(
             v[0] ?? d,
@@ -52265,7 +52211,7 @@ class k1 {
         ? this.emitMuzzleSmoke(u.x, u.y, u.z, e - u.start, u.seed)
         : this.emitExplosionCloud(u.x, u.y, u.z, e - u.start, u.scale, u.seed);
     for (const u of t.state.units) {
-      if (u.strength > 0) continue;
+      if (u.strength > 0 || u.cls==="infantry") continue;
       const h = lt(u.q, u.r);
       if (!o && u.side !== 0 && !i.has(h)) continue;
       const p = t.getTileAt(u.q, u.r);
@@ -52354,7 +52300,7 @@ class k1 {
       const l = t.unitDeathTime.get(i) ?? 1 / 0;
       const smokeStart = this.smokeLayer.count,
         fireStart = this.fireLayer.count;
-      if (r.wreckApplied && e >= l) {
+      if (r.wreckApplied && e >= l && o.cls!=="infantry") {
         const u = t.currentPositions.get(i) ?? r.root.position;
         (this.scorchLayer.push(
           u.x,
@@ -52726,7 +52672,8 @@ class k1 {
           v = d !== void 0 ? o.get(`${h.pulse ?? -1}:${d}`) : void 0;
         l.push({
           kind: "destroyed",
-          start: v !== void 0 ? v - 0.01 : p.start,
+          // Never remove the last rifleman before the lethal hit.
+          start: v === void 0 ? p.start : t.getUnit(d)?.cls === "infantry" ? v : v - .01,
           duration: 1,
           event: h,
           path: [g, g.clone()],
@@ -52870,6 +52817,7 @@ class k1 {
       this.clearAnimations(),
       this.setWeather(e.weather),
       this.precomputeCinemaTimelines(this.cinema, t),
+      this.squads.record(e,timeline.steps,this.cinema),
       this.buildCinemaEffects(t),
       (this.cinema.film = e.wego ? planFilm(this.cinema) : null),
       (this.cinema.directed = !!this.cinema.film),
@@ -53043,6 +52991,10 @@ class k1 {
     const frame = t.film ? sampleFilm(t.film, clock) : null;
     const i = frame?.time ?? stepAt(t.reviewClock, clock);
     this.applyCinemaPosesAndRigs(i);
+    for (const [id,unit] of t.runtimeUnits) {
+      const v=this.unitVisuals.get(id);
+      if(v?.rig.soldiers.length)this.squads.pose(v,unit,i,t);
+    }
     // Animate before capture too. The offline sampler can seek without drawing.
     for (const [id, u] of this.unitVisuals) {
       if (!u.rig.tracks) continue;
@@ -53755,6 +53707,8 @@ class k1 {
         const d = u.start + h,
           m = u.start + u.impact;
         this.applyCinemaPosesAndRigs(d);
+        const firing=t.runtimeUnits.get(p);
+        if(firing?.cls==="infantry")this.squads.pose(this.unitVisuals.get(p),firing,d,t);
         const g = p !== void 0 ? this.unitVisuals.get(p) : void 0,
           v = p !== void 0 ? t.runtimeUnits.get(p) : void 0,
           b = u.event.to
@@ -53764,7 +53718,8 @@ class k1 {
         if (u.event.sourceVisible !== !1) {
           const w =
               g && g.root.visible
-                ? g.rig.muzzles.map((E) => E.getWorldPosition(new B()))
+                ? (g.rig.soldiers.length ? g.rig.soldiers.slice(0,v.strength).map(man=>man.muzzle) : g.rig.muzzles)
+                  .map((E) => E.getWorldPosition(new B()))
                 : [u.path[0].clone().add(new B(0, 0.8 * t.modelScale, 0))],
             S = b.clone().add(new B(0, 0.52 * t.modelScale, 0));
           for (const E of w.slice(0, 4))
@@ -54315,7 +54270,10 @@ class k1 {
       for (const u of this.unitVisuals.values())
         u.root.scale.setScalar(fieldScale);
     for (const u of this.unitVisuals.values()) {
-      if (!this.cinema) showArmour(u);
+      if (!this.cinema) {
+        showArmour(u);
+        if(u.rig.soldiers.length)this.squads.pose(u,this.engineRef.getUnit(u.unitId),this.elapsed);
+      }
       for (const seat of u.rig.gunCrew ?? []) {
         seat.original.visible = false;
         seat.detail.visible = !u.wreckApplied;
@@ -54886,7 +54844,7 @@ function NL(n) {
     Array.isArray(e.preMissionCore)
   );
 }
-function UL(n, e, t, orders) {
+function UL(n, e, t, orders, fallen) {
   try {
     const i = {
       version: 1,
@@ -54894,6 +54852,7 @@ function UL(n, e, t, orders) {
       automatic: e,
       state: structuredClone(n.state),
       orders: Array.from(orders.values()),
+      fallen,
       ...(t ? { campaign: structuredClone(t) } : {}),
     };
     return (localStorage.setItem(UE, JSON.stringify(i)), !0);
@@ -65343,6 +65302,7 @@ class c8 {
       (this.aiIndex = 0),
       this.input.releaseKeys(),
       this.view.rebuildBattlefield(this.engine));
+    this.view.squads.restore(e.fallen);
     const t =
       this.selectedId !== null ? this.engine.getUnit(this.selectedId) : void 0;
     return (
@@ -65530,7 +65490,7 @@ class c8 {
       this.refreshView());
   }
   persistSave(e) {
-    const t = UL(this.engine, e, this.campaignSession, this.wegoOrders);
+    const t = UL(this.engine, e, this.campaignSession, this.wegoOrders, this.view.squads.save());
     return (
       t && ((this.hasSaved = !0), (this.savedAt = new Date().toISOString())),
       t
@@ -65956,7 +65916,9 @@ class c8 {
       },
       ++this.clipCounter,
     );
-    this.view.ruts.record(m,this.view.cinemaTimeline(m,this.engine).steps);
+    const steps=this.view.cinemaTimeline(m,this.engine).steps;
+    this.view.ruts.record(m,steps);
+    this.view.squads.record(m,steps);
     if (((this.lastTurnReview = m), this.selectedId !== null)) {
       const _ = this.engine.getUnit(this.selectedId);
       (!_ || _.strength <= 0 || _.side !== 0) &&

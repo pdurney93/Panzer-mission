@@ -207,11 +207,11 @@ def run(page, url, output, work):
             });
         };
         const hit=strike.s.start+strike.s.impact;
-        const start=pose(sec(hit-.03)), down=pose(sec(hit+.34));
+        const start=pose(sec(hit-.03)), down=pose(sec(hit)+.34);
         if(!down.every((p,i)=>p[0]<start[i][0]-.08)) throw Error("No infantry reaction");
         v.updateCinema(0);
         if(soldiers.some(m=>m.leftLeg.flex.visible)) throw Error("Lingering close-up rig");
-        return JSON.stringify(pose(sec(hit+.34)))===JSON.stringify(down);
+        return JSON.stringify(pose(sec(hit)+.34))===JSON.stringify(down);
     }""")
     print("PASS  Infantry cover, planted feet and pose reset", flush=True)
     # Revisit a gunner after a cut to the squad and a trip to the overview.
@@ -330,9 +330,76 @@ def run(page, url, output, work):
     }""")
     print("PASS  Stable geometry and materials across six zooms",flush=True)
     check_damage(ev)
+    check_squads(ev)
     check_range(ev)
     assert not errors, errors
     print("PASS  Touch scrub, view switch, skip and unchanged battle state", flush=True)
+
+
+def check_squads(ev):
+    ev("""async()=>{
+        const {secondsAt}=await import("./field/replayClock.js");
+        dbg.autoPlotWegoPlayer();
+        if(!dbg.executeWego(true).ok)throw Error("Third turn");
+        const saved=JSON.stringify(dbg.getState());
+        const id=8;
+        const visual=v.unitVisuals.get(id);
+        const men=visual.rig.soldiers;
+        const check=n=>{
+          if(men.filter(m=>m.active).length!==n || visual.rig.muzzles.length!==n ||
+             men.some(m=>!m.group.visible || !m.head.matrixWorld.elements.every(Number.isFinite)))
+            throw Error("Wrong squad count or invalid joints at "+n);
+        };
+        check(1);
+        dbg.watchTurnReview();
+        const review=v.cinema;
+        const hits=review.steps.filter(s=>s.event?.targetId===id && s.event.casualties>0);
+        const [first,second]=hits.map(s=>secondsAt(review.reviewClock,s.start+s.impact));
+        const pose=(t,n)=>{
+          v.updateCinema(t);
+          check(n);
+          const u=review.runtimeUnits.get(id);
+          if(u.strength!==n)throw Error("Incorrect combat strength");
+          return men.map(m=>m.head.getWorldPosition(v.camera.position.clone()));
+        };
+        pose(first-.01,10);
+        const middle=pose(first+.44,5);
+        const after=pose(first+1.5,5);
+        const other=pose(second-.01,5);
+        const close=pose(second+1.5,1);
+        const end=pose(second+5,1);
+        if(after[9].distanceTo(middle[9])<.008 ||
+           after[9].distanceTo(other[9])>1e-6 ||
+           after[0].distanceTo(other[0])<.5 ||
+           close[1].distanceTo(end[1])>1e-6 ||
+           end[1].distanceTo(end[9])<.5)throw Error("Lost a fallen soldier during retreat");
+        for(let j=1;j<10;j++) {
+          const clearance=end[j].y-v.filmGround(end[j]);
+          if(clearance<-.005 || clearance>.042)throw Error("Head height "+j+" "+clearance);
+        }
+        pose(first-.01,10);
+        if(pose(first+.44,5).some((p,i)=>p.distanceTo(middle[i])>1e-6))
+          throw Error("Fall changed after rewind");
+        dbg.skipPlayback();
+        check(1);
+        if(saved!==JSON.stringify(dbg.getState()))throw Error("Replay changed casualties");
+        const fallen=JSON.stringify(v.squads.save());
+        game.returnToTitle();
+        if(!game.continueGame())throw Error("Failed to resume");
+        const restored=v.unitVisuals.get(id);
+        if(restored.rig.muzzles.length!==1 || restored.rig.soldiers.filter(m=>m.group.visible).length!==10 ||
+           JSON.stringify(v.squads.save())!==fallen)throw Error("Casualty locations missing on resume");
+        // A final loss keeps dressed figures on the ground, including in a wipeout.
+        const unit=game.engine.getUnit(id);
+        unit.strength=0;
+        game.refreshView();
+        v.squads.pose(restored,unit,v.elapsed+2);
+        if(restored.rig.muzzles.length || !restored.body.visible ||
+           restored.rig.soldiers.some(m=>!m.group.visible || m.active || m.upper.position.y>.13) ||
+           restored.meshEntries.some(({mesh})=>mesh.material===v.wreckMaterial))
+          throw Error("Destroyed infantry replaced with vehicle wreck");
+    }""")
+    print("PASS  Ten to five to one, two retreats, rewind, save recovery and final loss",flush=True)
 
 
 def check_damage(ev):
