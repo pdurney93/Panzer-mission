@@ -41,7 +41,23 @@ In Desktop High, choose Visual style to switch between Natural and Acrylic.
 Both modes generate the terrain and structures locally for every map.
 Mobile starts in Performance. High is available in Preferences.
 
-PLAYING V26
+PLANNING AT SCALE
+-----------------
+On desktop with metric maps, Pause > Preferences > Planning models toggles
+between enlarged counters and physical size. Unit labels remain readable
+at either size. The setting affects the view only. Use Map scale to change
+simulation geometry. Each scale has its own campaigns and saved battle.
+An existing classic game retains its scale until you choose otherwise.
+
+In metric WEGO, Fire support also offers short advance and reverse orders.
+A delayed withdrawal takes priority over other orders. An HE spotting
+round precedes the rest of the salvo. Keep the observer in contact.
+
+After a WEGO turn choose Save map in the replay list to download the
+player-side diagram. Open it in a browser to play or scrub offline. Save
+log writes a JSON report. Keep diagnostic captures on your own machine.
+
+PLAYING V27
 -----------
 Choose Campaigns or Single missions, select a difficulty and pick a turn system.
 In WEGO, plot orders and press Enter to execute both sides together. In

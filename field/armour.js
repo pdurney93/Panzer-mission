@@ -200,6 +200,28 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh, Parts, Ins
     return kits.get(type);
   }
   return (rig, type) => {
+    if(type==="m8" || type==="greyhound222") {
+      // Scout tyres follow the sampled terrain independently of hull recoil.
+      // Always start at bind height so scrubbing never integrates residuals.
+      const rest=rig.wheels.map(w=>w.position.y);
+      const sample=rig.wheels[0].position.clone();
+      rig.tyres=(visual,turn)=>{
+        const suspension=rig.suspension;
+        suspension.updateWorldMatrix(true,false);
+        const up=suspension.matrixWorld.elements[5];
+        const roll=rig.wheels[0].rotation.x;
+        for(const [i,w] of rig.wheels.entries()) {
+          w.position.y=rest[i];
+          if(!view.cinema || visual.wreckApplied || up<.001)continue;
+          sample.copy(w.position).applyMatrix4(suspension.matrixWorld);
+          const offset=(view.filmGround(sample)-sample.y)/up+rig.wheelRadius;
+          w.position.y+=Math.max(-.115*metre,Math.min(.115*metre,offset));
+          w.rotation.x=roll-w.position.x*turn/rig.wheelRadius;
+        }
+        suspension.updateWorldMatrix(false,true);
+      };
+      return;
+    }
     const derivative = type === "m10" || type === "priest";
     const pattern = derivative ? "sherman" : type;
     const asset = stock.get(pattern);
@@ -294,6 +316,7 @@ export function showArmour(unit, turn = 0) {
     for (const piece of rig.detail.proxy) piece.visible = false;
     for (const piece of rig.detail.full) piece.visible = true;
   }
+  if(rig.tyres)rig.tyres(unit,turn);
   const drive = rig.tracks;
   if (!drive) return;
   const distance = rig.wheels[0].rotation.x * rig.wheelRadius / metre;

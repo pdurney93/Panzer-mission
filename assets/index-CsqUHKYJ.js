@@ -53185,7 +53185,7 @@ class k1 {
     }
     // Animate before capture too. The offline sampler can seek without drawing.
     for (const [id, u] of this.unitVisuals) {
-      if (!u.rig.tracks) continue;
+      if (!u.rig.tracks && !u.rig.tyres) continue;
       const base = t.baseUnits.get(id);
       const startYaw = base && (this.hybridRules || base.facing !== undefined)
         ? Ur(ws(base)) : base?.side === 0 ? Math.PI : 0;
@@ -53209,6 +53209,7 @@ class k1 {
       const g = t.currentPositions.get(d);
       if (!g) continue;
       m.label.visible = m.root.visible && !m.wreckApplied;
+      m.label.position.y=m.rig.labelHeight;
       const v = this.camera.position.distanceTo(g),
         b = Math.max(0.8, Math.min(2.1, v * 0.036));
       m.label.scale.set(b / t.modelScale, (b * 0.43) / t.modelScale, 1);
@@ -54484,7 +54485,13 @@ class k1 {
         if(!this.inspecting && this.engineRef.ops) {
           const unit=this.engineRef.getUnit(u.unitId);
           const stacked=this.engineRef.getUnitsAt(unit.q,unit.r).length>1;
-          u.root.scale.setScalar(stacked?.34:1);
+          const physical=metricMap && this.fieldSize;
+          u.root.scale.setScalar(physical ? fieldScale : stacked?.34:1);
+          // Keep the label legible while the hull stays at ground scale.
+          const width=Math.max(.43,Math.min(1.87,this.camera.position.distanceTo(u.root.position)*41/window.innerHeight));
+          const labelWidth=physical ? width/fieldScale : width;
+          u.label.scale.set(labelWidth,labelWidth*.375,1);
+          u.label.position.y=u.rig.labelHeight+(physical ? labelWidth*.20 : 0);
         }
         showArmour(u);
         if(u.rig.soldiers.length)this.squads.pose(u,this.engineRef.getUnit(u.unitId),this.elapsed);
@@ -55053,6 +55060,7 @@ function PL() {
       muted: !!t.muted,
       quality: t.quality === "low" ? "low" : "high",
       acrylic: !handheld && t.acrylic === true,
+      fieldSize: !handheld && t.fieldSize === true,
       autoCinema: t.autoCinema !== !1,
       autoTurnReview: t.autoTurnReview !== !1,
       combatModel: t.combatModel === "classic" ? "classic" : "hybrid",
@@ -64961,6 +64969,7 @@ class c8 {
       (this.engine = new Ir(194504, "standard")),
       (this.view = new k1(e, this.quality)),
       (this.view.acrylic = !!i.acrylic),
+      (this.view.fieldSize = !!i.fieldSize),
       (this.software = this.view.isSoftwareRenderer()) &&
         ((this.quality = "low"), this.view.setQuality("low")),
       this.beginTurnRecording(),
@@ -65749,6 +65758,7 @@ class c8 {
       muted: this.audio.muted,
       quality: this.quality,
       acrylic: this.view.acrylic,
+      fieldSize: this.view.fieldSize,
       autoCinema: this.autoCinema,
       autoTurnReview: this.autoTurnReview,
       combatModel: this.combatModel,
@@ -66682,6 +66692,7 @@ class c8 {
       muted: this.audio.muted,
       quality: this.quality,
       acrylic: this.view.acrylic,
+      fieldSize: this.view.fieldSize,
       showLabels: this.showLabels,
       banner: this.banner,
       hoverHex: this.hoverHex,
@@ -70251,6 +70262,19 @@ function f8() {
                                 children:
                                   t.quality === "high" ? (handheld?"High":"Desktop High") : "Performance",
                               }),
+                            ],
+                          }),
+                          metricMap && !handheld && M.jsxs("button", {
+                            "data-testid":"planning-size",
+                            onClick:()=>{
+                              d.view.fieldSize=!d.view.fieldSize;
+                              d.persistSettings();
+                              d.refreshView();
+                            },
+                            children:[
+                              M.jsx(gg,{size:15}),
+                              M.jsx("span",{children:"Planning models"}),
+                              M.jsx("b",{children:t.fieldSize?"True scale":"Enlarged"}),
                             ],
                           }),
                           !handheld && t.quality === "high" && M.jsxs("button", {

@@ -33,6 +33,14 @@ def exercise(page, url):
     style = page.get_by_text("Visual style", exact=True)
     quality = page.get_by_text("Graphics quality", exact=True)
     assert not ev("!!v.acrylic")
+    scale=page.get_by_test_id("planning-size")
+    scale.click()
+    assert ev("""()=>{
+      v.render();
+      return v.fieldSize && [...v.unitVisuals.values()].every(u=>Math.abs(u.root.scale.x-.24)<1e-6);
+    }""")
+    scale.click()
+    assert ev("!v.fieldSize")
     style.click()
     assert ev("v.acrylic && v.display.samples===4")
     quality.click()
@@ -50,6 +58,17 @@ def exercise(page, url):
         }
         dbg.watchTurnReview();
         const c=v.cinema;
+        const scout=[...v.unitVisuals.values()].find(u=>u.rig.tyres);
+        if(!scout)throw Error("No scout chassis");
+        const roll=t=>{
+            v.updateCinema(t);
+            return scout.rig.wheels.map(w=>[w.position.y,w.rotation.x]);
+        };
+        const before=roll(5);
+        if(before.some(([y,r])=>!Number.isFinite(y+r) || Math.abs(y-.116)>.029))
+            throw Error("Tyre travel");
+        roll(25);
+        if(JSON.stringify(before)!==JSON.stringify(roll(5)))throw Error("Tyre seek drift");
         const steps=c.steps.filter(s=>s.event?.flight>0);
         if(!steps.length)throw Error("No visible direct fire");
         for(const s of steps){
