@@ -1,8 +1,5 @@
 """Exercise optional crew spotting in the shipped browser engine."""
-from smoke import ROOT, LocalHandler, manual_clock
-from functools import partial
-from http.server import ThreadingHTTPServer
-from threading import Thread
+from smoke import ORIGIN, ROOT, chromium_args, disk_origin, manual_clock
 import shutil
 from playwright.sync_api import sync_playwright
 
@@ -80,13 +77,11 @@ def exercise(page, url):
 
 
 if __name__ == "__main__":
-    handler = partial(LocalHandler, directory=str(ROOT))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
-                                     args=["--enable-unsafe-swiftshader"])
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=chromium_args(), timeout=60000)
         try:
-            exercise(browser.new_page(), f"http://127.0.0.1:{server.server_port}/")
+            page = browser.new_page()
+            disk_origin(page)
+            exercise(page, ORIGIN)
         finally:
             browser.close()
-            server.shutdown()

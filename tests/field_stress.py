@@ -5,11 +5,11 @@ import shutil
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
-from smoke import LocalHandler, MISSIONS, ROOT
+from smoke import ORIGIN, MISSIONS, ROOT, chromium_args, disk_origin
 
 
 def expose_engine(route):
-    source = route.fetch().text().replace("this.loop.start(),", "(window.game=this),")
+    source = (ROOT / "assets/index-CsqUHKYJ.js").read_text(encoding="utf-8").replace("this.loop.start(),", "(window.game=this),")
     source += "\nwindow.simAPI={as,U2,Ir};"
     route.fulfill(status=200, body=source, content_type="text/javascript")
 
@@ -18,7 +18,7 @@ SIMULATE = """id=>{
     const {as,U2,Ir}=simAPI;
     const e=game.createEngineForMission(as(id),"standard");
     let turns=0,hits=0,stacks=0;
-    while(e.state.status==="active" && turns<20) {
+    while(e.state.status==="active" && turns<e.state.maxRounds) {
       const phase=e.state.round;
       const obs=e.getAliveUnits(0).find(u=>u.comms);
       const enemy=obs&&e.getVisibleEnemyUnits(0).find(v=>e.spots(obs,v));
@@ -44,19 +44,18 @@ SIMULATE = """id=>{
 
 
 if __name__ == "__main__":
-    handler = partial(LocalHandler, directory=str(ROOT))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=[
-            "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl",
-            "--disable-software-rasterizer"
-        ])
-        page = browser.new_page(viewport={"width": 1280, "height": 720})
-        page.route("**/assets/index-*.js", expose_engine)
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
-        page.wait_for_function("window.simAPI && window.game", timeout=120000)
-        for mission in MISSIONS:
-            result = page.evaluate(SIMULATE, mission)
-            assert result["status"] != "active", (mission, result)
-            print(mission, result, flush=True)
-        browser.close()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=chromium_args(), timeout=60000)
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            disk_origin(page)
+            page.route("**/assets/index-*.js", expose_engine)
+            page.goto(ORIGIN)
+            page.wait_for_function("window.simAPI && window.game", timeout=120000)
+            for mission in MISSIONS:
+                result = page.evaluate(SIMULATE, mission)
+                assert result["status"] != "active", (mission, result)
+                print(mission, result, flush=True)
+            print("FIELD_STRESS_ALL_MISSIONS_PASSED", len(MISSIONS), flush=True)
+        finally:
+            browser.close()
