@@ -44,3 +44,4 @@ jobs:
           playwright install chromium
           python tests/metric_review.py
           python tests/metric_orders.py
+          python tests/map_replay.py

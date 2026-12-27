@@ -3,8 +3,9 @@
 export function playerRecord(clip) {
   if (!clip || clip.kind !== "turn-review") throw TypeError("Expected a turn review");
   const own = new Set(clip.initialUnits.filter(u => u.side === 0).map(u => u.id));
+  const offset = p => p && Number.isFinite(p.x) && Number.isFinite(p.z) ? {x:p.x,z:p.z} : undefined;
   const roster = units => units.filter(u => own.has(u.id)).map(
-    ({id, q, r, strength, facing, archetype}) => ({id, q, r, strength, facing, archetype}));
+    ({id, q, r, strength, facing, archetype, post}) => ({id, q, r, strength, facing, archetype,post:offset(post)}));
   const events = [];
   for (const e of clip.events) {
     const source = own.has(e.unitId), target = own.has(e.targetId);
@@ -15,8 +16,8 @@ export function playerRecord(clip) {
         break;
       case "move":
       case "retreat":
-        if (source || e.observed === true)
-          events.push({...row, unitId:e.unitId, path:[...e.path], moveSeconds:e.moveSeconds});
+        if (source || (e.type === 'move' && e.observed === true))
+          events.push({...row, unitId:e.unitId, path:[...e.path],post:source?offset(e.post):undefined,moveSeconds:e.moveSeconds});
         break;
       case "strike":
         if (!source && !target) break;

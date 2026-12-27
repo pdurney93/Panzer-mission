@@ -1,5 +1,6 @@
 import { motion, distanceAt } from "../field/simulation/motion.js";
 import { metricProfile, switchProfile } from "../field/profile.js";
+import { mapReview } from "../field/share.js";
 import { playerRecord } from "../field/simulation/review.js";
 import { displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
 import { penetration, aimFactor } from "../field/simulation/physics.js";
@@ -70643,6 +70644,18 @@ function f8() {
                                     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
                                   },
                                   children: "Save log",
+                                }),
+                                d.lastTurnReview.wego && M.jsx("button", {
+                                  title:"Save an offline tactical replay of your side",
+                                  onClick:()=>{
+                                    const file=mapReview(d.lastTurnReview,d.engine.state.tiles,Fn);
+                                    const link=document.createElement("a");
+                                    link.download="turn-"+d.lastTurnReview.round+"-map.html";
+                                    link.href=URL.createObjectURL(new Blob([file],{type:"text/html"}));
+                                    link.click();
+                                    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+                                  },
+                                  children:"Save map",
                                 }),
                                 t.canRecordVideo &&
                                   M.jsxs("button", {
