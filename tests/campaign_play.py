@@ -72,7 +72,7 @@ if __name__=="__main__":
         try:
             play(browser.new_page(),f"http://127.0.0.1:{server.server_port}/",
                  Path(os.getenv("IFC_ORDERS",ROOT/"tests"/"campaign_orders")),
-                 os.getenv("IFC_CAMPAIGNS","western-shield").split())
+                 os.getenv("IFC_CAMPAIGNS","western-shield iron-ring").split())
         finally:
             browser.close()
             server.shutdown()

@@ -1,0 +1,12 @@
+[
+  {"orders":[{"unitId":0,"kind":"move","destination":"2,8","path":["6,6","5,6","4,6","3,7","2,8"]},{"unitId":1,"kind":"move","destination":"1,7","path":["3,5","2,6","1,7"]},{"unitId":2,"kind":"move","destination":"11,7","path":["12,5","12,6","11,7"]},{"unitId":3,"kind":"fortify"},{"unitId":4,"kind":"move","destination":"5,7","path":["8,5","7,5","6,6","5,7"]},{"unitId":5,"kind":"attack","targetId":10},{"unitId":6,"kind":"move","destination":"4,4","path":["6,2","5,3","4,4"]},{"unitId":8,"kind":"fortify"},{"unitId":9,"kind":"move","destination":"13,4","path":["13,2","13,3","13,4"]}],"fire":[0,"0,11","he"]},
+  {"orders":[{"unitId":1,"kind":"attack","targetId":10},{"unitId":4,"kind":"move","destination":"4,7","path":["7,5","6,5","5,6","4,7"]},{"unitId":6,"kind":"attack","targetId":10},{"unitId":9,"kind":"attack","targetId":11}],"fire":[0,"3,9","he"]},
+  {"orders":[{"unitId":2,"kind":"attack","targetId":19},{"unitId":4,"kind":"move","destination":"8,6","path":["6,5","7,5","8,5","8,6"]},{"unitId":9,"kind":"attack","targetId":19}],"fire":null},
+  {"orders":[{"unitId":4,"kind":"move","destination":"9,6","path":["7,5","8,5","8,6","9,6"]}],"fire":null},
+  {"orders":[{"unitId":4,"kind":"move","destination":"8,5","path":["8,4","8,5"]}],"fire":null},
+  {"orders":[{"unitId":4,"kind":"move","destination":"6,5","path":["8,5","7,5","6,5"]}],"fire":null},
+  {"orders":[{"unitId":4,"kind":"move","destination":"5,6","path":["7,5","6,5","5,6"]}],"fire":null},
+  {"orders":[{"unitId":3,"kind":"move","destination":"2,5","path":["2,4","2,5"]},{"unitId":4,"kind":"move","destination":"4,6","path":["6,5","5,6","4,6"]},{"unitId":6,"kind":"attack","targetId":17},{"unitId":9,"kind":"move","destination":"11,4","path":["13,3","13,4","12,4","11,4"]}],"fire":null},
+  {"orders":[{"unitId":3,"kind":"move","destination":"3,5","path":["2,5","3,5"]},{"unitId":6,"kind":"attack","targetId":18},{"unitId":9,"kind":"move","destination":"10,5","path":["13,4","12,4","11,4","10,5"]}],"fire":[3,"3,7","he"]},
+  {"orders":[{"unitId":6,"kind":"attack","targetId":16},{"unitId":9,"kind":"move","destination":"10,5","path":["13,4","12,4","11,4","10,5"]}],"fire":null}
+]
