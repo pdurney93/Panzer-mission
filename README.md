@@ -1,14 +1,26 @@
-# Iron Front Command · v24
+# Iron Front Command · v25
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
 
+## Field rules in v25
+
+New operations start with **Field rules** enabled. Untick the option before starting to play with the earlier rules. Existing saves retain their rules.
+
+- Tap an occupied friendly hex in movement range and choose **Move here** or select an occupant. Open ground holds four spaces. Foot units use one, vehicles two. Bridges have two spaces. Wrecks and severe urban damage reduce capacity. WEGO reserves endpoints and rechecks each step as units arrive.
+- Select a unit, open **Fire support**, choose HE or smoke and tap a hex that observer can see. On phones tap the unit name first. A mission uses three shells. Reopen the panel to cancel before execution. One battery mission is allowed per turn. WEGO resolves it after a delay, sequential play at the end of the player turn. Losing the observer's view widens scatter. HE can hit friendly units.
+- Fire support also shows unit specialists, fatigue, stress, available space, fortification limits, wind and damage. Crews can use **Repair** through the resupply action away from adjacent spotted enemies. Each action repairs one component. A squad that rests with a fit medic can treat one wounded soldier.
+- Blasts and tracks change ground conditions. Smoke blocks longer sight lines. Wind carries smoke, fire can spread and rain softens the ground. Infantry use firing positions and sandbags. Direct fire can strike an intervening unit. A bridge can collapse once clear of live units.
+- Turn review adds 24 fps frame stepping, quarter speed and a camera button that cycles through free orbit, ground level, binoculars and follow in directed reviews. **Tactical view** also supports free orbit.
+- The last three operations use Eastern Front tuning. The [portable rules and integration guide](field/simulation/README.md) also include Pacific, Korean War, First World War and American Civil War starting presets. Additional historical scenarios need their own units, equipment and maps.
+- Run `node --test tests/simulation.mjs` for the standalone rules and `python3 tests/field.py` for browser integration. Run `python3 tests/field_stress.py` to compare every turn with its restored save across all six missions. The historical replay fixture runs with the earlier rules to keep the same shot list.
+
 ## Infantry in v24
 
 Each infantry strength point represents one active rifleman. A squad starting at seven fields seven soldiers. A ten-man squad losing three has seven mobile soldiers and three fallen figures. Only active soldiers fire or withdraw. A complete squad loss leaves the figures and dropped rifles at the impact site. Visibility still follows the squad’s fog-of-war rules.
 
-The combat log groups wounded and killed together. The animation treats each loss as out of action and assigns no extra medical result. Knees, hips, shoulders, head and rifle move independently during a fall. Replaying an impact uses the same people and timing. New saves retain fall locations for the current battle. Older saves resume with their recorded strength and no invented casualties.
+The combat log groups wounded and killed together. Field rules track individual outcomes in the squad roster. Knees, hips, shoulders, head and rifle move independently during a fall. Replaying an impact uses the same people and timing. New saves retain fall locations for the current battle. Older saves resume with their recorded strength and no invented casualties.
 
 ## Tracks and battlefield damage in v23
 
@@ -16,7 +28,7 @@ Watch a tracked vehicle in a turn review. The left and right belts travel indepe
 
 A tracked vehicle can push over a tree, flatten a hedge or knock down a fence. Blasts break trees, scorch the ground and damage nearby structures. Roofs open, timbers show through and further damage can reduce a building to rubble. Rewinding the review restores the earlier scenery. Hidden enemy paths leave no telltale tracks.
 
-These effects are visual. Existing terrain, cover, spotting, movement and combat rules still apply. The map keeps recent WEGO tread marks for up to four reviews. Damage history lasts for the active battlefield and is not saved. The browser and Android renderer include these effects in recorded footage. The separate Blender exporter animates the running gear and uses static scenery.
+With Field rules disabled these effects are visual. The map keeps recent WEGO tread marks for up to four reviews. Damage history lasts for the active battlefield and is not saved. The browser and Android renderer include these effects in recorded footage. The separate Blender exporter animates the running gear and uses static scenery.
 
 ## Zoom and playback in v22
 
@@ -126,7 +138,7 @@ The planning map keeps large unit markers. Both turn review modes and inspection
 Execute a turn with automatic review enabled or open **Turn review** after execution. On turns with friendly action, the director follows a unit from the replay log, cuts between simultaneous events and holds on impacts. The film runs locally with synthesized engine, gunfire and impact sounds. No model downloads or API tokens are required.
 
 - Drag the timeline to pause on a frame. Press **Resume** to continue.
-- Switch between **Tactical view** and **Cinematic view** at the same point in the turn. Use the speed button to cycle through 1×, 2×, 4× and 0.5×.
+- Switch between **Tactical view** and **Cinematic view** at the same point in the turn. Use the speed button to cycle through 1×, 2×, 4×, 0.25× and 0.5×.
 - The camera can only follow one engagement at a time. Use the overhead view to inspect simultaneous action elsewhere. Enemy units follow the replay's visibility windows and may disappear when contact is lost.
 - Turns with no eligible subject and sequential reviews keep their previous camera. The shot list and game state are repeatable. Pixel output varies with graphics settings and hardware.
 
@@ -136,7 +148,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v24.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v25.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -176,7 +188,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v24.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v25.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

@@ -28,3 +28,7 @@ Each gzip payload starts with a little-endian uint32 byte length and a padded JS
 The sibling [scenery converter](../scenery.mjs) uses Node.js and meshoptimizer 1.3.0. Copy it to an empty working directory. Install meshoptimizer there and obtain the CC0 1K glTF exports of [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Fern 02](https://polyhaven.com/a/fern_02) and [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01). Place each JSON file at `<asset-id>.gltf` alongside its referenced binary. Run `node scenery.mjs` and copy `grove.bin` to `media/`.
 
 The runtime uses a willow bark material and leaf sprays anchored to the simplified branches. The rock uses the original 1K diffuse JPEG. The fern combines the original diffuse and opacity maps in a 512-pixel WebP.
+
+## Sandbags and rifle
+
+Use the download loop above with `field-kit.txt` in place of `sources.txt`. In that directory install NumPy, trimesh 5.2.6 and Pillow 13.0.0. Run `python3 "$repo/tools/armour/bake_kit.py"` and copy the resulting `kit.js` to `field/`. The script checks each input digest before selecting specific mesh nodes. Geometry positions, indices, linear shader material tags and vertex colours are packed for local use. See [the credit list](../../CREDITS.md) for attribution and changes.

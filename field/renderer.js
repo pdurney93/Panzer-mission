@@ -200,7 +200,7 @@ export function fieldKit({
     const width = Math.ceil(Math.max(...xs) - Math.min(...xs)) + 8,
       depth = Math.ceil(Math.max(...zs) - Math.min(...zs)) + 8;
     v.landscape = ground;
-    v.damage = destruction(v,Vector,Color);
+    v.damage = destruction(v,Vector,Color,axial);
     v.riverTiles = points.filter((p) => !p.land);
     const sample = v.landscape.height;
     v.groundHeight = sample;
@@ -617,6 +617,14 @@ export function fieldKit({
             c: 0xaea799,
           });
           shade(X, Z, s * 1.35, 0.68);
+        }
+      }
+      if(t.hedge) {
+        const a=t.hedge.angle;
+        for(let j=-2;j<=2;j++) {
+          const X=x+Math.sin(a)*.82+Math.cos(a)*j*.19;
+          const Z=z+Math.cos(a)*.82-Math.sin(a)*j*.19;
+          plant(X,Z,.34,false,true);
         }
       }
       if (t.type === "clear" && rnd() < 0.41) {

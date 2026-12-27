@@ -1,0 +1,126 @@
+"""Integrated orders, save, replay and artillery. Run with Python Playwright."""
+from smoke import LocalHandler, ROOT, manual_clock
+from functools import partial
+from http.server import ThreadingHTTPServer
+from threading import Thread
+import shutil
+from playwright.sync_api import sync_playwright
+
+
+def exercise(page, url):
+    errors = []
+    page.on("pageerror", lambda e: errors.append(e.stack))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.route("**/assets/index-*.js", manual_clock)
+    page.set_default_timeout(120000)
+    page.goto(url)
+    page.wait_for_function("window.__IRON_DEBUG__!=null")
+    ev = page.evaluate
+    ev("""()=>{
+      window.dbg=__IRON_DEBUG__; window.v=game.view;
+      dbg.startMission("havel-gate","standard");
+      window.eng=game.engine;
+      game.selectUnit(0); game.update(.02); v.render(); v.camera.updateMatrixWorld();
+      window.copy=()=>eng.constructor.fromSaved(structuredClone(eng.state));
+    }""")
+    def click(key):
+        xy = ev("key=>dbg.screenPosition(key)", key)
+        page.mouse.click(xy["x"], xy["y"])
+
+    click("-2,15")
+    page.get_by_text("Move M8 Greyhound here", exact=True).click()
+    assert ev("game.wegoOrders.get(0).destination==='-2,15'")
+    page.get_by_test_id("support-orders").click()
+    page.get_by_text("Smoke ×3", exact=True).click()
+    click("-2,14")
+    assert ev("eng.state.field.pending.kind==='smoke' && eng.state.field.smoke===2")
+    print("PASS  Shared destination and smoke orders from the map", flush=True)
+    ev("""()=>{
+      const a=copy(),b=copy(), orders=[...game.wegoOrders.values()];
+      const x=a.executeWegoTurn(orders), y=b.executeWegoTurn(orders);
+      if(JSON.stringify(x)!==JSON.stringify(y) || JSON.stringify(a.state)!==JSON.stringify(b.state))
+        throw Error("Save/resume diverged");
+      const both=a.getUnitsAt(-2,15);
+      if(both.length!==2 || both[0].post.x===both[1].post.x)throw Error("Stack failure");
+      if(!a.state.tiles.some(t=>t.smoke) || !x.events.some(ev=>ev.offmap==="smoke"))
+        throw Error("Missing smoke");
+      const reload=eng.constructor.fromSaved(a.state);
+      if(reload.getUnitsAt(-2,15).length!==2 || reload.state.field.pending)
+        throw Error("Invalid save");
+      if(!dbg.executeWego(true).ok) throw Error("Execute failed");
+      dbg.watchTurnReview();
+      const c=v.cinema;
+      const s=c.steps.find(x=>x.event?.offmap==="smoke");
+      if(!s || s.event.sourceVisible) throw Error("Invalid smoke replay");
+      game.seekReview(s.start+s.impact+.1); v.render();
+      game.seekReview(0); game.seekReview(s.start+s.impact+.1); v.render();
+      if(!c.soundCues.some(q=>q.kind==="incoming"))throw Error("Missing incoming sound");
+    }""")
+    for mode in ["free","ground","binocular","follow"]:
+        page.get_by_test_id("replay-lens").click()
+        assert ev("()=>{game.seekReview(1);const c=v.cinema;return c.free?'free':c.lens||'follow'}")==mode
+    page.get_by_title("Next frame",exact=True).click()
+    assert ev("game.playback.paused && Math.abs(game.playback.elapsed-1-1/24)<1e-6")
+    ev("""()=>{
+      dbg.skipPlayback();
+    }""")
+    print("PASS  WEGO stack, save determinism, persistent smoke and rewind",flush=True)
+    ev("""()=>{
+      const e=copy(),o=e.ops,t=e.getTileAt(-2,15);
+      const u=e.getUnit(2),v=e.getUnit(0);
+      const before=u.strength;
+      o.blastAt(t,u.post,[]);
+      if(u.strength>=before || u.team.filter(m=>m.status==="fit").length!==u.strength ||
+         !t.drops?.length)throw Error("Blast casualties");
+      if(o.canEnter(e.getUnit(1),t))throw Error("Overfilled stack");
+      if(o.canEnter(e.getAliveUnits(1)[0],t))throw Error("Enemy stacking");
+      const b=e.state.tiles.find(t=>t.bridge&&!o.units(t).length);
+      const bridgeTest=copy();
+      const deck=bridgeTest.ops.ground.crossings.find(d=>d.key===b.key);
+      const squads=bridgeTest.getAliveUnits(0).filter(a=>a.cls==="infantry").slice(0,2);
+      for(const unit of squads) {
+        Object.assign(unit,{q:b.q,r:b.r});
+        bridgeTest.ops.place(unit);
+        if(Math.abs(unit.post.x*deck.dz-unit.post.z*deck.dx)>.001) throw Error("Off the deck");
+      }
+      if(Math.hypot(squads[1].post.x,squads[1].post.z)<.4)throw Error("Deck overlap");
+      o.damage(b,4);
+      if(e.movementCost(u,b)<20 || o.canEnter(v,b))throw Error("Broken bridge");
+      const town=e.state.tiles.find(t=>t.type==="town");
+      const limit=e.fortLimit(town),cost=e.movementCost(v,town);
+      o.damage(town,3);
+      if(e.fortLimit(town)>=limit || e.movementCost(v,town)<=cost)throw Error("Rubble");
+      v.parts.push("gun");
+      if(e.getAttackRange(v)!==0)throw Error("Gun damage");
+      o.repair(v);
+      if(!e.getAttackRange(v)) throw Error("Gun repair");
+      const re=e.constructor.fromSaved(e.state);
+      if(re.getTile(b.key).damage!==4 || !re.getTile(t.key).drops) throw Error("Damage lost on load");
+      const legacy=structuredClone(eng.state);delete legacy.field;
+      if(e.constructor.fromSaved(legacy).ops)throw Error("Legacy mode lost");
+    }""")
+    print("PASS  Capacity, crew, wrecked crossing, rubble and repair",flush=True)
+    ev("""()=>{
+      game.turnMode="sequential";
+      dbg.startMission("havel-gate","standard");
+      const e=game.engine;
+      if(!e.executeMove(0,"-2,15").ok || e.getUnitsAt(-2,15).length!==2)
+        throw Error("Sequential sharing");
+      if(e.ops.request(2,"-2,15","he")) throw Error("HE request");
+      const save=e.constructor.fromSaved(e.state);
+      const x=e.endPlayerTurn(),y=save.endPlayerTurn();
+      if(JSON.stringify(x)!==JSON.stringify(y) || !x.events.some(m=>m.offmap==="he") ||
+         !x.events.some(m=>m.collateral)) throw Error("Sequential HE");
+      game.view.applyEvents(x.events,e);game.update(.1);v.render();
+    }""")
+    assert not errors, errors
+    print("PASS  Sequential move, HE friendly fire and save continuation",flush=True)
+
+
+if __name__ == "__main__":
+    with ThreadingHTTPServer(("127.0.0.1",0),partial(LocalHandler,directory=str(ROOT))) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever,daemon=True).start()
+        browser=pw.chromium.launch(executable_path=shutil.which("chromium"),args=[
+            "--ignore-gpu-blocklist","--use-gl=angle","--use-angle=gl-egl","--disable-software-rasterizer"])
+        exercise(browser.new_page(viewport={"width":1280,"height":720}),f"http://127.0.0.1:{server.server_port}/")
+        browser.close()

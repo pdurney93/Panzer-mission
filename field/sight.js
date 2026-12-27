@@ -2,33 +2,44 @@
 import { houseSizes, mapGround } from "./landscape.js";
 import { worldMetre } from "./scale.js";
 
-export function sightMap(tiles, world, axial, neighbours, noise) {
+export function sightMap(tiles, world, axial, neighbours, noise, env) {
   const { points, ground } = mapGround(tiles, world, axial, neighbours, noise);
   const centres = new Map(points.map(({ x, z, t }) => [
     t.key, { x, z, y: ground.travel(x, z) },
   ]));
+  const byKey=new Map(tiles.map(t=>[t.key,t]));
   const walls = ground.lots.map(({ x, y, z, rot, s, kind }) => {
     const [width, height, depth] = houseSizes[kind];
     const c = Math.cos(rot), b = Math.sin(rot);
+    const pos=axial(x,z);
     return {
-      x, y, z, top: y + s * height,
+      tile:byKey.get(pos.q+","+pos.r),x, y, z, top: y + s * height,
       axes: [[c, -b, s * width / 2], [b, c, s * depth / 2]],
     };
   });
   // Cache only static geometry. Changes to weather, suppression and fog
   // are evaluated separately every time a crew tries to acquire a target.
   const cache = new Map();
+  let revision=0;
+  function origin(u) {
+    const centre=centres.get(u.q+","+u.r);
+    if(!centre || !u.post || !(u.post.x||u.post.z)) return centre;
+    const x=centre.x+u.post.x,z=centre.z+u.post.z;
+    return {x,z,y:ground.travel(x,z)};
+  }
   return function clear(from, to) {
-    const a = centres.get(from.q + "," + from.r);
-    const b = centres.get(to.q + "," + to.r);
+    if(env && env.revision!==revision) {cache.clear();revision=env.revision;}
+    const a = origin(from);
+    const b = origin(to);
     if (!a || !b) return false;
     const h = (unit) => unit.method === "leg" ? 1.45 : 2.1;
-    const key = [from.q, from.r, h(from), to.q, to.r, h(to)].join("/");
+    const key = [a.x, a.z, h(from), b.x, b.z, h(to)].join("/");
     if (cache.has(key)) return cache.get(key);
     const start = a.y + worldMetre * h(from);
     const dy = b.y + worldMetre * h(to) - start;
     const dx = b.x - a.x, dz = b.z - a.z;
     const blocked = walls.some((wall) => {
+      if(wall.tile?.damage>=3) return false;
       // Clip the sight segment against the actual oriented wall footprint.
       let enter = 0, exit = 1;
       for (const [u, v, radius] of wall.axes) {
@@ -67,7 +78,7 @@ export function sampleSight(engine, pulse) {
     for (const target of units) {
       if (observer.side === target.side) continue;
       if (engine.spots(observer, target)) {
-        reports[observer.side].set(target.id, target.q + "," + target.r);
+        if(observer.comms!==false) reports[observer.side].set(target.id, target.q + "," + target.r);
         seen.push(target.id);
       } else if (engine.hasReport(observer, target)) radio.push(target.id);
     }

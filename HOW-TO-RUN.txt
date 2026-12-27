@@ -1,9 +1,9 @@
-IRON FRONT COMMAND    /    V24    /    OFFLINE EDITION
+IRON FRONT COMMAND    /    V25    /    OFFLINE EDITION
 =======================================================
 
 ANDROID
 -------
-Open Iron-Front-Command-v24.apk to install on Android 9 or newer with a current
+Open Iron-Front-Command-v25.apk to install on Android 9 or newer with a current
 Android System WebView and WebGL2. Play in landscape. No server is required.
 Drag to pan and pinch to zoom. Tap a unit, then a highlighted hex or enemy.
 Tap the unit name at the bottom for more orders, or the eye to inspect.
@@ -12,6 +12,15 @@ Use Continue operation to restore a saved game. Uninstalling erases app saves.
 On a WebView with H.264 encoding, open Film lab during a WEGO review and
 choose Render MP4, then Save MP4. The system picker saves it on your device.
 Transfer the file to a desktop for enhancement.
+
+FIELD RULES
+-----------
+Tap a nearby friendly unit and choose Move here to share its hex. Vehicles
+take two spaces and foot units take one. A normal hex holds four spaces.
+Select an observer, open Fire support and choose HE or Smoke. Tap a visible
+hex. Fire can scatter onto friendly units. Cancel via the same panel before
+execution. Use Repair away from enemy contact to restore one component.
+Turn off Field rules before starting an operation for the earlier rules.
 
 DESKTOP
 -------
@@ -86,7 +95,7 @@ legacy sample clearly marked v10. New replays use the updated renderer.
     * Press Execute turn or Enter to run. Units hold and defend if unplotted.
     * Turn review button re-watches the combined simultaneous replay; Record WebM
       exports a VP9 video file locally. At 1x, movement follows the distance
-      travelled. Tap the speed button for 2x, 4x, half speed and back to 1x.
+      travelled. Tap the speed button for 2x, 4x, quarter speed, half speed and back to 1x.
 - Two selectable systems, two selectable combat models:
     * Turn system: WEGO simultaneous or Sequential PG (classic I-go-you-go) on the
       title screen or Pause -> Preferences -> Turn system (new ops).

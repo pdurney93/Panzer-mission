@@ -50,8 +50,9 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
       material(map, normal),
       sites,
       true,
-      cut,
+      cut || sites===crossings,
     );
+    if(sites===crossings) batch.userData.bridge=true;
     batch.userData.damageStage=stage;
     if(stage) batch.visible=false;
   }

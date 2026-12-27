@@ -12,6 +12,7 @@ export function visibleDrive(clip, units, event, id) {
 }
 
 function blastStrength(e, unit) {
+  if(e.collateral || e.offmap==="smoke")return 0;
   if (e.outcome==="ricochet") return .22;
   if (e.support) return 1.45;
   if (e.sourceVisible===false) return 1;
@@ -34,13 +35,16 @@ export function impactPoint(point, approach, outcome, seed) {
   return p;
 }
 
-export function destruction(view, Vector, Color) {
+export function destruction(view, Vector, Color, axial) {
   const sites=[], records=new Map(), live=[], affected=new Set();
   const axis=new Vector(), rotation=view.dummy.quaternion.clone(), color=new Color();
-  let revision=0, previous="", state=new Map();
+  let revision=0, previous="", state=new Map(), destroyedBridges="";
+  const stages=new Map();
   function register(items,kind) {
     for(const site of items) {
       if(site.y < -.1)continue;
+      const {q,r}=axial(site.x,site.z);
+      site.tileKey=q+","+r;
       site.destructible=kind;
       sites.push(site);
     }
@@ -144,7 +148,8 @@ export function destruction(view, Vector, Color) {
   function update() {
     const c=view.cinema, clip=c?.clip, now=view.elapsed;
     const time=clip ? secondsAt(c.reviewClock,now) : now;
-    const key=[revision,clip?.id,time].join("/");
+    const field=view.engineRef?.state.field;
+    const key=[revision,field?.revision,clip?.id,time].join("/");
     if(key===previous)return;
     previous=key;
     const next=new Map();
@@ -173,7 +178,29 @@ export function destruction(view, Vector, Color) {
         for(const event of log)apply(event,Infinity);
     }
     if(!clip)for(const event of live)apply(event,Math.max(0,now-event.at));
-    let changed=next.size!==state.size;
+    stages.clear();
+    if(clip?.initialTerrain) {
+      for(const t of clip.initialTerrain) stages.set(t.key,t.damage);
+      for(const step of c.steps) if(step.event?.damage && step.start+step.impact<=now)
+        stages.set(step.event.to,step.event.damage);
+    }
+    const level=key=>clip ? stages.get(key) : view.engineRef.getTile(key)?.damage;
+    const closed=view.landscape.crossings.filter(b=>level(b.key)>=4).map(b=>b.key).join("/");
+    if(closed!==destroyedBridges) {view.cutawayKey=null;destroyedBridges=closed;}
+    if(field && (!clip || clip.initialTerrain)) {
+      for(const site of sites) {
+        const damage=level(site.tileKey);
+        if(!damage)continue;
+        if(site.destructible==="house") next.set(site,{stage:damage>=3?2:1});
+        else if(!next.has(site) && damage>=3 &&
+          (site.destructible!=="tree" || Math.sin(site.x*817+site.z*433)>0)) {
+          affected.add(site);
+          apply({site,blast:true,power:1,angle:site.rot},Infinity);
+        }
+      }
+    }
+    let changed=next.size!==state.size || view.lastDamageRevision!==field?.revision;
+    view.lastDamageRevision=field?.revision;
     for(const [site,hit] of next) {
       const old=state.get(site);
       if(!old || old.stage!==hit.stage || old.fall!==hit.fall || old.broken!==hit.broken ||
@@ -183,6 +210,7 @@ export function destruction(view, Vector, Color) {
     state=next;
   }
   function pose(batch,site,j,hidden) {
+    if(batch.userData.bridge) return (view.cinema ? stages.get(site.key) : view.engineRef.getTile(site.key)?.damage)>=4;
     const kind=site.destructible;
     if(!kind)return hidden;
     const hit=state.get(site);

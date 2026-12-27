@@ -65,6 +65,16 @@ export function mixEffects(film, cues) {
     }
   }
   for (const cue of cues) {
+    if(cue.kind==="incoming") {
+      // Descending shell, timed from the impact so seeking preserves sync.
+      const end=Math.min(pcm.length,Math.floor(secondsAt(film.clock,cue.time)*rate));
+      const start=Math.max(0,end-rate);
+      for(let j=start;j<end;j++) {
+        const x=(j-start)/rate;
+        pcm[j]+=.09*x*x*(Math.sin(tau*(1280*x-390*x*x))+.45*noise());
+      }
+      continue;
+    }
     if (!["explosion", "fire"].includes(cue.kind)) continue;
     const t = secondsAt(film.clock, cue.time);
     const fire = cue.kind === "fire";

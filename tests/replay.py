@@ -29,6 +29,9 @@ def run(page, url, output, work):
     ev("""async () => {
         window.dbg=__IRON_DEBUG__;
         window.v=game.view;
+        // Preserve the v24 scripted turn-two infantry hit and turn-three casualties.
+        // tests/field.py exercises the new simulation with its own shot list.
+        game.fieldRules=false;
         dbg.startMission("havel-gate","standard");
         for(let round=1;round<=2;round++){
           dbg.autoPlotWegoPlayer();
@@ -99,7 +102,7 @@ def run(page, url, output, work):
     assert ev("""()=>{
       if(game.clipSummary(c.clip).duration!==c.film.duration ||
          game.playback.duration!==c.film.duration || game.playback.speed!==1)return false;
-      return [2,4,.5,1].every(speed=>{
+      return [2,4,.25,.5,1].every(speed=>{
         game.cyclePlaybackSpeed();
         return game.playback.speed===speed && game.playback.elapsed===0;
       });

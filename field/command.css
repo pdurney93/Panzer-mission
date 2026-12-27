@@ -420,3 +420,20 @@
   height: 17px;
   flex-shrink: 0;
 }
+
+.fire-panel {
+  position:fixed; z-index:150; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(338px,92vw); max-height:86dvh; overflow:auto; padding:16px;
+  display:grid; gap:10px; box-sizing:border-box; border:1px solid #7e9279;
+  border-radius:10px; background:#151f1bf7; box-shadow:0 16px 60px #000a;
+  color:#eaf1e5; font:14px/1.35 system-ui,sans-serif;
+}
+.fire-panel header,.fire-panel div {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fire-panel header {color:#dfc187;text-transform:uppercase;letter-spacing:.1em;font-size:13px}
+.fire-panel p {margin:0;color:#becbbf}
+.fire-panel button {color:#e8f4df;background:#334839;border:1px solid #58735c;min-height:40px;padding:6px 12px;border-radius:6px;cursor:pointer}
+.fire-panel div button {flex:1}
+.fire-panel button:disabled {opacity:.45}
+.fire-panel button:hover:enabled {background:#48604a}
+.fire-panel.aiming {top:8px;transform:translateX(-50%);padding:8px 12px;gap:3px;pointer-events:none}
+.fire-panel.aiming button {pointer-events:auto}

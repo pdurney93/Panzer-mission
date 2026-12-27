@@ -177,6 +177,14 @@ export function squadRoster(view) {
       man.group.visible=active || !!hit;
       if(active) {
         standing(man,i,seconds);
+        const seat=unit.line?.[i];
+        if(seat && (unit.entrenchment>=3 || unit.sheltered) &&
+          !(c?.unitMoveInfo.get(id)?.speedEnv>0) && (c || !view.animations.some(m=>m.unitId===id))) {
+          // Apply cover positions in figure coordinates, preserving the joints.
+          const metre=.06/(.24*visual.body.scale.x);
+          man.group.position.x=seat.x*metre;
+          man.group.position.z=seat.z*metre;
+        }
         if(c || view.inspecting) {
           const pos=man.group.position.clone().applyMatrix4(rig.suspension.matrixWorld);
           man.group.position.y=(view.filmGround(pos)-pos.y)/scale+.012;

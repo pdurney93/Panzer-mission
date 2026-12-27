@@ -7,9 +7,9 @@ from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
-APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v24.apk"
+APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v25.apk"
 HOME = "https://appassets.androidplatform.net/"
-UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/24"
+UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/25"
 
 
 def exercise(page, apk):
@@ -82,6 +82,9 @@ def exercise(page, apk):
     back()
     find(".unit-toggle").tap()
     find(".detail-panel.details-open .order-buttons").wait_for()
+    find("[data-testid=support-orders]").tap()
+    find(".fire-panel").get_by_text("HE ×4", exact=True).tap()
+    find(".fire-panel.aiming").wait_for()
     back()
     find('[aria-label="Inspect unit"]').tap()
     find('[aria-label="Next unit"]').tap()

@@ -1,3 +1,11 @@
+import { penetration, aimFactor } from "../field/simulation/physics.js";
+import { fieldMesh, sandbags } from "../field/defences.js";
+import { Operations, newField } from "../field/operations.js";
+import { openOrders, fieldPick, syncOrders, dismissOrders } from "../field/orders.js";
+function atPost(point,post) {
+  if(post) { point.x+=post.x; point.z+=post.z; }
+  return point;
+}
 import { formation, figure, squadRoster } from "../field/squad.js";
 import { wolverineTurret, wolverineHull } from "../field/equipment.js";
 import { sightMap, sampleSight, reviewSight } from "../field/sight.js";
@@ -17943,9 +17951,7 @@ function OD(n, e, t = 8) {
       : t * 8;
 }
 function LD(n, e) {
-  if (n <= 0 || e <= 0) return 0;
-  const t = n / e;
-  return er(0.5 + (t - 1) * 1.4, 0.03, 0.96);
+  return penetration(n,e);
 }
 const ec = {
     steady: "Steady",
@@ -17990,7 +17996,7 @@ function FD(n) {
   return Math.max(0, n.suppression) + Math.round(e * 4);
 }
 function Gt(n) {
-  return BD(FD(n));
+  return BD(FD(n)+(n.stress||0)+Math.floor((n.fatigue||0)/5));
 }
 function D2(n, e) {
   return n.range;
@@ -17998,7 +18004,7 @@ function D2(n, e) {
 function SS(n) {
   // Reactions have a shorter acquisition window than deliberate shots.
   return Math.min(
-    n.range,
+    n.parts?.includes("gun") ? 0 : n.range,
     n.cls === "tank" || n.cls === "antiTank" ? 3 : n.cls === "recon" ? 2 : 1,
   );
 }
@@ -18017,14 +18023,14 @@ function uo(n, e, t, i, r, o = !1) {
     E = Math.max(1, n.strength - Math.min(n.suppression, n.strength * 0.6)),
     T = Math.max(1, e.strength - Math.min(e.suppression, e.strength * 0.5)),
     A =
-      (d ? n.softAttack : n.hardAttack) *
+      (n.power??1) * (d ? n.softAttack : n.hardAttack) *
       (0.45 + 0.055 * E) *
       Math.max(0.45, 1 - n.suppression / 32) *
       (1 + CD(n.xp) * 0.045),
     N =
       (l.close ? e.closeDefense : e.defense) *
       (0.45 + 0.055 * T) *
-      l.defense *
+      l.defense * (e.cover??1) *
       (1 + e.entrenchment * 0.085),
     U = n.cls === "artillery" ? i : 1,
     O = (A * U) / Math.max(2.2, N),
@@ -18038,7 +18044,7 @@ function uo(n, e, t, i, r, o = !1) {
       (t === "forest" || t === "town") && (Ee -= 0.08),
       v === "flank" ? (Ee += 0.03) : v === "rear" ? (Ee += 0.06) : (Ee -= 0.02),
       e.immobilized && (Ee += 0.08),
-      (Ee *= g),
+      (Ee *= aimFactor(u,n.scatter,p?1.6:1.25) * g * (n.parts?.includes("turret") ? .55 : 1)),
       (P = er(Ee, 0.06, 0.95)));
   }
   let L = 0,
@@ -18363,6 +18369,7 @@ class Ir {
             ? { timeoutDefeatSummary: i.timeoutDefeatSummary }
             : {}),
         }),
+      i?.fieldRules && (this.state.field = newField(i.ruleProfile, i.fieldOverrides)),
       i?.combatModel === "classic" && (this.state.combatModel = "classic"),
       i?.turnMode === "wego" && (this.state.turnMode = "wego"),
       i?.crewSight && i.turnMode === "wego" && i.combatModel !== "classic" &&
@@ -18420,10 +18427,19 @@ class Ir {
   }
   rebuildIndex() {
     this.groundSight = this.state.crewSight
-      ? sightMap(this.state.tiles, Wt, wD, ac, wt)
+      ? sightMap(this.state.tiles, Wt, wD, ac, wt, this.state.field)
       : null;
     this.tileLookup.clear();
     for (const e of this.state.tiles) this.tileLookup.set(e.key, e);
+    this.ops = this.state.field ? new Operations(this, {
+      random:_u, adjacent:ac, distance:ut, world:Wt, radius:Fn, base:Ot, axial:wD, noise:wt
+    }) : null;
+  }
+  getUnitsAt(q,r) {
+    return this.state.units.filter(u=>u.strength>0 && u.q===q && u.r===r);
+  }
+  fortLimit(tile) {
+    return this.ops ? this.ops.limit(tile) : Ot[tile.type].maxEntrenchment;
   }
   invalidateVision() {
     this.visibleCache = [null, null];
@@ -18466,11 +18482,11 @@ class Ir {
     const distance = ut(observer, target);
     if (distance > this.effectiveSpotting(observer)) return false;
     if (distance > 1 && observer.cls !== "recon" &&
-        this.getTileAt(target.q, target.r)?.type === "forest") return false;
+        this.getTileAt(target.q, target.r)?.type === "forest" && !(this.getTileAt(target.q,target.r).damage>=3)) return false;
     return this.lineClear(observer, target);
   }
   hasReport(observer, target) {
-    return this.reports?.[observer.side].get(target.id) === lt(target.q, target.r);
+    return observer.comms!==false && this.reports?.[observer.side].get(target.id) === lt(target.q, target.r);
   }
   acquired(observer, target) {
     if (!this.state.crewSight) return this.canSideSeeUnit(observer.side, target);
@@ -18481,6 +18497,7 @@ class Ir {
       (this.hasReport(observer, target) && this.canSideSeeUnit(observer.side, target));
   }
   lineClear(e, t) {
+    if (this.ops && ut(e,t)>1 && Lf(e,t).some(p=>this.getTileAt(p.q,p.r)?.smoke>0)) return false;
     if (this.groundSight && !this.groundSight(e, t)) return false;
     if (!this.isHybrid) {
       const l = Lf(e, t);
@@ -18496,9 +18513,9 @@ class Ir {
         u &&
         (u.type === "mountain" ||
           ((o +=
-            u.type === "hills" || u.type === "town"
+            u.type === "hills" || (u.type === "town" && !(u.damage>=3))
               ? 2
-              : u.type === "forest"
+              : u.type === "forest" && !(u.damage>=3)
                 ? 1
                 : u.type === "rough"
                   ? 0.5
@@ -18513,6 +18530,7 @@ class Ir {
     return this.lineClear(e, t);
   }
   getAttackRange(e) {
+    if (e.parts?.includes("gun")) return 0;
     return D2(e, this.isHybrid ? "hybrid" : "classic");
   }
   getVisibleHexes(e) {
@@ -18534,7 +18552,7 @@ class Ir {
     if (this.state.crewSight) return this.getAliveUnits(e).some((unit) => this.spots(unit, t));
     if (!this.getVisibleHexes(e).has(lt(t.q, t.r))) return !1;
     const i = this.getTileAt(t.q, t.r);
-    return !i || i.type !== "forest"
+    return !i || i.type !== "forest" || i.damage>=3
       ? !0
       : this.getAliveUnits(e).some((r) => {
           const o = ut(r, t);
@@ -18575,13 +18593,18 @@ class Ir {
   }
   effectiveSpotting(e) {
     const t = ki[this.state.weather ?? "clear"].spottingPenalty;
-    return Math.max(1, e.spotting - t);
+    return Math.max(1, e.spotting - t - (e.parts?.includes("optics") ? 2 : 0));
   }
   movementAllowance(e) {
     const t = ki[this.state.weather ?? "clear"].vehicleMovePenalty;
-    return Math.max(1, e.maxMovement - (e.method === "leg" ? 0 : t));
+    return Math.max(1, e.maxMovement - (e.method === "leg" ? 0 : t)
+      - Math.floor((e.fatigue||0)/4) - (e.parts?.includes("engine")?2:0));
   }
   movementCost(e, t) {
+    const base=this.baseMovementCost(e,t);
+    return this.ops ? this.ops.cost(e,t,base) : base;
+  }
+  baseMovementCost(e,t) {
     if (t.type === "river") return t.bridge ? 1 : 99;
     if (t.road) return 1;
     switch (t.type) {
@@ -18641,6 +18664,7 @@ class Ir {
           const b = this.movementCost(t, v),
             _ = d + b;
           if (b > 20 || _ > l) continue;
+          if (this.ops && !this.ops.canEnter(t,v,true)) continue;
           const w = this.getUnitAt(v.q, v.r);
           (w &&
             w.id !== t.id &&
@@ -18654,7 +18678,7 @@ class Ir {
       if (p === i) continue;
       const d = this.getTile(p),
         m = this.getUnitAt(d.q, d.r);
-      m && m.id !== t.id && delete u[p];
+      if (!this.ops && m && m.id !== t.id) delete u[p];
     }
     return u;
   }
@@ -18716,6 +18740,7 @@ class Ir {
         (this.addLog(T, "combat"), l.push({ type: "notice", text: T }));
         break;
       }
+      if(this.ops && !this.ops.canEnter(i,_)) break;
       const S = this.movementCost(i, _);
       if (i.movementLeft - S < 0) break;
       const E = { q: i.q, r: i.r };
@@ -18725,7 +18750,7 @@ class Ir {
         (i.facing = tp(E, { q: _.q, r: _.r })),
         (i.movementLeft -= S),
         (i.movedThisTurn = !0),
-        (i.entrenchment = Ot[_.type].baseEntrenchment),
+        (i.entrenchment = Ot[_.type].baseEntrenchment), this.ops?.enter(i,_),
         u.push(_.key),
         this.captureAt(i, l),
         this.refreshVision(i.side),
@@ -18768,7 +18793,7 @@ class Ir {
         l.unshift({
           type: "move",
           unitId: i.id,
-          path: u,
+          path: u, post:i.post,
           ...(i.side === 1 ? { observedSegments: h } : {}),
         }),
         (i.side === 0 || this.canSideSeeUnit(0, i)) &&
@@ -18930,9 +18955,9 @@ class Ir {
       t.strength <= 0 ||
       t.side !== this.state.activeSide ||
       t.acted ||
-      (this.isHybrid
+      (!(t.parts?.length || (this.ops && t.immobilized)) && (this.isHybrid
         ? t.ammo >= t.maxAmmo && t.suppression < 4
-        : t.ammo >= t.maxAmmo)
+        : t.ammo >= t.maxAmmo))
       ? !1
       : !this.getVisibleEnemyUnits(t.side).some((i) => ut(i, t) <= 1);
   }
@@ -18945,7 +18970,7 @@ class Ir {
       };
     const t = this.getUnit(e);
     return (
-      (t.ammo = Math.min(t.maxAmmo, t.ammo + Math.ceil(t.maxAmmo * 0.5))),
+      this.ops?.repair(t), (t.ammo = Math.min(t.maxAmmo, t.ammo + Math.ceil(t.maxAmmo * 0.5))),
       (t.suppression = Math.max(0, t.suppression - (this.isHybrid ? 3 : 1))),
       (t.acted = !0),
       (t.movementLeft = 0),
@@ -18979,7 +19004,7 @@ class Ir {
     )
       return !1;
     const i = this.getTileAt(t.q, t.r);
-    return !!i && t.entrenchment < Ot[i.type].maxEntrenchment;
+    return !!i && t.entrenchment < this.fortLimit(i);
   }
   fortify(e) {
     if (!this.canFortify(e))
@@ -18992,7 +19017,7 @@ class Ir {
       i = this.getTileAt(t.q, t.r);
     return (
       (t.entrenchment = Math.min(
-        Ot[i.type].maxEntrenchment,
+        this.fortLimit(i),
         t.entrenchment + 2,
       )),
       (t.suppression = Math.max(0, t.suppression - 2)),
@@ -19024,6 +19049,7 @@ class Ir {
     if (this.state.status !== "active" || i.side !== this.state.activeSide)
       return "Not this unit’s turn";
     if (!this.canSideSeeUnit(i.side, r)) return "Target is not spotted";
+    if(i.parts?.includes("gun")) return "Gun disabled — use Resupply to repair";
     if (i.acted) return "Unit has already attacked or resupplied";
     if (i.ammo <= 0) return "No ammunition — resupply first";
     if (i.cls === "artillery" && i.movedThisTurn)
@@ -19055,7 +19081,7 @@ class Ir {
       .filter(
         (r) =>
           r.id !== e.id &&
-          r.cls === "artillery" &&
+          r.cls === "artillery" && !r.parts?.includes("gun") &&
           r.ammo > 0 &&
           !r.supportUsed &&
           r.suppression < 4,
@@ -19073,14 +19099,14 @@ class Ir {
       u = this.getTileAt(l.q, l.r),
       h = Ot[u.type],
       p =
-        (this.isSoftTarget(t) ? e.softAttack : e.hardAttack) *
+        (e.power??1) * (this.isSoftTarget(t) ? e.softAttack : e.hardAttack) *
         (0.45 + 0.055 * Xd(e)) *
         Math.max(0.45, 1 - e.suppression / 28) *
         (1 + Yl(e) * 0.045),
       m =
         (h.close ? t.closeDefense : t.defense) *
         (0.45 + 0.055 * Xd(t)) *
-        h.defense *
+        h.defense * (t.cover??1) *
         (1 + t.entrenchment * 0.085),
       g =
         e.cls === "artillery"
@@ -19249,6 +19275,10 @@ class Ir {
     );
   }
   applyStrike(e, t, i, r, o) {
+    if(this.ops) return this.ops.strike(e,t,i,r,v=>this.resolveStrike(e,v,i,r,o));
+    return this.resolveStrike(e,t,i,r,o);
+  }
+  resolveStrike(e,t,i,r,o) {
     if (this.isHybrid) return this.applyHybridStrike(e, t, i, r, o);
     const l = { q: e.q, r: e.r },
       u = { q: t.q, r: t.r },
@@ -19478,7 +19508,7 @@ class Ir {
         .map((h) => this.getTileAt(h.q, h.r))
         .filter((h) => !!h)
         .filter(
-          (h) => this.movementCost(e, h) <= 3 && !this.getUnitAt(h.q, h.r),
+          (h) => this.movementCost(e, h) <= 3 && (this.ops ? this.ops.canEnter(e,h) : !this.getUnitAt(h.q, h.r)),
         );
     if (!o.length) return !1;
     const l = (h) => ut(h, t) * 1.4 + Ot[h.type].defense * 2;
@@ -19487,7 +19517,7 @@ class Ir {
     return (
       (e.q = u.q),
       (e.r = u.r),
-      (e.entrenchment = Ot[u.type].baseEntrenchment),
+      (e.entrenchment = Ot[u.type].baseEntrenchment), this.ops?.enter(e,u),
       (e.suppression = Math.max(0, e.suppression - (this.isHybrid ? 3 : 2))),
       (e.movementLeft = 0),
       (e.movedThisTurn = !0),
@@ -19496,7 +19526,7 @@ class Ir {
       i.push({
         type: "retreat",
         unitId: e.id,
-        path: [r, u.key],
+        path: [r, u.key], post:e.post,
         observed: e.side === 0 || this.canSideSeeUnit(0, e),
       }),
       (e.side === 0 || this.canSideSeeUnit(0, e)) &&
@@ -19591,7 +19621,7 @@ class Ir {
       const i = this.getTileAt(t.q, t.r);
       t.movedThisTurn ||
         (t.entrenchment = Math.min(
-          Ot[i.type].maxEntrenchment,
+          this.fortLimit(i),
           t.entrenchment + 1,
         ));
       let r = 2;
@@ -19609,7 +19639,7 @@ class Ir {
         const o = this.getObjectiveByPosition(i.q, i.r);
         (!o || o.owner === e) && (t.ammo = Math.min(t.maxAmmo, t.ammo + 3));
       }
-      ((t.movedThisTurn = !1),
+      (this.ops?.recover(t), (t.movedThisTurn = !1),
         (t.acted = !1),
         (t.supportUsed = !1),
         (t.movementLeft = t.immobilized ? 0 : t.maxMovement));
@@ -19735,15 +19765,16 @@ class Ir {
           for (let T = E; T < m.length; T++)
             ((m[T].pulse = p), (m[T].simTime = d));
         };
+      if(this.ops) { this.ops.pulse(p,m); g(0); if(this.state.status!=="active") {h.push(...m); break;} }
       if (p === 0) {
         for (const E of [...r.values()].sort((T, A) => T.unitId - A.unitId)) {
           const T = this.getUnit(E.unitId);
           if (!(!T || T.strength <= 0)) {
             if (E.kind === "fortify") {
               const A = this.getTileAt(T.q, T.r);
-              T.entrenchment < Ot[A.type].maxEntrenchment &&
+              T.entrenchment < this.fortLimit(A) &&
                 ((T.entrenchment = Math.min(
-                  Ot[A.type].maxEntrenchment,
+                  this.fortLimit(A),
                   T.entrenchment + 2,
                 )),
                 (T.suppression = Math.max(0, T.suppression - 2)),
@@ -19757,7 +19788,7 @@ class Ir {
                   simTime: d,
                 }));
             } else if (E.kind === "resupply")
-              ((T.ammo = Math.min(
+              (this.ops?.repair(T), (T.ammo = Math.min(
                 T.maxAmmo,
                 T.ammo + Math.ceil(T.maxAmmo * 0.5),
               )),
@@ -19804,6 +19835,7 @@ class Ir {
           const A = [];
           for (const U of o.values()) {
             const { unit: O } = U;
+            if (this.ops && (p<this.ops.delay(O) || (O.parts.includes("engine") && p%2))) continue;
             if (U.halted || U.index >= U.path.length || O.strength <= 0)
               continue;
             if (O.immobilized || Gt(O) === "broken") {
@@ -19848,8 +19880,8 @@ class Ir {
             if (P.strength <= 0 || N.has(P.id)) continue;
             const L = O.key,
               V = D.get(L);
-            if (V !== void 0 && V !== P.id) {
-              const Q = this.getUnit(V);
+            if (this.ops ? !this.ops.canEnter(P,O) : V !== void 0 && V !== P.id) {
+              const Q = this.ops ? this.getUnitAt(O.q,O.r) : this.getUnit(V);
               if (Q && Q.side !== P.side) {
                 ((U.halted = !0),
                   (P.side === 0 || this.canSideSeeUnit(0, P)) &&
@@ -19871,7 +19903,7 @@ class Ir {
               (P.facing = tp({ q: Tg(W).q, r: Tg(W).r }, { q: O.q, r: O.r })),
               (P.movementLeft = Math.max(0, P.movementLeft - R)),
               (P.movedThisTurn = !0),
-              (P.entrenchment = Ot[O.type].baseEntrenchment),
+              (P.entrenchment = Ot[O.type].baseEntrenchment), this.ops?.enter(P,O),
               (U.carry = Math.max(0, U.carry - R)),
               (U.index += 1),
               N.add(P.id),
@@ -19940,7 +19972,7 @@ class Ir {
           m.push({
             type: "move",
             unitId: E,
-            path: T,
+            path: T, post:A?.unit.post,
             ...(A?.unit.side === 1 ? { observedSegments: U } : {}),
             pulse: p,
             simTime: d,
@@ -19969,7 +20001,7 @@ class Ir {
             A?.kind === "attack" || A?.targetId !== void 0
               ? 1 + (E.id % 2)
               : 2 + (E.id % 4);
-        if (p < D) continue;
+        if (p < D + (this.ops?.delay(E)??0)) continue;
         let N,
           U = 0;
         if (A?.targetId !== void 0) {
@@ -20109,15 +20141,16 @@ class Ir {
     );
   }
   endPlayerTurn() {
+    const events=[];
     return this.state.status !== "active" || this.state.activeSide !== 0
       ? { ok: !1, reason: "Cannot end turn now", events: [] }
-      : (this.finishSideTurn(0),
+      : (this.ops?.pulse(12,events), this.finishSideTurn(0),
         (this.state.activeSide = 1),
         this.addLog(
           `Turn ${this.state.round}: enemy forces are acting.`,
           "enemy",
         ),
-        { ok: !0, events: [{ type: "notice", text: "Enemy turn" }] });
+        { ok: !0, events: [...events, { type: "notice", text: "Enemy turn" }] });
   }
   endEnemyTurn() {
     return this.state.status !== "active" || this.state.activeSide !== 1
@@ -20186,7 +20219,7 @@ class Ir {
             );
     }
     if (this.state.status === "active") {
-      ((this.state.round += 1),
+      (this.ops?.advance(), (this.state.round += 1),
         this.setWeather(T2(this.state.round, this.state.weatherSchedule)));
       for (const e of this.getAliveUnits())
         (delete e.reactionUsed,
@@ -20196,7 +20229,7 @@ class Ir {
       ((this.state.activeSide = 0),
         this.refreshVision(0),
         this.addLog(
-          `Turn ${this.state.round} — your orders. Artillery support is available again.`,
+          `Turn ${this.state.round} — your orders.`,
           "info",
         ));
     }
@@ -47429,7 +47462,7 @@ function hy(n) {
       i = n.support ? 0.62 : 0.5;
     // Each pulse resolves movement before fire. Give the rigs time to reach
     // the firing hex before sampling the barrel and target positions.
-    return { start: e + 0.46, duration: i + 0.62, muzzleAt: t, impact: i };
+    return { start: e + 0.46 + (n.roundIndex||0)*.31, duration: i + 0.62, muzzleAt: t, impact: i };
   }
   if (n.type === "move") {
     const t = Math.max(1, (n.path?.length ?? 2) - 1),
@@ -49847,9 +49880,15 @@ function xL(n, e, templates, count) {
     const S = new xt();
     S.position.set(0.042, 0.198, 0.175);
     b.add(S);
-    const E = new Bi();
-    field.rifle(E, t, n === "axis");
-    E.buildInto(S, e);
+    if(n==="axis") {
+      const E = new Bi();
+      field.rifle(E,t,true);
+      E.buildInto(S,e);
+    } else {
+      const rifle=new Tt(fieldMesh("garand",vi,an),e);
+      rifle.castShadow=rifle.receiveShadow=true;
+      S.add(rifle);
+    }
     const T = new pi();
     T.position.set(0,.012,.3);
     S.add(T);
@@ -50393,6 +50432,7 @@ class k1 {
       this.buildGroundAndTiles(e),
       this.buildObjectives(e),
       this.buildUnits(e),
+      (this.updateSandbags=sandbags(this,e,vi,an,Tt,u=>Ur(ws(u)))),
       (this.filmParticles = plumeLayer(
         this,
         field.texture(this, "plume.webp", true),
@@ -51262,7 +51302,7 @@ class k1 {
         !v)
       ) {
         const _ = e.getTileAt(d.q, d.r),
-          w = Wt(d.q, d.r);
+          w = atPost(Wt(d.q, d.r),d.post);
         m.root.position.set(w.x, this.tileSurface(_, w), w.z);
       }
     }
@@ -51489,10 +51529,10 @@ class k1 {
           o.add(h));
         const d = i.get(h) ?? 0,
           m = r.get(h) ?? p.root.position.clone();
-        this.startUnitPath(h, u.path, t, u.type === "retreat", d, m);
+        this.startUnitPath(h, u.path, t, u.type === "retreat", d, m,u.post);
         const g = t.getTile(u.path[u.path.length - 1]);
         if (g) {
-          const _ = Wt(g.q, g.r);
+          const _ = atPost(Wt(g.q, g.r),u.post);
           r.set(h, new B(_.x, this.tileSurface(g, _), _.z));
         }
         const v = Math.max(
@@ -51507,7 +51547,7 @@ class k1 {
           d = h !== void 0 ? (i.get(h) ?? 0) : 0,
           m = p !== void 0 ? (i.get(p) ?? 0) : 0,
           g = Math.max(d, m);
-        this.squads.strike(u,this.worldForKey(u.to,t),g);
+        this.squads.strike(u,atPost(this.worldForKey(u.to,t),u.targetPost),g);
         (l(g, h, () => this.playLiveStrike(u, t)),
           h !== void 0 && i.set(h, g + 0.6),
           p !== void 0 && i.set(p, Math.max(m, g + 0.35)));
@@ -51540,7 +51580,7 @@ class k1 {
       }
   }
   playLiveStrike(e, t) {
-    if (!e.to) return;
+    if (!e.to || e.offmap==="smoke" || e.collateral) return;
     this.addLiveScorch(
       e.to,
       e.outcome === "miss" ? 0.42 : e.support ? 0.62 : 0.54,
@@ -51548,14 +51588,14 @@ class k1 {
     );
     const i = t.getTile(e.to);
     if (!i) return;
-    const r = Wt(i.q, i.r),
+    const r = atPost(Wt(i.q, i.r),e.targetPost),
       o = new B(r.x, i.height + 0.72, r.z),
       l = e.unitId !== void 0 ? t.getUnit(e.unitId) : void 0,
       u =
         e.sourceVisible !== !1 &&
         (!l || l.side === 0 || t.isUnitVisibleToPlayer(l)),
       h = e.from ? t.getTile(e.from) : void 0,
-      p = h ? Wt(h.q, h.r) : r,
+      p = h ? atPost(Wt(h.q, h.r),e.post) : r,
       d = new B(p.x, (h?.height ?? i.height) + 0.85, p.z),
       m = e.unitId !== void 0 ? this.unitVisuals.get(e.unitId) : void 0;
     if (m && l && u) {
@@ -51681,7 +51721,7 @@ class k1 {
               : h.rifleRestZ));
       }
   }
-  startUnitPath(e, t, i, r, o = 0, l) {
+  startUnitPath(e, t, i, r, o = 0, l,post) {
     const u = this.unitVisuals.get(e);
     if (!u) return;
     const origin = (l ?? u.root.position).clone();
@@ -51690,7 +51730,7 @@ class k1 {
       (k, j, a) => i.getTile(k) && (!j || k !== a[j - 1]),
     );
     if (keys.length < 2) return;
-    const h = this.buildPathData(keys, i).path;
+    const h = this.buildPathData(keys, i,null,post).path;
     h[0].copy(origin);
     if (h.length < 2) return;
     const p = [];
@@ -51853,7 +51893,7 @@ class k1 {
             continue;
           }
           const h = t.getTileAt(l.q, l.r),
-            p = Wt(l.q, l.r);
+            p = atPost(Wt(l.q, l.r),l.post);
           (u.root.position.set(p.x, this.tileSurface(h, p), p.z),
             (u.root.visible =
               this.debugRevealAll ||
@@ -51869,7 +51909,7 @@ class k1 {
           !this.animations.some((h) => h.unitId === l.id))
         ) {
           const h = t.getTileAt(l.q, l.r),
-            p = Wt(l.q, l.r);
+            p = atPost(Wt(l.q, l.r),l.post);
           (Math.hypot(u.root.position.x - p.x, u.root.position.z - p.z) >
             0.01 && u.root.position.set(p.x, this.tileSurface(h, p), p.z),
             (u.root.visible =
@@ -52210,13 +52250,17 @@ class k1 {
       u.kind === "muzzle"
         ? this.emitMuzzleSmoke(u.x, u.y, u.z, e - u.start, u.seed)
         : this.emitExplosionCloud(u.x, u.y, u.z, e - u.start, u.scale, u.seed);
+    if(t.ops) for(const tile of t.state.tiles) if(tile.smoke||tile.fire) {
+      const pt=Wt(tile.q,tile.r);
+      this.emitWreckColumn(pt.x,this.tileSurface(tile,pt),pt.z,tile.fire?e+12:e%5,tile.q*71+tile.r,1.45,!!tile.fire);
+    }
     for (const u of t.state.units) {
       if (u.strength > 0 || u.cls==="infantry") continue;
       const h = lt(u.q, u.r);
       if (!o && u.side !== 0 && !i.has(h)) continue;
       const p = t.getTileAt(u.q, u.r);
       if (!p) continue;
-      const d = Wt(u.q, u.r);
+      const d = atPost(Wt(u.q,u.r),u.post);
       this.scorchLayer.push(
         d.x,
         p.height,
@@ -52271,6 +52315,15 @@ class k1 {
     for (const i of t.scorchMarks) {
       if (i.time > e) break;
       this.scorchLayer.push(i.x, i.y, i.z, i.size * t.modelScale, i.rot);
+    }
+    for(const tile of t.clip.initialTerrain??[]) if(tile.smoke||tile.fire) {
+      const pt=this.worldForKey(tile.key,this.engineRef);
+      this.emitWreckColumn(pt.x,pt.y,pt.z,tile.fire?e+12:e%5,Math.round(pt.x*71),1.2,!!tile.fire);
+    }
+    for(const step of t.steps) {
+      if(step.event?.offmap!=="smoke" || e<step.start+step.impact) continue;
+      const pt=step.path.at(-1);
+      this.emitWreckColumn(pt.x,pt.y,pt.z,(e-step.start-step.impact)%5,step.event.roundIndex,1.2,false);
     }
     if (t.directed) return;
     for (const i of t.effects) {
@@ -52382,10 +52435,10 @@ class k1 {
   }
   worldForUnit(e, t) {
     const i = t.getTileAt(e.q, e.r),
-      r = Wt(e.q, e.r);
+      r = atPost(Wt(e.q, e.r),e.post);
     return new B(r.x, this.tileSurface(i, r), r.z);
   }
-  buildPathData(e, t) {
+  buildPathData(e, t, fromPost, toPost) {
     const i = [],
       r = [];
     for (let idx = 0; idx < e.length; idx++) {
@@ -52396,6 +52449,7 @@ class k1 {
           i.push(new B(point.x, this.filmGround(point), point.z));
       } else i.push(this.worldForKey(e[idx], t));
     }
+    if(i.length) { atPost(i[0],fromPost); atPost(i.at(-1),toPost); }
     for (const u of i)
       (!r.length || r[r.length - 1].distanceTo(u) > 0.05) && r.push(u);
     r.length || r.push(new B());
@@ -52429,7 +52483,7 @@ class k1 {
           const g = [];
           for (const v of m.moves) {
             if (v.unitId === void 0 || !v.path) continue;
-            const b = this.buildPathData(v.path, t);
+            const b = this.buildPathData(v.path,t,e.initialUnits.find(a=>a.id===v.unitId)?.post,v.post);
             g.push({ unitId: v.unitId, ...b });
           }
           p.push({
@@ -52447,9 +52501,9 @@ class k1 {
           });
         } else if (m.kind === "strike") {
           const g = m.event.from
-              ? this.worldForKey(m.event.from, t)
-              : this.worldForKey(m.event.to, t),
-            v = this.worldForKey(m.event.to, t);
+              ? atPost(this.worldForKey(m.event.from, t),m.event.post)
+              : atPost(this.worldForKey(m.event.to, t),m.event.targetPost),
+            v = atPost(this.worldForKey(m.event.to, t),m.event.targetPost);
           p.push({
             kind: "strike",
             start: d,
@@ -52624,11 +52678,12 @@ class k1 {
         muzzleAt: 0,
       },
     ];
+    const posts=new Map(e.initialUnits.map(u=>[u.id,u.post]));
     for (const { event: h } of r) {
       const p = hy(h);
       if (h.type === "move" || h.type === "retreat") {
         if (!h.path || h.path.length < 2 || h.unitId === void 0) continue;
-        const d = this.buildPathData(h.path, t),
+        const d = this.buildPathData(h.path,t,posts.get(h.unitId),h.post),
           m = `${h.pulse ?? -1}:${h.unitId}`,
           g = h.type === "retreat" ? o.get(m) : void 0,
           v = g !== void 0 ? Math.max(p.start, g + 0.04) : p.start,
@@ -52636,6 +52691,7 @@ class k1 {
             h.type === "retreat"
               ? Math.min(0.75, Math.max(0.45, p.duration))
               : p.duration;
+        posts.set(h.unitId,h.post);
         l.push({
           kind: h.type,
           start: v,
@@ -52648,10 +52704,10 @@ class k1 {
           muzzleAt: 0,
         });
       } else if (h.type === "strike" && h.to) {
-        const d = this.worldForKey(h.to, t),
+        const d = atPost(this.worldForKey(h.to, t),h.targetPost),
           m =
             h.from && h.sourceVisible !== !1
-              ? this.worldForKey(h.from, t)
+              ? atPost(this.worldForKey(h.from, t),h.post)
               : d.clone(),
           g = Math.max(0.5, m.distanceTo(d));
         l.push({
@@ -53010,7 +53066,7 @@ class k1 {
       u = `${r}`;
     this.updateReviewRouteLines(o, u, t);
     const h = this.syncCinemaEffects(i, t);
-    (t.directed
+    (t.free ? this.controls.update() : t.directed
       ? frameFilm(this, t, frame)
       : ((this.camera.zoom = t.cameraZoom),
         this.camera.updateProjectionMatrix(),
@@ -53712,7 +53768,7 @@ class k1 {
         const g = p !== void 0 ? this.unitVisuals.get(p) : void 0,
           v = p !== void 0 ? t.runtimeUnits.get(p) : void 0,
           b = u.event.to
-            ? this.worldForKey(u.event.to, e)
+            ? atPost(this.worldForKey(u.event.to, e),u.event.targetPost)
             : (u.path[u.path.length - 1] ?? u.path[0]);
         if (t.clip.wego) b.y = this.filmGround(b);
         if (u.event.sourceVisible !== !1) {
@@ -53807,7 +53863,10 @@ class k1 {
             key: `fx:${u.start.toFixed(3)}:fire`,
           });
         }
+        if(u.event.offmap) r.push({time:m,kind:"incoming",key:"incoming:"+m});
+        if(u.event.collateral || u.event.offmap==="smoke") continue;
         const _ = b.clone().add(new B(0, 0.45 * t.modelScale, 0));
+        if(u.event.cookoff) l(m+.65,_,26,6,1.55,u);
         (l(
           m,
           _,
@@ -54271,6 +54330,11 @@ class k1 {
         u.root.scale.setScalar(fieldScale);
     for (const u of this.unitVisuals.values()) {
       if (!this.cinema) {
+        if(!this.inspecting && this.engineRef.ops) {
+          const unit=this.engineRef.getUnit(u.unitId);
+          const stacked=this.engineRef.getUnitsAt(unit.q,unit.r).length>1;
+          u.root.scale.setScalar(stacked?.34:1);
+        }
         showArmour(u);
         if(u.rig.soldiers.length)this.squads.pose(u,this.engineRef.getUnit(u.unitId),this.elapsed);
       }
@@ -54279,6 +54343,7 @@ class k1 {
         seat.detail.visible = !u.wreckApplied;
       }
     }
+    this.updateSandbags?.();
     this.ruts.update();
     field.updateSightline(this);
     const hidden = [];
@@ -54824,6 +54889,7 @@ function PL() {
       combatModel: t.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: t.turnMode === "sequential" ? "sequential" : "wego",
       crewSight: t.crewSight === true,
+      fieldRules: t.fieldRules !== false,
     };
   } catch {
     return n;
@@ -63761,6 +63827,7 @@ const $B = [
     dateLabel: "14 April 1945",
     theatre: "Oderbruch crossing line",
     mapSeed: 194514,
+    ruleProfile: "eastern",
     mapSpec: {
       id: "seelow-counterstroke",
       protectSpawns: !0,
@@ -63973,6 +64040,7 @@ const $B = [
     dateLabel: "20 April 1945",
     theatre: "Lausitz forest corridor",
     mapSeed: 194520,
+    ruleProfile: "eastern",
     mapSpec: {
       id: "spremberg-relief",
       protectSpawns: !0,
@@ -64186,6 +64254,7 @@ const $B = [
     dateLabel: "25 April 1945",
     theatre: "Southern canal belt",
     mapSeed: 194525,
+    ruleProfile: "eastern",
     mapSpec: {
       id: "teltow-stand",
       protectSpawns: !0,
@@ -64473,13 +64542,15 @@ function jT(n) {
   if (n.type === "retreat") return n.path?.[0];
 }
 function Vu(n, e, t) {
-  if (n.type === "strike" && n.to && n.targetId !== void 0) {
-    const r = t(n.unitId) === 0 ? !0 : n.sourceVisible !== !1;
+  if (n.type === "strike" && n.to && (n.targetId !== void 0 || n.offmap)) {
+    const r = n.unitId!==undefined && (t(n.unitId) === 0 || n.sourceVisible !== !1);
     e.push({
       type: "strike",
       unitId: n.unitId,
-      targetId: n.targetId,
-      ...(r ? { from: n.from } : {}),
+      targetId: n.targetId, targetPost:n.targetPost,
+      offmap:n.offmap, observerId:n.observerId, collateral:n.collateral,
+      cookoff:n.cookoff, roundIndex:n.roundIndex, damage:n.damage,
+      ...(r ? { from: n.from, post:n.post } : {}),
       to: n.to,
       support: n.support,
       casualties: n.casualties,
@@ -64523,7 +64594,7 @@ function Vu(n, e, t) {
           e.push({
             type: "retreat",
             unitId: n.unitId,
-            path: [...n.path],
+            path: [...n.path], post:n.post,
             observed: !0,
             ...(n.pulse !== void 0 ? { pulse: n.pulse } : {}),
             ...(n.simTime !== void 0 ? { simTime: n.simTime } : {}),
@@ -64565,7 +64636,7 @@ function iA(n, e) {
           g.sort((_, w) => _.at - w.at || _.order - w.order));
         const v = (_, w) => {
           w - _ >= 1 &&
-            o.push({ type: "move", unitId: h, path: d.slice(_, w + 1) });
+            o.push({ type: "move", unitId: h, path: d.slice(_, w + 1), post:w===d.length-1?u.post:undefined });
         };
         let b = 0;
         for (const _ of g)
@@ -64619,7 +64690,7 @@ function o8(n, e) {
         r.push({
           type: "move",
           unitId: o.unitId,
-          path: [...l],
+          path: [...l], post:o.post,
           ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
           ...(o.simTime !== void 0 ? { simTime: o.simTime } : {}),
         });
@@ -64631,7 +64702,7 @@ function o8(n, e) {
           r.push({
             type: "move",
             unitId: o.unitId,
-            path: [...h],
+            path: [...h], post:h.at(-1)===l.at(-1)?o.post:undefined,
             observed: !0,
             ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
             simTime: (o.simTime ?? 0) + d * Wu,
@@ -64687,6 +64758,7 @@ function GT(n, e) {
     createdAt: Date.now(),
     weather: m,
     events: i,
+    initialTerrain:n.initialTerrain,
     initialUnits: structuredClone(n.initialUnits),
     finalUnits: structuredClone(n.finalUnits),
     visibleUnitIds: [],
@@ -64707,6 +64779,7 @@ class c8 {
       (this.combatModel = i.combatModel),
       (this.turnMode = i.turnMode),
       (this.crewSight = !!i.crewSight),
+      (this.fieldRules = i.fieldRules !== false),
       (this.campaignProgress = xy()),
       (this.selectedCampaignMission = by(
         this.campaignProgress,
@@ -64782,7 +64855,7 @@ class c8 {
         this.disposed || this.refreshView();
       }),
       (window.__gameProbe = () => this.view.getProbePosition()),
-      (window.__androidBack = () => androidBack(this)),
+      (window.__androidBack = () => dismissOrders() || androidBack(this)),
       (window.__ironSuspend = () => suspend(this)),
       (window.__ironResume = () => {
         this.audio.ctx?.resume().catch(() => {});
@@ -64900,6 +64973,7 @@ class c8 {
       e(window, "keydown", (i) => this.handleKeyDown(i)));
   }
   handleKeyDown(e) {
+    if(e.code==="Escape" && dismissOrders()) {e.preventDefault();return;}
     if (this.disposed || this.labOpen) return;
     if (e.code === "Tab") {
       this.pointerModality = !1;
@@ -65066,6 +65140,7 @@ class c8 {
       combatModel: this.combatModel,
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      fieldRules: this.fieldRules,
     });
     return (r8(r.state, i ?? ky(r.state), t), r.refreshAfterDeployment(), r);
   }
@@ -65505,6 +65580,7 @@ class c8 {
       combatModel: this.combatModel,
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      fieldRules: this.fieldRules,
     });
   }
   toggleMute() {
@@ -65735,6 +65811,8 @@ class c8 {
       o = r[t];
     if (!o || o.cost <= 0)
       return { ok: !1, reason: "Destination is not reachable this turn" };
+    if(this.engine.ops && !this.engine.ops.canReserve(i,this.engine.getTile(t),this.wegoOrders))
+      return {ok:false,reason:"Other orders have filled this hex"};
     const l = this.engine.reconstructPath(r, t);
     return l.length < 2
       ? { ok: !1, reason: "No route to destination" }
@@ -65888,6 +65966,7 @@ class c8 {
       i = t.round,
       r = t.weather ?? "clear",
       o = structuredClone(t.units),
+      initialTerrain=this.engine.ops?.snapshot(),
       l = t.objectives.map((_) => ({ id: _.id, owner: _.owner })),
       u = t.objectives.map((_) => ({ id: _.id, major: _.major })),
       h = [...this.wegoOrders.values()]
@@ -65903,7 +65982,7 @@ class c8 {
         round: i,
         weather: r,
         events: d.events,
-        initialUnits: o,
+        initialUnits: o, initialTerrain,
         finalUnits: t.units,
         initialObjectives: l,
         finalObjectives: t.objectives.map((_) => ({
@@ -65963,6 +66042,7 @@ class c8 {
       return;
     }
     ((this.lockedTargetId = null),
+      this.recordTurnEvents(e.events),
       this.view.applyEvents(e.events, this.engine),
       this.beginAiSequence(),
       this.showBanner(
@@ -66037,6 +66117,7 @@ class c8 {
   beginTurnRecording() {
     ((this.turnEvents = []),
       (this.turnInitialUnits = structuredClone(this.engine.state.units)),
+      (this.turnInitialTerrain=this.engine.ops?.snapshot()),
       (this.turnInitialObjectives = this.engine.state.objectives.map((e) => ({
         id: e.id,
         owner: e.owner,
@@ -66059,7 +66140,7 @@ class c8 {
           round: this.turnNumber,
           weather: this.turnWeather,
           events: this.turnEvents,
-          initialUnits: this.turnInitialUnits,
+          initialUnits: this.turnInitialUnits, initialTerrain:this.turnInitialTerrain,
           finalUnits: e.units,
           initialObjectives: this.turnInitialObjectives,
           finalObjectives: e.objectives.map((i) => ({
@@ -66131,7 +66212,8 @@ class c8 {
       return;
     const i = this.view.pick(e, t);
     if (!i || !this.engine.getTile(i.key)) return;
-    const r = this.engine.getUnitAt(i.q, i.r);
+    if(this.engine.ops && fieldPick(this,i)) return;
+    const r = this.engine.getUnitsAt(i.q,i.r).find(v=>this.engine.isUnitVisibleToPlayer(v));
     if (r && r.side === 0) {
       this.selectUnit(r.id);
       return;
@@ -66370,6 +66452,7 @@ class c8 {
       this.emit());
   }
   emit() {
+    syncOrders(this);
     this.validateSelection();
     const e = {
       ...this.engine.state,
@@ -66447,6 +66530,7 @@ class c8 {
         this.engine.state.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      fieldRules: this.fieldRules,
       activeTurnMode: this.activeTurnMode,
       wegoOrders: [...this.wegoOrders.values()]
         .sort((t, i) => t.unitId - i.unitId)
@@ -66804,6 +66888,9 @@ class c8 {
   toggleDirector() {
     if (!this.playback || this.playback.recording || !this.view.cinema?.film)
       return;
+    this.view.cinema.free=false;
+    this.view.cinema.lens=null;
+    this.view.controls.enabled=false;
     this.view.cinema.directed = !this.view.cinema.directed;
     this.playbackDirty = true;
     this.emit();
@@ -66820,7 +66907,7 @@ class c8 {
     !this.playback ||
       this.playback.recording ||
       ((this.playback.speed =
-        this.playback.speed === 1 ? 2 : this.playback.speed === 2 ? 4 : this.playback.speed === 4 ? 0.5 : 1),
+        this.playback.speed === 1 ? 2 : this.playback.speed === 2 ? 4 : this.playback.speed === 4 ? 0.25 : this.playback.speed === 0.25 ? 0.5 : 1),
       this.emit());
   }
   skipPlayback() {
@@ -68532,6 +68619,13 @@ function f8() {
                                 }),
                               ],
                             }),
+                            M.jsxs("label", {
+                              className: "crew-sight-option",
+                              children: [M.jsx("input", {
+                                type:"checkbox", checked:t.fieldRules, "data-testid":"field-rules",
+                                onChange:event=>{d.fieldRules=event.target.checked; d.persistSettings(); d.refreshView();}
+                              })," Field rules · shared hexes, damage and off-map fire"]
+                            }),
                             t.turnMode === "wego" && t.combatModel === "hybrid" &&
                               M.jsxs("label", {
                                 className: "crew-sight-option",
@@ -69198,6 +69292,10 @@ function f8() {
                                     M.jsxs("div", {
                                       className: "order-buttons",
                                       children: [
+                                        d.engine.ops && M.jsx("button",{
+                                          "data-testid":"support-orders",onClick:()=>{setDetails(false);openOrders(d);},
+                                          children:d.engine.state.field.pending?"Fire plotted":"Fire support"
+                                        }),
                                         M.jsxs("button", {
                                           onClick: () => d.fortifySelected(),
                                           disabled: !t.canFortifySelected,
@@ -69214,10 +69312,10 @@ function f8() {
                                           disabled: !t.canResupplySelected,
                                           title: de
                                             ? "Plot resupply & rally stance for WEGO execution"
-                                            : "Restore ammunition, end action and movement",
+                                            : "Restore ammunition and repair a damaged component",
                                           children: [
                                             M.jsx(vg, { size: 15 }),
-                                            " Resupply",
+                                            _.parts?.length || _.immobilized ? " Repair" : " Resupply",
                                           ],
                                         }),
                                         M.jsxs("button", {
@@ -70199,6 +70297,24 @@ function f8() {
                                 "×",
                               ],
                             }),
+                            ...[-1,1].map(step=>M.jsx("button",{
+                              title:step<0?"Previous frame":"Next frame",
+                              onClick:()=>d.seekReview(d.playback.elapsed+step/24),
+                              children:step<0?"−1f":"+1f"
+                            },step)),
+                            M.jsx("button",{
+                              onClick:()=>{
+                                const c=d.view.cinema;
+                                if(!c.free && !c.lens) c.free=true;
+                                else if(c.free) { c.free=false;c.lens=c.directed?"ground":null; }
+                                else c.lens=c.lens==="ground"?"binocular":null;
+                                d.view.controls.enabled=c.free;
+                                d.playbackDirty=true;
+                                d.emit();
+                              },"data-testid":"replay-lens",
+                              children:d.view.cinema?.free?(d.view.cinema?.directed?"Ground":"Follow"):
+                                d.view.cinema?.lens==="ground"?"Binoculars":d.view.cinema?.lens?"Follow":"Free cam"
+                            }),
                             t.cinema.hasFilm &&
                               M.jsx("button", {
                                 "data-testid": "switch-camera",
@@ -70912,8 +71028,8 @@ function f8() {
                   }),
                   M.jsx("p", {
                     children: D.bridge
-                      ? "Bridge · passable crossing"
-                      : `Defence ×${Ot[D.type].defense.toFixed(2)} · max entrench ${Ot[D.type].maxEntrenchment}`,
+                      ? D.damage>=4 ? "Bridge destroyed · crossing closed" : D.damage>=2 ? "Damaged bridge · slow crossing" : "Bridge · passable crossing"
+                      : `Defence ×${(Ot[D.type].defense*(["forest","town"].includes(D.type)?1-.05*(D.damage||0):1)).toFixed(2)} · max entrench ${d.engine.fortLimit(D)}`,
                   }),
                   N &&
                     M.jsxs("p", {

@@ -109,3 +109,11 @@ only `index.html`, `assets/`, `field/`, `media/`, `licenses/` and this `CREDITS.
   optional Film Lab FSRCNN/Wan tools are not used by the offline Cycles pipeline. Pipeline scripts were
   written with coding-assistant help as conventional deterministic code (no model weights). Full provenance
   details: `docs/ASSET_PROVENANCE.md`; offline verification: `python3 tools/cinematic/verify_provenance.py`.
+
+## Field equipment in v25
+
+These Sketchfab meshes were retrieved through the Objaverse archive and are used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The offline derivatives in `field/kit.js` have new axes, scale, quantized positions, vertex colours and recalculated normals.
+
+- [M1 Garand](https://sketchfab.com/3d-models/71f53541ef354b498734baa069299df6) by Lolik123654. Removed loose rounds and clip, fitted to the rifle joint, replaced the materials.
+- [Sandbag Wall – WW2 Carentan Scene](https://sketchfab.com/3d-models/0fd1dcdfaa594bcb937a0e9a11c6f419) by wouterDAE. Removed display plane and baked the texture to vertices.
+- [Sandbag Wall 02](https://sketchfab.com/3d-models/6ab8f2c7db3d46f49b5b58ae0b686e2e) by Pypunk (PieterSnauwaert). Baked texture to vertices.

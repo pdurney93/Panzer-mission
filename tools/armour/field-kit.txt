@@ -1,0 +1,3 @@
+0dc9d14b66e77a90a1f85c539874ee65f066071383bc42f0235725bd01d7625e 71f535.glb https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-011/71f53541ef354b498734baa069299df6.glb
+60b946c6eedecd3246fc5380c73dccfde7d6ef17d87a4cfaf809a085ab9aed22 0fd1dc.glb https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-005/0fd1dcdfaa594bcb937a0e9a11c6f419.glb
+7472aef950e67a6137f7961a059323cd76742988a41d1d5a09908c6bd576b6d0 6ab8f2.glb https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-116/6ab8f2c7db3d46f49b5b58ae0b686e2e.glb

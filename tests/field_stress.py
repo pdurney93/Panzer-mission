@@ -1,0 +1,62 @@
+"""Run both sides through all six operations and replay each turn from a save."""
+from functools import partial
+from http.server import ThreadingHTTPServer
+import shutil
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+from smoke import LocalHandler, MISSIONS, ROOT
+
+
+def expose_engine(route):
+    source = route.fetch().text().replace("this.loop.start(),", "(window.game=this),")
+    source += "\nwindow.simAPI={as,U2,Ir};"
+    route.fulfill(status=200, body=source, content_type="text/javascript")
+
+
+SIMULATE = """id=>{
+    const {as,U2,Ir}=simAPI;
+    const e=game.createEngineForMission(as(id),"standard");
+    let turns=0,hits=0,stacks=0;
+    while(e.state.status==="active" && turns<20) {
+      const phase=e.state.round;
+      const obs=e.getAliveUnits(0).find(u=>u.comms);
+      const enemy=obs&&e.getVisibleEnemyUnits(0).find(v=>e.spots(obs,v));
+      if(enemy)e.ops.request(obs.id,enemy.q+","+enemy.r,"he");
+      const orders=U2(e,0);
+      const b=Ir.fromSaved(e.state);
+      const out=e.executeWegoTurn(orders);
+      const twice=b.executeWegoTurn(orders);
+      if(JSON.stringify(out)!==JSON.stringify(twice)||JSON.stringify(e.state)!==JSON.stringify(b.state))
+        throw Error("Divergence on turn "+phase);
+      for(const u of e.getAliveUnits()) {
+        const others=e.getUnitsAt(u.q,u.r).filter(v=>v!==u);
+        if(others.length)stacks++;
+        if(!Number.isFinite(u.strength+u.cover+u.power+u.post.x+u.post.z))throw Error("Invalid actor");
+        if(others.some(v=>v.side!==u.side||Math.hypot(u.post.x-v.post.x,u.post.z-v.post.z)<.01))throw Error("Invalid stack");
+        if(u.team && u.team.filter(m=>m.status==="fit").length!==u.strength)throw Error("Team mismatch");
+      }
+      hits+=out.events.filter(v=>v.type==="strike").length;
+      turns++;
+    }
+    return {turns,hits,stacks,status:e.state.status,he:e.state.field.he,damage:e.ops.snapshot().length};
+  }"""
+
+
+if __name__ == "__main__":
+    handler = partial(LocalHandler, directory=str(ROOT))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=[
+            "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl",
+            "--disable-software-rasterizer"
+        ])
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+        page.route("**/assets/index-*.js", expose_engine)
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.wait_for_function("window.simAPI && window.game", timeout=120000)
+        for mission in MISSIONS:
+            result = page.evaluate(SIMULATE, mission)
+            assert result["status"] != "active", (mission, result)
+            print(mission, result, flush=True)
+        browser.close()

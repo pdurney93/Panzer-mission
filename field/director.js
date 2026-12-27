@@ -12,8 +12,8 @@ export function planFilm(c) {
   for (const s of c.steps) {
     const e = s.event;
     if (!e) continue;
-    const incoming = s.kind === "strike" && friendly(e.targetId);
-    const id = incoming ? e.targetId : e.unitId;
+    const incoming = s.kind === "strike" && (e.offmap || friendly(e.targetId));
+    const id = e.offmap ? e.observerId : incoming ? e.targetId : e.unitId;
     if (!friendly(id) || !c.basePositions.has(id)) continue;
     const unit = c.baseUnits.get(id);
     const armour = unit.cls === "tank" || unit.cls === "antiTank";
@@ -236,7 +236,7 @@ export function frameFilm(view, c, frame) {
   if (firing) subject = shooter;
   else if (strike && time >= reverse && visible(victim)) subject = victim;
   const infantry = c.baseUnits.get(subject)?.cls === "infantry";
-  const point = c.currentPositions.get(subject);
+  const point = s.event.offmap ? s.path.at(-1) : c.currentPositions.get(subject);
   const target = point.clone();
   const heavy = !!view.unitVisuals.get(subject)?.rig.detail;
   const centre = infantry ? 0.35 : heavy ? 0.375 : 0.32;
@@ -352,6 +352,16 @@ export function frameFilm(view, c, frame) {
   }
   target.x += Math.sin(heading) * lead * unit;
   target.z += Math.cos(heading) * lead * unit;
+  if(c.lens) {
+    const glass=c.lens==="binocular";
+    angle=heading+side*2.68;
+    radius=glass?2.4:1.02;
+    height=worldMetre*1.64;
+    zoom=glass?4.5:1.22;
+    roll=0;
+    target.copy(point);
+    target.y+=worldMetre*(infantry?.98:1.38);
+  }
   radius *= Math.max(1, Math.min(2.6, 1.84 / camera.aspect));
   const eye = camera.position.copy(target);
   eye.x += Math.sin(angle) * radius;
