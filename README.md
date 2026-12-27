@@ -1,8 +1,18 @@
-# Iron Front Command · v25
+# Iron Front Command · v26
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Desktop rendering and physics in v26
+
+Open **Pause → Preferences → Graphics quality**. Hardware-accelerated desktop browsers start on **Desktop High**. Under **Visual style**, choose **Natural** for daylight and weathered materials or **Acrylic** for directional brush strokes and richer colour. The choice is saved locally. The style applies to the 3D scene, including turn reviews. Menus stay sharp. **Performance** skips these effects and is the default on Android, touch-first devices and detected software renderers.
+
+- Clear skies and reflected light use the same cloud panorama. Ground cameras use distance haze, contact shadows and selective focus. Nearby grass bends toward the blade tips and conifers have additional branches. These changes follow the camera on every map.
+- Desktop High uses a 3072-pixel shadow map and requests 4× multisampling up to 2.4 million rendered pixels. Above that it uses the image filter alone. High-DPI scaling is capped at 2× and approximately 8.3 million pixels unless the window itself is larger. Mobile High uses smaller buffers and the original sky.
+- With **Field rules**, check the attack forecast for distance, flight time or a warning about visible obstructions. Direct fire can hit slopes, standing buildings, angled vehicles, friendly troops and wrecks. Destroying a building lowers the obstruction. Shells follow the recorded arc to the point of contact in review. A blast can reach across a hex boundary and intervening cover reduces its effect. Wet climbs cost wheels more, and steep grades can stop movement.
+- The game uses compressed terrain, approximate collision shapes and preset weapon speeds. It still resolves armour and casualties with game rules. Visual settings have no effect on the simulation. Older field-rule saves use the updated physics for future turns.
+- Run `node --test tests/desktop.mjs tests/simulation.mjs` to check rendering budgets and the reusable simulation. Run `python3 tests/desktop.py` with Chromium and Playwright to check the style switch, shell timing and rewind. See [credits](CREDITS.md) for the bundled sky and spatial index.
 
 ## Field rules in v25
 
@@ -148,14 +158,14 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v25.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v26.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
 - Tap **Execute turn** in WEGO. Use Android Back to close a panel, exit inspection or pause. On the main menu Back minimizes the game.
 - The app saves locally when you leave during planning, including pending orders. Choose **Continue operation** to resume. Clearing app storage or uninstalling deletes these saves. Browser saves are separate.
 
-Performance graphics are the default on touch devices. Switch to High in Preferences if your device runs comfortably. Turn replays work in the app. The separate WebM recorder is available in supported desktop browsers.
+Performance graphics are the default on touch-first devices. Switch to High in Preferences if your device runs comfortably. Turn replays work in the app. The separate WebM recorder is available in supported desktop browsers.
 
 ![Havel Gate on a simulated 892 × 412 Android screen](docs/android.png)
 
@@ -188,7 +198,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v25.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v26.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

@@ -410,7 +410,13 @@ export function filmLight(view) {
   hemi.color.setHex(0xb8d4f4);
   hemi.intensity *= 0.81;
   scene.fog.color.setHex(clear ? 0xb3c0c9 : 0x8c9da9);
-  scene.fog.far = clear ? 17 : view.weather === "rain" ? 10 : 13;
+  const day = clear && view.daylight && view.qualityTier==="high";
+  if(day) {
+    hemi.intensity *= 1.32;
+    sun.intensity *= .82;
+    scene.fog.color.setHex(0x95aabb);
+  }
+  scene.fog.far = day ? 73 : clear ? 17 : view.weather === "rain" ? 10 : 13;
   sky.material.color.setScalar(clear ? 1.11 : 0.76);
   return () => {
     sun.position.copy(old[0]);

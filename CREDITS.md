@@ -2,6 +2,11 @@
 
 The original v10 game supplied the scenarios, rules, AI, audio, WEGO simulation, save data format, base rigs, replay system and UI. Its credits identify the Kimi game-3d scaffold, Three.js, Lucide and Mediabunny. The v11 build adds a continuous landscape, vehicle and soldier geometry, procedural vegetation, new materials, title screen and inspection camera. The menu illustration was generated for this edition with OpenAI ImageGen.
 
+## Daylight and collision queries in v26
+
+- [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) from Poly Haven by Greg Zaal and Jarod Guest. CC0. The daylight dome and lighting probe use a 4096 × 2048 JPEG resized from the tone-mapped panorama.
+- [Flatbush 4.5.0](https://github.com/mourner/flatbush) by Vladimir Agafonkin and [FlatQueue 3.1.0](https://github.com/mourner/flatqueue) by Volodymyr Agafonkin. The ISC notices accompany the JavaScript in [field/simulation/vendor](field/simulation/vendor). Flatbush imports its bundled FlatQueue dependency by relative path for offline use.
+
 ## Close-up armour in v18
 
 The following four models are by [Joanthan To (Toshueyi)](https://sketchfab.com/Toshueyi) and licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The links identify the original works on Sketchfab. The GLB copies used for conversion came from [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse).

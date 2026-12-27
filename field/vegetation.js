@@ -249,15 +249,15 @@ export function vegetation(
           (0.84 + 0.4 * rnd()) *
           (pine ? 1.12 - f * 0.64 : 1);
         const tint = pine ? 0xded8c5 : rnd() < 0.35 ? 0xffc572 : 0xe6d1ac;
-        for (let s of pine ? [0] : [-1, 1]) {
+        for (let s of pine ? (handheld ? [0] : [-1,0,1]) : [-1, 1]) {
           const start = end.clone().lerp(origin, s === 1 ? 0.16 : 0.46);
           spray(
             tips,
             start,
             az + s * (0.62 + rnd() * 0.55),
-            (pine ? 1.36 - f * 0.38 : 0.38 + rnd() * 0.74) - f * 0.24,
+            (pine ? 1.23 - f * 0.38 + .22*s : 0.38 + rnd() * 0.74) - f * 0.24,
             (rnd() - 0.5) * 1.6,
-            size * (pine ? 0.84 : 1.13),
+            size * (pine ? (s===0?.84:.49) : 1.13),
             size,
             tint,
           );

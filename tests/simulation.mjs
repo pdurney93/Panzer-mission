@@ -133,3 +133,95 @@ test("Observed and unobserved salvo scatter uses the host random stream", async 
     indirect(ground, [], false, random, base),
   );
 });
+
+import {
+  SurfaceIndex,
+  footprintInterval,
+  sweep,
+  blastField,
+  gradeCost,
+} from "../field/simulation/physics.js";
+
+test("First contact respects width, tangents, rotated faces and stable ties", () => {
+  const a = { x: 0, y: 2, z: 0 },
+    b = { x: 10, y: 2, z: 0 };
+  const narrow = { x: 5, z: 0, radius: 0.4, top: 4, id: 11 };
+  const wide = { x: 6, z: 0, radius: 2, top: 4, id: 6 };
+  for (const order of [
+    [narrow, wide],
+    [wide, narrow],
+  ]) {
+    const path = flight(a, b, order, base);
+    assert.equal(path.hit, 6);
+    assert.equal(path.point.x, 4);
+  }
+  assert.deepEqual(footprintInterval(a, b, { ...wide, z: 2 }), [0.6, 0.6]);
+  const box = {
+    x: 5,
+    z: 0,
+    halfWidth: 1,
+    halfLength: 3,
+    yaw: Math.PI / 2,
+    top: 3,
+    id: "W",
+  };
+  const index = new SurfaceIndex([box, { ...box, z: 10 }]);
+  assert.equal(index.between(a, b).length, 1);
+  assert.ok(Math.abs(sweep(a, b, 0, index.between(a, b)).point.x - 2) < 1e-8);
+  assert.equal(
+    sweep(a, b, 0, [
+      { ...box, id: "b" },
+      { ...box, id: "a" },
+    ]).hit,
+    "a",
+  );
+  assert.equal(sweep(a, b, 0, [{ ...box, base: 2.1 }]).hit, undefined);
+  assert.deepEqual(new SurfaceIndex([]).between(a, b), []);
+});
+
+test("Trajectory crosses roofs within the footprint and stops at a crest", () => {
+  const a = { x: 0, y: 1, z: 0 },
+    b = { x: 100, y: 1, z: 0 };
+  const roof = { x: 75, z: 0, radius: 20, id: "roof", top: 3 };
+  const path = sweep(a, b, 12, [roof]);
+  assert.equal(path.hit, "roof");
+  assert.ok(path.point.x > 75 && path.point.x < 95);
+  assert.ok(Math.abs(path.point.y - 3) < 1e-9);
+  const crest = sweep(a, b, 0, [roof], (x) => (x < 30 ? 0 : 1.1));
+  assert.equal(crest.kind, "ground");
+  assert.ok(Math.abs(crest.point.x - 30) < 0.001);
+  assert.equal(
+    sweep(a, b, 12, [], (x) => (x >= 30 && x < 35 ? 2 : 0)).kind,
+    undefined,
+  );
+});
+
+test("Low arc preserves initial speed and flags unreachable shots", () => {
+  const start = { x: 0, y: 4, z: 0 },
+    end = { x: 300, y: 14, z: 0 };
+  const shot = flight(start, end, [], { ...base, muzzleSpeed: 130 });
+  const vy = 10 / shot.seconds + (base.gravity * shot.seconds) / 2;
+  assert.ok(Math.abs(Math.hypot(300 / shot.seconds, vy) - 130) < 1e-8);
+  assert.ok(shot.rise > 0);
+  assert.equal(
+    flight(start, end, [], { ...base, muzzleSpeed: 10 }).unreachable,
+    true,
+  );
+  assert.throws(() => flight(start, end, [], { ...base, muzzleSpeed: 0 }));
+});
+
+test("Blast propagates by distance and exposure, with a stable victim order", () => {
+  const centre = { x: 0, y: 0.5, z: 0 };
+  const near = { x: 10, y: 0.5, z: 0, id: 2 };
+  const inputs = [{ ...near, id: 6, z: 40 }, near, { ...near, id: 1 }];
+  const exposed = (_, b) => (b.id === 2 ? 0.2 : 1);
+  const hits = blastField(centre, inputs, base, exposed);
+  assert.deepEqual(hits, blastField(centre, inputs.reverse(), base, exposed));
+  assert.deepEqual(
+    hits.map((h) => h.id),
+    [1, 2],
+  );
+  assert.ok(Math.abs(hits[1].effect / hits[0].effect - 0.2) < 1e-8);
+  assert.ok(gradeCost(0.2, "wheel", 3) > gradeCost(0.2, "track", 3));
+  assert.ok(gradeCost(0.12, "wheel", 0) > gradeCost(-0.12, "wheel", 0));
+});

@@ -1,6 +1,6 @@
 # Reusable field simulation
 
-Copy `physics.js` and `rules.js` together into an ES module project. They use standard JavaScript, run under Node and in the browser, and have no dependency on Three.js, Iron Front, Android, storage or a server. See [the executable examples](../../tests/simulation.mjs). Run them from the repository root with Node 22.12 or later.
+Copy the full `field/simulation` directory including `contact.js`, `vendor` and both ISC notices into an ES module project. They use standard JavaScript, run under Node and in the browser, and have no dependency on Three.js, Iron Front, Android, storage or a server. See [the executable examples](../../tests/simulation.mjs). Run them from the repository root with Node 22.12 or later.
 
 ```sh
 node --test tests/simulation.mjs
@@ -25,7 +25,7 @@ const path = flight(
 );
 ```
 
-The same two files handle all six profiles. The numbers are gameplay starting points. Historical equipment, manoeuvre, weapons tables and graphics belong to the host game.
+The same modules handle all six profiles. The numbers are gameplay starting points. Historical equipment, manoeuvre, weapons tables and graphics belong to the host game.
 
 | Profile | What changes |
 | --- | --- |
@@ -40,8 +40,11 @@ The same two files handle all six profiles. The numbers are gameplay starting po
 
 - Supply the map and time step. Use axial coordinates or any topology with a neighbour callback. The area in square metres sets centre spacing for regular hexes. A 4,000 m² regular hex gives about 68 m between centres. The existing Iron Front artwork uses compressed map distances. Its adapter converts horizontal distances for the simulation. The renderer still uses its existing terrain and scale.
 - Use stable unique unit IDs and numeric sides. Set `method` to `leg` for dismounted units. Other units use two spaces unless the scenario supplies `slots`. Check both movement cost and occupancy before moving. A cost of 99 means impassable. Infantry can use rubble for local cover even after structural protection falls.
-- Use metres and seconds for `flight`. Supply a muzzle position, aim point, and collision candidates in the same reference frame. The function tests a parabolic path against circular footprints and returns the first hit. It assumes constant horizontal speed. Hosts choose dispersion, penetration ratings and the effect of an impact. Iron Front checks terrain sight separately, uses approximate unit silhouettes and retains its armour tables.
-- Call `indirect` once per shell and `blast` once per nearby occupant. Give both sides the same damage rules. Supply a seeded random function returning values in [0, 1). Save the generator state, remaining missions, pending requests, unit state and tile state. Keep all simulation draws out of rendering.
+- Use metres and seconds for `flight(a, b, candidates, rules, ground)`. Y is up. Give each obstacle an ID, kind, centre x/z, base and top plus either radius or halfWidth, halfLength and yaw in radians about Y. At zero yaw the long axis runs along Z. The solver clips the arc to the footprint and checks the full vertical interval. The result includes a contact point, fraction, horizontal distance, elapsed seconds and rise above the chord at its midpoint. Check `unreachable` before reading the result.
+- Set `velocity` for constant horizontal speed or `muzzleSpeed` to solve a gravity-only low arc at a given initial speed. The optional terrain function takes x and z and returns elevation. Terrain samples default to 1 m spacing with bisection at the first crossing. Narrow features can fall between samples. Lower `terrainStep` or provide explicit obstacle volumes for these. Hosts choose dispersion, penetration and the effects of an impact.
+- Build a `SurfaceIndex` once from static obstacles. Flatbush and FlatQueue are bundled locally under ISC. Pass `index.between(a,b)` plus moving bodies to the solver. Apply changes to height at query time. Rebuild after changing footprints. The [Iron Front adapter](../physicalMap.js) maps building lots, hulls, wrecks and the landscape into these queries.
+- Call `indirect` once per shell. Pass nearby bodies across hex boundaries to `blastField(origin, targets, rules, exposure)`. Exposure returns a fraction from zero to one. Use `sweep(a,b,0,obstacles,ground)` for shielding. Results are ordered by distance then ID. Apply damage after collecting exposures. Supply a seeded random function returning values in [0, 1). Save generator state, remaining missions, requests, units and tile state.
+- Add `gradeCost(rise/run, method, wetness)` to each cross-country movement edge. A return of 99 blocks the move. Use the same check in pathfinding and during execution.
 - Call `weatherStep` once per round. It mutates the environment and tiles. Wind indexes the six neighbours. Pass the same tile objects to the neighbour callback and the tile array. Fire and smoke propagate one edge at a time.
 - See [the adapter](../operations.js) for per-figure assignments, movement, delayed orders, mission resolution, damage and recovery. It translates an Iron Front mission's `ruleProfile` and optional `fieldOverrides` into serializable state. The actor roster, AI, victory logic and turn scheduler remain in the game.
 

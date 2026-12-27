@@ -1,6 +1,6 @@
 // Platform hooks shared by the standalone Android wrapper and touch browsers.
 export const inApp = /IronFrontAndroid\//.test(navigator.userAgent);
-export const handheld = inApp || matchMedia("(any-pointer: coarse)").matches;
+export const handheld = inApp || matchMedia("(pointer: coarse) and (hover: none)").matches;
 export const compact = () =>
   handheld || innerWidth <= 820 || innerHeight <= 570;
 if (inApp) document.documentElement.classList.add("android-app");

@@ -47,40 +47,14 @@ export function protection(tile, base) {
       (tile.fire ? 2 : 0),
   );
 }
-// Solve a low trajectory to a specified target height. Intersect intermediate
-// circular footprints in horizontal distance order, including allied bodies.
-export function flight(start, end, obstacles, rules) {
-  const dx = end.x - start.x,
-    dz = end.z - start.z,
-    distance = Math.hypot(dx, dz);
-  if (!distance) return { seconds: 0, distance: 0 };
-  const seconds = distance / rules.velocity;
-  let first = 1,
-    hit;
-  for (const item of obstacles) {
-    const t =
-      ((item.x - start.x) * dx + (item.z - start.z) * dz) /
-      (distance * distance);
-    if (t <= 0 || t >= first) continue;
-    const lateral = Math.hypot(
-      start.x + dx * t - item.x,
-      start.z + dz * t - item.z,
-    );
-    const height =
-      start.y +
-      (end.y - start.y) * t +
-      (rules.gravity * seconds * seconds * t * (1 - t)) / 2;
-    if (
-      lateral <= item.radius &&
-      height <= item.top &&
-      height >= (item.base ?? 0)
-    ) {
-      first = t;
-      hit = item.id;
-    }
-  }
-  return { seconds: seconds * first, distance: distance * first, hit };
-}
+export {
+  flight,
+  sweep,
+  SurfaceIndex,
+  trajectoryPoint,
+  footprintInterval,
+} from "./contact.js";
+
 export function blast(distance, armour, cover, rules) {
   return (
     Math.max(0, 1 - distance / rules.blastRadius) /
@@ -183,4 +157,40 @@ export function indirect(target, neighbours, observed, random, rules) {
       : target;
   const width = spacing(rules) * 0.31;
   return { tile, x: (random() - 0.5) * width, z: (random() - 0.5) * width };
+}
+
+// Reuse a single seeded event per victim, irrespective of hex boundaries.
+// Resolve exposure for everyone before applying damage or secondary blasts.
+export function blastField(origin, targets, rules, exposure = () => 1) {
+  const hits = [];
+  for (const target of targets) {
+    const d = Math.hypot(
+      target.x - origin.x,
+      target.y - origin.y,
+      target.z - origin.z,
+    );
+    const raw = blast(d, target.armour ?? 0, target.cover ?? 0, rules);
+    if (raw <= 0) continue;
+    const effect = raw * Math.max(0, Math.min(1, exposure(origin, target)));
+    if (effect > 0) hits.push({ id: target.id, effect, distance: d });
+  }
+  return hits.sort(
+    (a, b) =>
+      a.distance - b.distance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
+
+// Signed grade is rise over horizontal run. Roads and bridges already
+// represent engineered grades. Wet cross-country climbs cost more for wheels.
+export function gradeCost(grade, method, wetness) {
+  const wheel = method === "wheel",
+    foot = method === "leg",
+    mud = wetness >= 2;
+  const limit = foot ? 0.75 : wheel ? (mud ? 0.19 : 0.32) : mud ? 0.33 : 0.5;
+  if (Math.abs(grade) > limit) return 99;
+  const resistance = grade >= 0 ? grade : -grade * 0.62;
+  return Math.floor(
+    resistance /
+      (foot ? 0.18 : wheel ? (mud ? 0.065 : 0.1) : mud ? 0.095 : 0.14),
+  );
 }

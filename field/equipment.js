@@ -996,11 +996,11 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
          float scuff=smoothstep(.49,.61,steel.r+pepper*.23-.09+(.5-dust)*.18);
          vec3 base=diffuseColor.rgb;
          float l=dot(base,vec3(.32,.54,.14));
-         vec3 plate=mix(base,vec3(l),.32)*vec3(.99,.94,.88);
-         plate*=clamp(1.+(steel.r-.39)*2.4+(oxide.r-.51)*1.24+(dust-.51)*1.39,.28,1.82);
-         plate=mix(plate,vec3(.17,.114,.063)*(.49+dust),.28*smoothstep(.43,.61,oxide.r)*(.6+localN.y*.33));
+         vec3 plate=mix(base,vec3(l),.23)*vec3(.92,.99,.91);
+         plate*=clamp(1.+(steel.r-.39)*1.23+(oxide.r-.51)*.72+(dust-.51)*.83,.46,1.56);
+         plate=mix(plate,vec3(.17,.114,.063)*(.49+dust),.17*smoothstep(.43,.61,oxide.r)*(.6+localN.y*.33));
          plate=mix(plate,vec3(.058,.037,.02)*(.21+dust*1.6),wet*.77);
-         plate=mix(plate,vec3(.32,.29,.23),scuff*.48);
+         plate=mix(plate,vec3(.32,.29,.23),scuff*.29);
          vec3 textile=base*clamp(.97+1.21*(dust-.5)+1.01*(oxide.r-.51)+.54*(pepper-.39),.53,1.55);
          textile=mix(textile,vec3(.085,.052,.025),.18*wet);
          vec3 flesh=base*vec3(.91,.84,.77)*clamp(.67+.46*dust+.22*oxide.g,.51,1.1);

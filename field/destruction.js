@@ -22,6 +22,7 @@ function blastStrength(e, unit) {
 
 export function impactPoint(point, approach, outcome, seed) {
   const p=point.clone();
+  if(outcome==="blocked")return p;
   if(outcome==="miss") {
     if(approach) {
       p.addScaledVector(approach,.286);

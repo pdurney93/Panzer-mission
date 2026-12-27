@@ -1,0 +1,55 @@
+// The High path is hardware-scaled. Both paths share the terrain and units.
+// Restrict supersampling to small render buffers so a 4K screen stays native.
+export function displayBudget(width, height, dpr, high, mobile, software) {
+  if (!high) return { ratio: 1, samples: 0, shadow: 1024 };
+  if (mobile || software)
+    return {
+      ratio: Math.min(dpr, mobile ? 1.2 : 1.5),
+      samples: 0,
+      shadow: mobile ? 1536 : 2048,
+    };
+  const pixels = Math.max(1, width * height);
+  const ratio = Math.max(1, Math.min(2, dpr, Math.sqrt(8294400 / pixels)));
+  return {
+    ratio,
+    samples: pixels * ratio * ratio <= 2400000 ? 4 : 0,
+    shadow: 3072,
+  };
+}
+
+// The visible dome and the lighting probe use the same cloud panorama. The
+// lower hemisphere represents light bouncing off fields and wooded ground.
+export function paintProbe(ctx, image) {
+  const { width, height } = ctx.canvas;
+  ctx.drawImage(image, 0, 0, width, height);
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, "rgba(98,129,169,.10)");
+  sky.addColorStop(0.47, "rgba(178,195,212,.14)");
+  sky.addColorStop(0.5, "#909991");
+  sky.addColorStop(0.54, "#616855");
+  sky.addColorStop(1, "#38342b");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+}
+
+export function outdoorLight(view, close) {
+  const clear = view.weather === "clear";
+  const rain = view.weather === "rain",
+    snow = view.weather === "snow";
+  const { hemi, sun, scene, sky } = view;
+  // Keep the map readable above the canopy. Let skylight fill the shadows
+  // near ground level and wet steel reflect the much brighter sky.
+  hemi.color.setHex(clear ? 0xc0d6ff : 0xd3dff0);
+  hemi.groundColor.setHex(snow ? 0xd1d7dd : 0x928367);
+  hemi.intensity = clear ? 1.41 - 0.12 * close : snow ? 1.88 : 1.47;
+  sun.color.setHex(clear ? 0xffebcb : 0xe3ecfa);
+  sun.intensity = clear ? 3.85 + close * 0.85 : rain ? 1.28 : 1.96;
+  sun.position.y = clear ? 30 - 9 * close : 38;
+  scene.environmentIntensity = clear ? 0.72 : 0.53;
+  scene.fog.color.setHex(
+    clear ? 0x9cafbf : rain ? 0x91a1af : snow ? 0xd0d5dd : 0xb6c2ca,
+  );
+  if (clear) scene.fog.far += 33 * close;
+  sky.material.color.setScalar(clear ? 1.27 : 0.74);
+  view.renderer.toneMappingExposure = clear ? 1.04 : 1.01;
+}

@@ -79,7 +79,7 @@ export function fieldKit({
     const img = photo(name),
       tex = new Texture();
     tex.wrapS = tex.wrapT = Repeat;
-    tex.anisotropy = handheld ? 2 : 4;
+    tex.anisotropy = handheld ? 2 : Math.min(8,view.renderer.capabilities.getMaxAnisotropy());
     if (!linear) tex.colorSpace = sRGB;
     const upload = () => {
       if (handheld && img.naturalWidth > 1536) {
@@ -205,12 +205,19 @@ export function fieldKit({
     const sample = v.landscape.height;
     v.groundHeight = sample;
 
+    v.daylight=handheld?null:texture(v,"daylight");
+    const mist=texture(v,"kloofendal");
     const skyMat = new Basic({
-      map: texture(v, "kloofendal"),
+      map: mist,
       side: DoubleSide,
       fog: false,
       depthWrite: false,
     });
+    v.updateSky=()=>{
+      const sunny=v.qualityTier==="high" && v.daylight && v.weather==="clear";
+      skyMat.map=sunny?v.daylight:mist;
+      v.sky.rotation.y=sunny?.04:2.4;
+    };
     // Fade the distant sky into the mission fog at the horizon.
     skyMat.onBeforeCompile = (shader) => {
       shader.uniforms.haze = { value: v.scene.fog.color };
@@ -224,16 +231,20 @@ export function fieldKit({
         "varying float altitude;uniform vec3 haze;\n" +
         shader.fragmentShader.replace(
           "#include <opaque_fragment>",
-          "outgoingLight=mix(haze,outgoingLight,smoothstep(.0,.24,altitude));\n#include <opaque_fragment>",
+          "outgoingLight=mix(haze,outgoingLight,smoothstep(.008,.187,altitude));\n#include <opaque_fragment>",
         );
     };
+    if(v.daylight) {
+      v.daylight.repeat.set(1,1.19);
+      v.daylight.offset.set(0,-.078);
+    }
     skyMat.map.repeat.set(1, 1.28);
     skyMat.map.offset.set(0, -0.062);
     v.sky = mesh(v, new GeometrySphere(119, 48, 32), skyMat, false);
     v.sky.scale.x = -1;
     v.sky.rotation.y = 2.4;
     v.sky.renderOrder = -20;
-    const N = handheld ? 1536 : 2048,
+    const N = handheld ? 1536 : 3072,
       ctx = canvas(N);
     ctx.fillStyle = "#00ff00";
     ctx.fillRect(0, 0, N, N);
@@ -296,7 +307,7 @@ export function fieldKit({
     geo.setAttribute("cover", new Attribute(new Float32Array(mask), 3));
     geo.computeVertexNormals();
     const biome = fromCanvas(v, ctx, true);
-    const tracks = canvas(handheld ? 512 : 1024);
+    const tracks = canvas(handheld ? 512 : 1536);
     v.ruts = wheelMarks(v, tracks, fromCanvas(v,tracks,true), Vector);
     const uniforms = {
       ...v.ruts.uniforms,
@@ -367,8 +378,8 @@ export function fieldKit({
         vec3 earth=mix(path*vec3(.97,.8,.68),mud*1.32,clamp(.66+.61*route.b+.44*bank,0.,1.));
         earth=mix(earth,leaves*vec3(.73,.78,.73),.26+.28*bank);
         col=mix(col,earth*vec3(.54,.47,.43)*(1.-.39*wet),exposed);
-        col*=clamp(.47+flecks.r*2.42,.38,1.48);
-        col*=.72+1.5*blade.g;
+        col*=clamp(.68+flecks.r*1.37,.53,1.32);
+        col*=.81+1.06*blade.g;
         vec3 marks=tracksAt(soilXZ);
         float gouge=smoothstep(.03,.87,marks.r);
         float heave=smoothstep(.05,.83,marks.g)*(.57+.43*smoothstep(.09,.22,mud.r));

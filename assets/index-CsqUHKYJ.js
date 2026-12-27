@@ -1,3 +1,4 @@
+import { displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
 import { penetration, aimFactor } from "../field/simulation/physics.js";
 import { fieldMesh, sandbags } from "../field/defences.js";
 import { Operations, newField } from "../field/operations.js";
@@ -13,7 +14,7 @@ import { reviewClock, stepAt } from "../field/replayClock.js";
 import { openFilmLab } from "../field/filmLab.js";
 import { plumeLayer } from "../field/filmFX.js";
 import { armourWorkshop, showArmour } from "../field/armour.js";
-import { fitRig, fieldScale } from "../field/scale.js";
+import { fitRig, fieldScale, worldMetre } from "../field/scale.js";
 import { lens, finish } from "../field/optics.js";
 import { syncEffects, stopEffects } from "../field/foley.js";
 import {
@@ -18432,7 +18433,7 @@ class Ir {
     this.tileLookup.clear();
     for (const e of this.state.tiles) this.tileLookup.set(e.key, e);
     this.ops = this.state.field ? new Operations(this, {
-      random:_u, adjacent:ac, distance:ut, world:Wt, radius:Fn, base:Ot, axial:wD, noise:wt
+      random:_u, adjacent:ac, distance:ut, world:Wt, radius:Fn, base:Ot, axial:wD, noise:wt, yaw:u=>Ur(ws(u))
     }) : null;
   }
   getUnitsAt(q,r) {
@@ -18600,9 +18601,9 @@ class Ir {
     return Math.max(1, e.maxMovement - (e.method === "leg" ? 0 : t)
       - Math.floor((e.fatigue||0)/4) - (e.parts?.includes("engine")?2:0));
   }
-  movementCost(e, t) {
+  movementCost(e, t, from) {
     const base=this.baseMovementCost(e,t);
-    return this.ops ? this.ops.cost(e,t,base) : base;
+    return this.ops ? this.ops.cost(e,t,base,from) : base;
   }
   baseMovementCost(e,t) {
     if (t.type === "river") return t.bridge ? 1 : 99;
@@ -18661,7 +18662,7 @@ class Ir {
         for (const g of ac(m.q, m.r)) {
           const v = this.getTileAt(g.q, g.r);
           if (!v) continue;
-          const b = this.movementCost(t, v),
+          const b = this.movementCost(t, v, m),
             _ = d + b;
           if (b > 20 || _ > l) continue;
           if (this.ops && !this.ops.canEnter(t,v,true)) continue;
@@ -19118,7 +19119,11 @@ class Ir {
   isSoftTarget(e) {
     return e.cls === "infantry" || e.cls === "artillery";
   }
-  getForecast(e, t) {
+  getForecast(e,t) {
+    const forecast=this.baseForecast(e,t);
+    return this.ops ? this.ops.preview(this.getUnit(e),this.getUnit(t),forecast) : forecast;
+  }
+  baseForecast(e, t) {
     const i = this.getUnit(e),
       r = this.getUnit(t);
     if (!i || !r) return null;
@@ -19275,7 +19280,7 @@ class Ir {
     );
   }
   applyStrike(e, t, i, r, o) {
-    if(this.ops) return this.ops.strike(e,t,i,r,v=>this.resolveStrike(e,v,i,r,o));
+    if(this.ops) return this.ops.strike(e,t,i,r,v=>this.resolveStrike(e,v,i,r,o),o?.opportunity);
     return this.resolveStrike(e,t,i,r,o);
   }
   resolveStrike(e,t,i,r,o) {
@@ -19735,8 +19740,8 @@ class Ir {
         const S = b[b.length - 1],
           E = this.getTile(v[w]),
           T = Tg(S);
-        if (!E || ut(T, E) !== 1 || this.movementCost(d, E) > 20) break;
-        const A = this.movementCost(d, E);
+        if (!E || ut(T, E) !== 1 || this.movementCost(d, E, this.getTile(S)) > 20) break;
+        const A = this.movementCost(d, E, this.getTile(S));
         if (_ + A > m) break;
         ((_ += A), b.push(E.key));
       }
@@ -47459,7 +47464,7 @@ function hy(n) {
   const e = Na + (n.simTime ?? 0) * fp;
   if (n.type === "strike") {
     const t = n.support || n.opportunity ? 0.16 : 0.14,
-      i = n.support ? 0.62 : 0.5;
+      i = n.flight!=null ? t+Math.max(1/24,n.flight) : n.support ? 0.62 : 0.5;
     // Each pulse resolves movement before fire. Give the rigs time to reach
     // the firing hex before sampling the barrel and target positions.
     return { start: e + 0.46 + (n.roundIndex||0)*.31, duration: i + 0.62, muzzleAt: t, impact: i };
@@ -50074,7 +50079,7 @@ function _L(n, e, t) {
     i
   );
 }
-function SL(n) {
+function SL(n,daylight) {
   const e = new oE(),
     t = document.createElement("canvas");
   ((t.width = 512), (t.height = 256));
@@ -50096,6 +50101,7 @@ function SL(n) {
       (i.fillStyle = b),
       i.fillRect(g - 60, v - 60, 120, 120));
   }
+  if(daylight)paintProbe(i,daylight);
   const o = new _c(t);
   o.colorSpace = zi;
   const l = new Xr(40, 32, 16),
@@ -50105,7 +50111,7 @@ function SL(n) {
     new Xr(2.4, 12, 8),
     new bi({ color: new bt(4.5, 3.8, 2.4) }),
   );
-  (h.position.set(-18, 26, 16), e.add(h));
+  (daylight?h.position.set(-30,22,-16):h.position.set(-18, 26, 16), e.add(h));
   const p = new Lv(n),
     d = p.fromScene(e, 0.035);
   return (
@@ -50113,7 +50119,7 @@ function SL(n) {
     {
       target: d,
       dispose: () => {
-        (o.dispose(), l.dispose(), u.dispose(), d.dispose());
+        (o.dispose(), l.dispose(), u.dispose(), h.geometry.dispose(), h.material.dispose(),d.dispose());
       },
     }
   );
@@ -50157,12 +50163,9 @@ class k1 {
   constructor(e, t) {
     ((this.canvas = e),
       (this.renderer = ML(e, t)),
-      this.renderer.setPixelRatio(
-        Math.min(
-          window.devicePixelRatio,
-          t === "high" ? (handheld ? 1.2 : 1.6) : 1,
-        ),
-      ),
+      (this.softwareGL=this.isSoftwareRenderer()),
+      (this.display=displayBudget(innerWidth,innerHeight,devicePixelRatio,t==="high",handheld,this.softwareGL)),
+      this.renderer.setPixelRatio(this.display.ratio),
       this.renderer.setSize(window.innerWidth, window.innerHeight, !1),
       (this.renderer.outputColorSpace = zi),
       (this.renderer.toneMapping = l1),
@@ -50212,10 +50215,7 @@ class k1 {
       i.target.position.set(this.mapCenter.x, 0, this.mapCenter.z),
       this.scene.add(i.target),
       (i.castShadow = t === "high"),
-      i.shadow.mapSize.set(
-        t === "high" ? 2048 : 1024,
-        t === "high" ? 2048 : 1024,
-      ),
+      i.shadow.mapSize.setScalar(this.display.shadow),
       (i.shadow.camera.left = -32),
       (i.shadow.camera.right = 32),
       (i.shadow.camera.top = 30),
@@ -50393,10 +50393,25 @@ class k1 {
   wegoOrderSignature = "";
   battlefieldTextures = [];
   showAllHexes = !1;
+  configureDisplay(width,height) {
+    const d=displayBudget(width,height,devicePixelRatio,this.qualityTier==="high",handheld,this.softwareGL);
+    if(this.display.ratio!==d.ratio)this.renderer.setPixelRatio(d.ratio);
+    if(d.shadow!==this.display.shadow) {
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map=null;
+      this.sun.shadow.mapSize.setScalar(d.shadow);
+    }
+    if(this.composer && this.display.samples!==d.samples){
+      this.composer.renderTarget2.dispose();
+      this.composer.renderTarget2.samples=Math.min(d.samples,this.renderer.capabilities.maxSamples);
+    }
+    this.display=d;
+  }
   initPostProcessing(e) {
     ((this.qualityTier = e),
       this.composer ||
         ((this.composer = new WO(this.renderer)),
+        (this.composer.renderTarget2.samples=Math.min(this.display.samples,this.renderer.capabilities.maxSamples)),
         this.composer.addPass(new XO(this.scene, this.camera)),
         (this.optics = new CE(lens)),
         (this.optics.uniforms.zBuffer.value =
@@ -51588,8 +51603,8 @@ class k1 {
     );
     const i = t.getTile(e.to);
     if (!i) return;
-    const r = atPost(Wt(i.q, i.r),e.targetPost),
-      o = new B(r.x, i.height + 0.72, r.z),
+    const r = atPost(Wt(i.q, i.r),e.contactPost??e.targetPost),
+      o = new B(r.x, e.impactY!=null ? e.impactY*worldMetre : i.height + 0.72, r.z),
       l = e.unitId !== void 0 ? t.getUnit(e.unitId) : void 0,
       u =
         e.sourceVisible !== !1 &&
@@ -51613,7 +51628,10 @@ class k1 {
     if (u) {
       const v = m ? m.rig.muzzles.map((b) => b.getWorldPosition(new B())) : [d];
       for (const b of v.slice(0, 4)) this.spawnMuzzle(b);
-      if (l?.cls === "infantry" && v.length > 1)
+      if(e.flight!=null && v.length) {
+        const duration=Math.max(1/24,e.flight);
+        this.spawnProjectile(v[0],o,duration,e.rise*worldMetre);
+      } else if (l?.cls === "infantry" && v.length > 1)
         for (let b = 0; b < 3; b++) {
           const _ = v[b % v.length],
             w = o.clone().add(new B((b - 1) * 0.22, 0, (b % 2) * 0.16));
@@ -51981,7 +51999,7 @@ class k1 {
         }
         const u = 1 - l.life / l.maxLife;
         (l.mesh.position.lerpVectors(l.from, l.to, u),
-          (l.mesh.position.y += Math.sin(u * Math.PI) * l.arc),
+          (l.mesh.position.y += 4*u*(1-u)*l.arc),
           l.mesh.lookAt(l.to));
       }
       for (const l of this.flashes)
@@ -52502,8 +52520,8 @@ class k1 {
         } else if (m.kind === "strike") {
           const g = m.event.from
               ? atPost(this.worldForKey(m.event.from, t),m.event.post)
-              : atPost(this.worldForKey(m.event.to, t),m.event.targetPost),
-            v = atPost(this.worldForKey(m.event.to, t),m.event.targetPost);
+              : atPost(this.worldForKey(m.event.to, t),m.event.contactPost??m.event.targetPost),
+            v = atPost(this.worldForKey(m.event.to, t),m.event.contactPost??m.event.targetPost);
           p.push({
             kind: "strike",
             start: d,
@@ -52704,7 +52722,7 @@ class k1 {
           muzzleAt: 0,
         });
       } else if (h.type === "strike" && h.to) {
-        const d = atPost(this.worldForKey(h.to, t),h.targetPost),
+        const d = atPost(this.worldForKey(h.to, t),h.contactPost??h.targetPost),
           m =
             h.from && h.sourceVisible !== !1
               ? atPost(this.worldForKey(h.from, t),h.post)
@@ -53768,9 +53786,10 @@ class k1 {
         const g = p !== void 0 ? this.unitVisuals.get(p) : void 0,
           v = p !== void 0 ? t.runtimeUnits.get(p) : void 0,
           b = u.event.to
-            ? atPost(this.worldForKey(u.event.to, e),u.event.targetPost)
+            ? atPost(this.worldForKey(u.event.to, e),u.event.contactPost??u.event.targetPost)
             : (u.path[u.path.length - 1] ?? u.path[0]);
         if (t.clip.wego) b.y = this.filmGround(b);
+        const impactY=u.event.impactY!=null ? u.event.impactY*worldMetre : null;
         if (u.event.sourceVisible !== !1) {
           const w =
               g && g.root.visible
@@ -53778,6 +53797,8 @@ class k1 {
                   .map((E) => E.getWorldPosition(new B()))
                 : [u.path[0].clone().add(new B(0, 0.8 * t.modelScale, 0))],
             S = b.clone().add(new B(0, 0.52 * t.modelScale, 0));
+          if(impactY!=null) S.y=impactY;
+          if(!w.length)w.push(u.path[0].clone());
           for (const E of w.slice(0, 4))
             i.push({
               kind: "muzzle",
@@ -53793,7 +53814,13 @@ class k1 {
               seed: p ?? 1,
               scale: 1,
             });
-          if (v?.cls === "artillery") {
+          if(u.event.flight!=null) {
+            // The replay clock also overlaps movement and firing. Keep the
+            // shot anchored to the recorded impact even on slow-motion seeks.
+            const duration=m-d;
+            i.push({kind:"shell",time:d,duration,endTime:m,arc:u.event.rise*worldMetre,
+              from:w[0].clone(),to:S.clone(),count:0,casualties:0,seed:0,scale:1});
+          } else if (v?.cls === "artillery") {
             const E = Math.max(0.25, u.impact - h);
             i.push({
               kind: "shell",
@@ -53866,6 +53893,7 @@ class k1 {
         if(u.event.offmap) r.push({time:m,kind:"incoming",key:"incoming:"+m});
         if(u.event.collateral || u.event.offmap==="smoke") continue;
         const _ = b.clone().add(new B(0, 0.45 * t.modelScale, 0));
+        if(impactY!=null) _.y=impactY;
         if(u.event.cookoff) l(m+.65,_,26,6,1.55,u);
         (l(
           m,
@@ -53951,10 +53979,10 @@ class k1 {
           (d.life = Math.max(0, h.duration - p)),
           d.mesh.scale.setScalar(Math.sqrt(t.modelScale)),
           d.mesh.position.lerpVectors(h.from, h.to, m),
-          (d.mesh.position.y += Math.sin(m * Math.PI) * h.arc));
+          (d.mesh.position.y += 4*m*(1-m)*h.arc));
         const g = Math.min(1, m + 0.03),
           v = new B().lerpVectors(h.from, h.to, g);
-        ((v.y += Math.sin(g * Math.PI) * h.arc),
+        ((v.y += 4*g*(1-g)*h.arc),
           v.distanceToSquared(d.mesh.position) > 1e-6
             ? d.mesh.lookAt(v)
             : d.mesh.lookAt(h.to),
@@ -54167,6 +54195,8 @@ class k1 {
     if (e.kind === "strike") {
       const l = o(i?.unitId),
         u = o(i?.targetId);
+      if(i?.obstacle) return "Shot stopped by "+i.obstacle;
+      if(i?.offmap) return "Off-map "+i.offmap.toUpperCase()+" · "+i.to;
       if (i?.sourceVisible === !1)
         return `${i.opportunity ? "Opportunity fire" : i.support ? "Incoming support fire" : "Incoming fire"} from unseen position · ${u?.name ?? "Target"} loses ${i.casualties ?? 0}`;
       const h = i?.opportunity
@@ -54248,6 +54278,8 @@ class k1 {
       const p = l.event,
         d = o(p.unitId),
         m = o(p.targetId);
+      if(p.obstacle) return r+" · Shot stopped by "+p.obstacle;
+      if(p.offmap) return r+" · Off-map "+p.offmap.toUpperCase()+" · "+p.to;
       if (p.sourceVisible === !1)
         return `${r} · ${p.opportunity ? "Opportunity fire" : "Incoming fire"} on ${m?.name ?? "unit"} (−${p.casualties ?? 0}) from unseen position`;
       const g = p.opportunity
@@ -54391,6 +54423,7 @@ class k1 {
       for (const c of this.contactVisuals.values()) hide(c);
     }
     this.sky.position.copy(this.camera.position);
+    this.updateSky?.();
     this.sky.material.color.setScalar(this.weather === "clear" ? 1.35 : 0.81);
     this.scene.fog.near = Math.max(1, dist * (dist > 32 ? 0.98 : 0.76));
     this.scene.fog.far =
@@ -54423,13 +54456,24 @@ class k1 {
       this.sun.target.position.set(a.x, 0, a.z);
       this.sun.target.updateMatrixWorld();
     }
+    const desktop=!handheld && this.qualityTier==="high";
+    if(desktop) {
+      if(!this.daylightProbe && this.daylight?.image?.width){
+        this.daylightProbe=SL(this.renderer,this.daylight.image);
+      }
+      this.scene.environment=this.weather==="clear" && this.daylightProbe ? this.daylightProbe.target.texture : this.envTarget.texture;
+      outdoorLight(this,closeBlend);
+    }
     if (this.optics) {
       const u = this.optics.uniforms;
+      u.desktop.value=desktop?1:0;
+      this.finish.uniforms.desktop.value=desktop?1:0;
+      this.finish.uniforms.acrylic.value=desktop && this.acrylic ? 1 : 0;
       u.near.value = this.camera.near;
       u.far.value = this.camera.far;
       u.lensScale.value = this.camera.projectionMatrix.elements[5] * 0.5;
       u.closeBlend.value = closeBlend;
-      u.focus.value = closeBlend > 0
+      u.focus.value = desktop || closeBlend > 0
         ? this.cinema?.directed
           ? (this.cinema.focusDistance ?? dist)
           : dist
@@ -54454,6 +54498,7 @@ class k1 {
       for (const u of this.unitVisuals.values()) u.root.scale.setScalar(1);
   }
   resize(e, t) {
+    this.configureDisplay(e,t);
     ((this.camera.aspect = e / t),
       this.camera.updateProjectionMatrix(),
       this.renderer.setSize(e, t, !1),
@@ -54472,14 +54517,18 @@ class k1 {
     return /SwiftShader|llvmpipe|Software/i.test(i);
   }
   setQuality(e) {
+    if(e==="low") {
+      this.scene.environment=this.envTarget.texture;
+      this.scene.environmentIntensity=.5;
+      this.renderer.toneMappingExposure=1.06;
+      this.sun.color.setHex(0xffebd0);
+      this.hemi.color.setHex(0xe2ecfa);
+      this.hemi.groundColor.setHex(0xc3ab94);
+      this.setWeather(this.weather??"clear");
+    }
     if (e === "high" && !this.composer) this.initPostProcessing(e);
     ((this.qualityTier = e),
-      this.renderer.setPixelRatio(
-        Math.min(
-          window.devicePixelRatio,
-          e === "high" ? (handheld ? 1.2 : 1.5) : 1,
-        ),
-      ),
+      this.configureDisplay(window.innerWidth,window.innerHeight),
       (this.renderer.shadowMap.enabled = e === "high"),
       (this.sun.castShadow = e === "high"),
       this.composer &&
@@ -54619,7 +54668,7 @@ class k1 {
         this.composer.renderTarget2.dispose(),
         (this.composer = null));
     }
-    (this.envDisposer?.(),
+    (this.daylightProbe?.dispose(),this.envDisposer?.(),
       this.smokeLayer.dispose(),
       this.fireLayer.dispose(),
       this.scorchLayer.dispose(),
@@ -54884,6 +54933,7 @@ function PL() {
     return {
       muted: !!t.muted,
       quality: t.quality === "low" ? "low" : "high",
+      acrylic: !handheld && t.acrylic === true,
       autoCinema: t.autoCinema !== !1,
       autoTurnReview: t.autoTurnReview !== !1,
       combatModel: t.combatModel === "classic" ? "classic" : "hybrid",
@@ -64542,7 +64592,7 @@ function jT(n) {
   if (n.type === "retreat") return n.path?.[0];
 }
 function Vu(n, e, t) {
-  if (n.type === "strike" && n.to && (n.targetId !== void 0 || n.offmap)) {
+  if (n.type === "strike" && n.to && (n.targetId !== void 0 || n.offmap || n.obstacle)) {
     const r = n.unitId!==undefined && (t(n.unitId) === 0 || n.sourceVisible !== !1);
     e.push({
       type: "strike",
@@ -64550,7 +64600,8 @@ function Vu(n, e, t) {
       targetId: n.targetId, targetPost:n.targetPost,
       offmap:n.offmap, observerId:n.observerId, collateral:n.collateral,
       cookoff:n.cookoff, roundIndex:n.roundIndex, damage:n.damage,
-      ...(r ? { from: n.from, post:n.post } : {}),
+      obstacle:n.obstacle, contactPost:n.contactPost, impactY:n.impactY,
+      ...(r ? { from: n.from, post:n.post, flight:n.flight, rise:n.rise } : {}),
       to: n.to,
       support: n.support,
       casualties: n.casualties,
@@ -64788,6 +64839,7 @@ class c8 {
       )),
       (this.engine = new Ir(194504, "standard")),
       (this.view = new k1(e, this.quality)),
+      (this.view.acrylic = !!i.acrylic),
       (this.software = this.view.isSoftwareRenderer()) &&
         ((this.quality = "low"), this.view.setQuality("low")),
       this.beginTurnRecording(),
@@ -65575,6 +65627,7 @@ class c8 {
     DL({
       muted: this.audio.muted,
       quality: this.quality,
+      acrylic: this.view.acrylic,
       autoCinema: this.autoCinema,
       autoTurnReview: this.autoTurnReview,
       combatModel: this.combatModel,
@@ -66494,6 +66547,7 @@ class c8 {
       savedAt: this.savedAt,
       muted: this.audio.muted,
       quality: this.quality,
+      acrylic: this.view.acrylic,
       showLabels: this.showLabels,
       banner: this.banner,
       hoverHex: this.hoverHex,
@@ -70047,8 +70101,20 @@ function f8() {
                               M.jsx("span", { children: "Graphics quality" }),
                               M.jsx("b", {
                                 children:
-                                  t.quality === "high" ? "High" : "Performance",
+                                  t.quality === "high" ? (handheld?"High":"Desktop High") : "Performance",
                               }),
+                            ],
+                          }),
+                          !handheld && t.quality === "high" && M.jsxs("button", {
+                            onClick: () => {
+                              d.view.acrylic = !d.view.acrylic;
+                              d.persistSettings();
+                              d.refreshView();
+                            },
+                            children: [
+                              M.jsx(gg, { size: 15 }),
+                              M.jsx("span", { children: "Visual style" }),
+                              M.jsx("b", { children: t.acrylic ? "Acrylic" : "Natural" }),
                             ],
                           }),
                           M.jsxs("button", {

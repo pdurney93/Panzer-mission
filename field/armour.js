@@ -129,7 +129,7 @@ function material(view, maps, type) {
       float chips=smoothstep(.55,.76,paint.r*.38+fleck*.42+polished*.6);
       plate*=1.-.19*wet;
       plate=mix(plate,vec3(.23,.206,.158),clamp(polished*.38+chips*.57,0.,1.));
-      plate*=clamp(.97+(paint.r-.4)*1.66+(dust-.51)*1.11+(fine-.4)*1.06,.36,1.88);
+      plate*=clamp(.97+(paint.r-.4)*1.17+(dust-.51)*.86+(fine-.4)*.62,.49,1.59);
       float splash=smoothstep(.48,.66,mud*.42+dust*.28+fleck*.48)*clamp(1.65-P.y,0.,1.);
       plate=mix(plate,vec3(.088,.057,.032)*(.41+1.36*dust+.86*(fine-.4)),.61*dirt+.32*splash);
       plate+=vec3(.035,.029,.021)*smoothstep(.45,.66,mud)*max(stockN.y,0.);
@@ -139,7 +139,7 @@ function material(view, maps, type) {
         .replace(
           "#include <roughnessmap_fragment>",
           `
-      float roughnessFactor=clamp(.79-.19*wet-.15*splash-.34*polished-.12*steel+.16*(dust-.5),.31,1.);
+      float roughnessFactor=clamp(.716-.16*wet-.15*splash-.34*polished-.12*steel+.16*(dust-.5),.31,1.);
     `,
         )
         .replace(

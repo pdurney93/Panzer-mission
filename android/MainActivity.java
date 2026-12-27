@@ -192,7 +192,7 @@ public final class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setUseWideViewPort(true);
         settings.setTextZoom(100);
-        settings.setUserAgentString(settings.getUserAgentString() + " IronFrontAndroid/25");
+        settings.setUserAgentString(settings.getUserAgentString() + " IronFrontAndroid/26");
         game.setWebViewClient(new LocalClient(getAssets()));
         game.addJavascriptInterface(filmSave, "FilmSave");
         game.setWebChromeClient(new WebChromeClient());

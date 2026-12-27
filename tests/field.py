@@ -23,6 +23,39 @@ def exercise(page, url):
       game.selectUnit(0); game.update(.02); v.render(); v.camera.updateMatrixWorld();
       window.copy=()=>eng.constructor.fromSaved(structuredClone(eng.state));
     }""")
+    ev("""()=>{
+      const e=copy(),o=e.ops,m=o.map,Index=m.buildings.constructor;
+      const gun=e.getUnit(1),target=e.getUnit(2),wreck=e.getUnit(0);
+      e.state.units=[gun,target];
+      Object.assign(gun,{q:-2,r:14,post:null});
+      Object.assign(target,{q:0,r:14,post:null});
+      m.height=()=>0;
+      const a=m.point(gun),b=m.point(target);
+      const tile=e.getTileAt(-1,14);
+      const wall={id:"test",kind:"building",tile,x:(a.x+b.x)/2,z:a.z,
+                  base:0,top:5,halfWidth:4,halfLength:9,yaw:.2};
+      tile.damage=0;
+      m.buildings=new Index([wall]);
+      const events=[],strength=target.strength;
+      const result=e.applyStrike(gun,target,false,events);
+      if(result.outcome!=="blocked" || tile.damage!==1 || target.strength!==strength ||
+         events[0].obstacle!=="building" || !(events[0].flight>0 && events[0].rise>0) ||
+         !events[0].targetPost || m.transmission(a,b)>=.5)throw Error("Wall contact");
+      o.damage(tile,3);
+      if(o.trace(gun,target).kind || m.transmission(a,b)!==1)throw Error("Wall never collapsed");
+      Object.assign(wreck,{q:-1,r:14,strength:0,post:{x:0,z:0},archetype:"sherman"});
+      tile.wrecks=1;
+      e.state.units.push(wreck);
+      if(o.trace(gun,target).kind!=="wreck" || m.transmission({...a,y:.7},{...b,y:.7})>=1)
+        throw Error("Wreck shielding");
+      e.state.units=[target];
+      m.buildings=new Index([]);
+      const offset=((b.x-wall.x)/2-5)/o.metres;
+      target.post={x:-offset,z:0};target.suppression=0;
+      o.blastAt(tile,{x:offset,z:0},events);
+      if(!target.suppression) throw Error("Hex boundary stopped blast");
+    }""")
+    print("PASS  Direct hit, collapse, wreck shielding and cross-hex blast",flush=True)
     def click(key):
         xy = ev("key=>dbg.screenPosition(key)", key)
         page.mouse.click(xy["x"], xy["y"])

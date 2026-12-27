@@ -28,22 +28,37 @@ export function undergrowth(
       dz = -Math.sin(a) * w;
     const lean = 0.14 + noise(i, 927, 5) * 0.91,
       h = 0.013 + noise(i, 927, 8) * 0.026;
-    xyz.push(
-      x - dx,
-      -0.005,
-      z - dz,
-      x + dx,
-      -0.005,
-      z + dz,
-      x + Math.sin(a) * h * lean,
-      h,
-      z + Math.cos(a) * h * lean,
-    );
+    const u = Math.sin(a),
+      v = Math.cos(a);
     const light = noise(i, 927, 9) * 0.65 + 0.52;
-    for (const k of [0.28, 0.33, 0.86]) {
-      rgb.push(light * k, light * k, light * k);
-      normals.push(Math.sin(a) * 0.32, 0.88, Math.cos(a) * 0.32);
+    // A bent blade tapers towards its tip. Keep a single triangle on phones.
+    function vertex(side, t, brightness) {
+      const bend = t * t * h * lean;
+      const width = side * (1 - 0.65 * t);
+      xyz.push(
+        x + dx * width + u * bend,
+        h * t - 0.005 * (1 - t) + 0.002 * t,
+        z + dz * width + v * bend,
+      );
+      const c = brightness * light;
+      rgb.push(c * (1 + 0.13 * t), c, c * (1 - 0.16 * t));
+      normals.push(
+        u * (0.62 - 0.48 * t),
+        0.74 + 0.22 * t,
+        v * (0.62 - 0.48 * t),
+      );
     }
+    vertex(-1, 0, 0.22);
+    vertex(1, 0, 0.24);
+    if (!handheld) {
+      vertex(-1, 0.57, 0.64);
+      vertex(-1, 0.57, 0.64);
+      vertex(1, 0, 0.24);
+      vertex(1, 0.57, 0.65);
+      vertex(-1, 0.57, 0.64);
+      vertex(1, 0.57, 0.65);
+    }
+    vertex(0, 1, 1.12);
   }
   const geom = new Buffer();
   for (const [key, data] of [
@@ -63,16 +78,18 @@ export function undergrowth(
       "#include <normal_fragment_begin>",
       "#include <normal_fragment_begin>\nnormal*=faceDirection;",
     );
-    Object.assign(shader.uniforms,v.ruts.uniforms);
-    shader.vertexShader = rutSampler+shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      `
+    Object.assign(shader.uniforms, v.ruts.uniforms);
+    shader.vertexShader =
+      rutSampler +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
     #include <begin_vertex>
     vec3 tread=tracksAt(instanceMatrix[3].xz+position.xz);
     transformed.y-=.04*smoothstep(.12,.8,tread.r+tread.g*.7);
     transformed.y-=.115*smoothstep(1.45,2.24,length(cameraPosition-instanceMatrix[3].xyz));
    `,
-    );
+      );
   };
   const step = handheld ? 18 : 21;
   const mesh = new Instanced(geom, material, 25 * step * step);

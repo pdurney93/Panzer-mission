@@ -1,4 +1,5 @@
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
+import { PhysicalMap } from "./physicalMap.js";
 import { mapGround } from "./landscape.js";
 import { rulesFor } from "./simulation/rules.js";
 import {
@@ -10,8 +11,8 @@ import {
   admits,
   cost,
   protection,
-  flight,
-  blast,
+  blastField,
+  gradeCost,
   commandLag,
   weatherStep,
 } from "./simulation/physics.js";
@@ -55,6 +56,7 @@ export class Operations {
     ).ground;
     this.rules = this.env.rules;
     this.metres = spacing(this.rules) / Math.sqrt(3) / api.radius;
+    this.map = new PhysicalMap(this);
     for (const t of engine.state.tiles) {
       t.damage ??= 0;
       if (
@@ -117,8 +119,23 @@ export class Operations {
       t = { ...t, bridge: false };
     return admits(t, u, occupants, this.rules);
   }
-  cost(u, t, base) {
-    return cost(base, t, u, this.env, this.rules);
+  cost(u, t, base, from = this.tile(u)) {
+    const travel = cost(base, t, u, this.env, this.rules);
+    if (
+      travel >= 20 ||
+      !from ||
+      from.bridge ||
+      t.bridge ||
+      t.type === "river" ||
+      from.type === "river" ||
+      (t.road && from.road) ||
+      this.api.distance(from, t) !== 1
+    )
+      return travel;
+    const a = this.map.point(from, null, 0),
+      b = this.map.point(t, null, 0);
+    const grade = (b.y - a.y) / Math.hypot(b.x - a.x, b.z - a.z);
+    return Math.min(99, travel + gradeCost(grade, u.method, this.env.wetness));
   }
   place(u) {
     const t = this.tile(u),
@@ -231,46 +248,116 @@ export class Operations {
     for (const u of this.units(t)) this.refresh(u);
     this.e.invalidateVision();
   }
-  point(u) {
-    const p = this.api.world(u.q, u.r);
-    return {
-      x: (p.x + (u.post?.x || 0)) * this.metres,
-      z: (p.z + (u.post?.z || 0)) * this.metres,
-      y: u.method === "leg" ? 1.25 : 1.9,
-    };
+  trace(a, b, preview = false) {
+    return this.map.trace(a, b, preview);
   }
-  trace(a, b) {
-    const obstacles = this.e
-      .getAliveUnits()
-      .filter((v) => v !== a && v !== b)
-      .map((v) => ({
-        ...this.point(v),
-        top: v.method === "leg" ? 1.6 : 2.5,
-        radius: v.method === "leg" ? 1.1 : 1.8,
-        id: v.id,
-      }));
-    return flight(this.point(a), this.point(b), obstacles, this.rules);
+  preview(a, b, forecast) {
+    if (!forecast || a.cls === "artillery" || !forecast.canAttack)
+      return forecast;
+    const path = this.trace(a, b, true);
+    if (path.unreachable)
+      return {
+        ...forecast,
+        canAttack: false,
+        reason: "Beyond ballistic range",
+      };
+    const text =
+      path.kind === "unit"
+        ? this.e.getUnit(path.hit).side === a.side
+          ? "Friendly unit in line of fire"
+          : "Another unit intercepts this shot"
+        : path.kind
+          ? "Shot intercepted by " + path.kind
+          : Math.round(path.distance) +
+            " m · " +
+            path.seconds.toFixed(2) +
+            " s flight";
+    if (path.kind)
+      Object.assign(forecast, {
+        expectedDefenderLosses: 0,
+        defenderRange: [0, 0],
+        hitChance: 0,
+        penetrationChance: undefined,
+      });
+    forecast.modifiers.unshift(text);
+    return forecast;
   }
-  strike(a, b, support, events, resolve) {
+  strike(a, b, support, events, resolve, opportunity = false) {
     const area = support || a.cls === "artillery";
     const path = area ? null : this.trace(a, b);
-    const victim = this.e.getUnit(path?.hit) ?? b;
+    const visible = a.side === 0 || this.e.canSideSeeUnit(0, a);
+    if (path?.unreachable) {
+      if (visible)
+        this.e.addLog(a.name + " cannot reach the target.", "combat");
+      return {
+        casualties: 0,
+        suppression: 0,
+        retreated: false,
+        destroyed: false,
+        outcome: "miss",
+      };
+    }
+    const travel = path
+      ? { flight: path.seconds, rise: path.rise, impactY: path.point.y }
+      : null;
+    if (path?.kind && path.kind !== "unit") {
+      const tile =
+        this.map.buildings.byId.get(path.hit)?.tile ??
+        this.map.tile(path.point) ??
+        this.tile(b);
+      const post = this.map.post(path.point, tile);
+      if (path.kind === "building" && a.method !== "leg") this.damage(tile, 1);
+      const publicHit = visible || this.e.getVisibleHexes(0).has(tile.key);
+      if (publicHit) {
+        events.push({
+          type: "strike",
+          unitId: a.id,
+          from: key(a),
+          to: tile.key,
+          post: a.post,
+          targetPost: post,
+          sourceVisible: visible,
+          ammoAfter: a.ammo,
+          casualties: 0,
+          support: false,
+          opportunity,
+          outcome: "blocked",
+          obstacle: path.kind,
+          damage: tile.damage,
+          ...travel,
+        });
+        this.e.addLog(
+          (visible ? a.name + " — " : "") +
+            "Shot stopped by " +
+            path.kind +
+            ".",
+          "combat",
+        );
+      }
+      return {
+        casualties: 0,
+        suppression: 0,
+        retreated: false,
+        destroyed: false,
+        outcome: "blocked",
+      };
+    }
+    const victim = path?.kind === "unit" ? this.e.getUnit(path.hit) : b;
     const t = this.tile(victim),
       post = victim.post,
       start = events.length;
     const result = resolve(victim);
     const ev = events.slice(start).find((e) => e.type === "strike");
     if (!ev) return result;
-    Object.assign(ev, {
-      post: a.post,
-      targetPost: post,
-      flight: path?.seconds,
-    });
-    if (victim !== b && (victim.side === 0 || this.e.canSideSeeUnit(0, victim)))
-      this.e.addLog(
-        "Intervening unit in line of fire — " + victim.name + ".",
-        "combat",
-      );
+    Object.assign(ev, { post: a.post, targetPost: post }, travel);
+    if (victim !== b) {
+      ev.contactPost = this.map.post(path.point, t);
+      if (victim.side === 0 || this.e.canSideSeeUnit(0, victim))
+        this.e.addLog(
+          "Intervening unit in line of fire — " + victim.name + ".",
+          "combat",
+        );
+    }
     if (
       area ||
       (a.method !== "leg" && ev.outcome !== "ricochet" && ev.outcome !== "miss")
@@ -279,7 +366,15 @@ export class Operations {
     ev.damage = t.damage;
     this.losses(victim, ev, t, events);
     if (area) this.blastAt(t, post, events, victim);
-    return result;
+    return victim === b
+      ? result
+      : {
+          casualties: 0,
+          suppression: 0,
+          retreated: false,
+          destroyed: false,
+          outcome: "intercepted",
+        };
   }
   losses(u, ev, t, events) {
     u.stress = clamp(u.stress + ev.casualties, 0, 6);
@@ -337,18 +432,23 @@ export class Operations {
     this.e.invalidateVision();
   }
   blastAt(t, post, events, except, roundIndex) {
-    const centre = post ?? { x: 0, z: 0 };
-    for (const u of this.units(t)) {
-      if (u === except || u.strength <= 0) continue;
-      const d =
-        Math.hypot(u.post.x - centre.x, u.post.z - centre.z) * this.metres;
-      const effect = blast(
-        d,
-        u.method === "leg" ? 0 : 1.3,
-        u.entrenchment,
-        this.rules,
-      );
-      if (effect <= 0) continue;
+    const origin = this.map.point(t, post, 0.5);
+    const bodies = this.e
+      .getAliveUnits()
+      .filter((u) => u !== except)
+      .map((u) => ({
+        ...this.map.point(u, u.post, 0.9),
+        id: u.id,
+        cover: u.entrenchment,
+        armour: u.method === "leg" ? 0 : 1.3,
+      }));
+    const hits = blastField(origin, bodies, this.rules, (a, b) =>
+      this.map.transmission(a, b, except),
+    );
+    for (const { id, effect } of hits) {
+      const u = this.e.getUnit(id);
+      if (u.strength <= 0) continue;
+      const victimTile = this.tile(u);
       const casualties = Math.min(
         u.strength,
         Math.floor(effect * 3 + this.random()),
@@ -359,7 +459,7 @@ export class Operations {
         : 0;
       const ev = {
         type: "strike",
-        to: t.key,
+        to: victimTile.key,
         targetId: u.id,
         targetPost: u.post,
         casualties,
@@ -371,18 +471,19 @@ export class Operations {
         roundIndex,
         outcome: casualties ? "hit" : "suppress",
       };
-      if (u.side === 0 || this.e.getVisibleHexes(0).has(t.key)) events.push(ev);
+      if (u.side === 0 || this.e.getVisibleHexes(0).has(victimTile.key))
+        events.push(ev);
       if (!u.strength) {
         this.e.state.stats[u.side ? "enemiesDestroyed" : "unitsLost"]++;
         if (events.includes(ev))
           events.push({
             type: "destroyed",
             unitId: u.id,
-            position: t.key,
+            position: victimTile.key,
             casualties,
           });
       }
-      this.losses(u, ev, t, events);
+      this.losses(u, ev, victimTile, events);
     }
   }
   request(id, destination, kind) {
