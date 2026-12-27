@@ -72,3 +72,9 @@ export function fitRig(rig, unit) {
   tube.geometry.scale(radial, radial, end / bounds(tube).max.z);
   muzzle.position.z = rig.barrelLength = end;
 }
+
+// Approximate loaded tonnes for gameplay. Scenarios may override per vehicle.
+export const vehicleTonnes = {
+  sherman: 32, panzer4: 25, panther: 45, pershing: 42, m10: 30,
+  priest: 23, wespe: 11, m8: 8, greyhound222: 5,
+};

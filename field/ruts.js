@@ -1,3 +1,4 @@
+import { timeAt } from "./simulation/motion.js";
 // World-space soil disturbance. Only player-visible movement events enter
 // the history. The texture is a moving detail window over those paths.
 import { visibleDrive } from "./destruction.js";
@@ -33,7 +34,7 @@ export function wheelMarks(view, ctx, texture, Vector) {
     return a-Math.floor(a);
   };
 
-  function markPath(marks, id, points, start, duration, total) {
+  function markPath(marks, id, points, start, duration, total, ramp) {
     const belt = view.unitVisuals.get(id)?.rig.tracks;
     if (!belt || !total) return;
     const pitch = belt.pitch*worldMetre, width = belt.width*worldMetre;
@@ -49,7 +50,7 @@ export function wheelMarks(view, ctx, texture, Vector) {
           const axle = side*belt.offset*worldMetre;
           const x = a.x+t*(b.x-a.x)+sz*axle, z = a.z+t*(b.z-a.z)-sx*axle;
           if (!softGround(view.landscape,x,z)) continue;
-          marks.push({x,z,sx,sz,at:start+duration*at/total,width,pitch,
+          marks.push({x,z,sx,sz,at:start+timeAt(at/total,duration,ramp),width,pitch,
             seed:id*517+Math.round(at/pitch)*7+side, chevron:belt.chevron});
         }
       }
@@ -66,7 +67,7 @@ export function wheelMarks(view, ctx, texture, Vector) {
       for (const path of s.groupPaths ?? [s]) {
         const id = path.unitId ?? s.event.unitId;
         if (!visibleDrive(clip,units,s.event,id)) continue;
-        markPath(marks,id,path.path,s.start,s.duration,path.total);
+        markPath(marks,id,path.path,s.start,s.duration,path.total,s.ramp);
       }
     }
     view.damage.record(clip,steps,marks);

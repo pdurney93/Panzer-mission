@@ -1,3 +1,4 @@
+import { motion, distanceAt } from "../field/simulation/motion.js";
 import { metricProfile, switchProfile } from "../field/profile.js";
 import { playerRecord } from "../field/simulation/review.js";
 import { displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
@@ -17047,6 +17048,7 @@ class xD {
 const metricMap = metricProfile(location.search, {getItem:key => localStorage.getItem(key)});
 const metricSpacing = Math.sqrt(8000 / Math.sqrt(3));
 const marchSpeed = u => u?.method === "leg" ? 3.5 : u?.cls === "recon" ? 9 : 6.5;
+const march = (metres,u) => motion(metres, marchSpeed(u), u?.method==="leg" ? 2.4 : u?.cls==="recon" ? 3 : 1.85);
 const Fn = metricMap ? metricSpacing * worldMetre / Math.sqrt(3) : 1.22,
   Jf = 24,
   Fy = 18,
@@ -19519,7 +19521,7 @@ class Ir {
         .map((h) => this.getTileAt(h.q, h.r))
         .filter((h) => !!h)
         .filter(
-          (h) => this.movementCost(e, h) <= 3 && (this.ops ? this.ops.canEnter(e,h) : !this.getUnitAt(h.q, h.r)),
+          (h) => this.movementCost(e, h) <= 3 && (this.ops ? this.ops.canEnter(e,h) && this.ops.clearRoute(e,this.ops.tile(e),h,true) : !this.getUnitAt(h.q, h.r)),
         );
     if (!o.length) return !1;
     const l = (h) => ut(h, t) * 1.4 + Ot[h.type].defense * 2;
@@ -19866,6 +19868,12 @@ class Ir {
               continue;
             }
             if (O.method === "leg" && Gt(O) === "pinned" && T > 0) continue;
+            // A forced withdrawal breaks the plotted route, including a
+            // displacement caused by a support or opportunity shot this pulse.
+            if (metricMap && U.path[U.index-1] !== lt(O.q,O.r)) {
+              U.halted = true;
+              continue;
+            }
             if (metricMap && (p === 0 || T > 0)) continue;
             U.carry += T === 0 ? U.perPulse : 0;
             const R = U.path[U.index],
@@ -19875,7 +19883,7 @@ class Ir {
               continue;
             }
             const L = this.movementCost(O, P);
-            if (metricMap && (d - (U.readyAt ?? 0)) * marchSpeed(O) < metricSpacing * 1.3) continue;
+            if (metricMap && d - (U.readyAt ?? 0) < march(metricSpacing * 1.3,O).duration) continue;
             U.carry + 1e-6 < L ||
               A.push({ plan: U, fromKey: lt(O.q, O.r), tile: P, cost: L });
           }
@@ -19907,6 +19915,8 @@ class Ir {
               }
               continue;
             }
+            if (metricMap && (U.path[U.index-1] !== lt(P.q,P.r) || R >= 20)) continue;
+            if (this.ops && !this.ops.clearRoute(P,this.ops.tile(P),O,true)) continue;
             const W = lt(P.q, P.r);
             if (
               (D.delete(W),
@@ -19989,8 +19999,8 @@ class Ir {
             path: T, post:A?.unit.post,
             ...(A?.unit.side === 1 ? { observedSegments: U } : {}),
             pulse: p,
-            ...(metricMap ? {moveSeconds:metricSpacing/marchSpeed(A?.unit),
-              simTime:d-metricSpacing/marchSpeed(A?.unit)} : {simTime:d}),
+            ...(metricMap ? {moveSeconds:march(metricSpacing,A?.unit).duration,
+              simTime:d-march(metricSpacing,A?.unit).duration} : {simTime:d}),
           });
         }
       }
@@ -20052,9 +20062,12 @@ class Ir {
         for (let A = E; A < m.length; A++)
           ((m[A].pulse = p), (m[A].simTime = d + T));
       };
+      const displaced = unit => metricMap && m.some(event =>
+        event.type === "retreat" && event.unitId === unit.id);
       for (const E of w) {
         const T = E.shooter,
           A = this.getUnit(E.targetId);
+        if (displaced(T) || (A && displaced(A))) continue;
         if (
           !A ||
           T.strength <= 0 ||
@@ -20068,6 +20081,7 @@ class Ir {
         )
           continue;
         for (const P of this.getSupportUnits(A, { q: T.q, r: T.r })) {
+          if (displaced(P)) continue;
           if (T.strength <= 0 || this.state.status !== "active") break;
           ((P.ammo -= 1),
             (P.supportUsed = !0),
@@ -20083,7 +20097,7 @@ class Ir {
           U = !1;
         const O = () => {
             if (
-              N ||
+              N || displaced(T) || displaced(A) ||
               T.strength <= 0 ||
               A.strength <= 0 ||
               T.ammo <= 0 ||
@@ -20105,6 +20119,7 @@ class Ir {
           R = () => {
             if (
               U ||
+              displaced(T) || displaced(A) ||
               u.has(A.id) ||
               A.strength <= 0 ||
               T.strength <= 0 ||
@@ -20143,7 +20158,16 @@ class Ir {
       // A later arrival cannot borrow time from a shot fired at the
       // previous post. Start the next leg after recoil has settled.
       if (metricMap) for (const event of m) {
-        if (event.type !== "strike" || event.offmap) continue;
+        if (event.type === "retreat") {
+          const displaced = o.get(event.unitId);
+          if (displaced) displaced.halted = true;
+        }
+        if (event.type !== "strike") continue;
+        // A later leg cannot move its target away from a recorded impact.
+        const target = o.get(event.targetId);
+        if (target) target.readyAt = Math.max(target.readyAt ?? 0,
+          event.simTime + (event.flight ?? 0.46));
+        if (event.offmap) continue;
         const plan = o.get(event.unitId);
         if (plan) plan.readyAt = Math.max(plan.readyAt ?? 0, event.simTime + 0.5);
       }
@@ -52730,13 +52754,13 @@ class k1 {
             h.type === "retreat"
               ? Math.min(0.75, Math.max(0.45, p.duration))
               : p.duration;
-        const duration = metricMap
-          ? d.total/worldMetre/marchSpeed(e.initialUnits.find(u=>u.id===h.unitId)) : b;
+        const {duration, ramp} = metricMap
+          ? march(d.total/worldMetre,e.initialUnits.find(u=>u.id===h.unitId)) : {duration:b};
         posts.set(h.unitId,h.post);
         l.push({
           kind: h.type,
           start: metricMap && h.moveSeconds != null ? Math.max(0,v+h.moveSeconds-duration) : v,
-          duration,
+          duration, ramp,
           event: h,
           path: d.path,
           lengths: d.lengths,
@@ -53199,11 +53223,11 @@ class k1 {
               : 0),
         (d.turretLocal = 0));
     }
-    const l = (h, p, d, m, g, v) => {
+    const l = (h, p, d, m, g, v, ramp) => {
       const b = t.currentPositions.get(h);
       if (!b) return;
       const _ = i >= g + v ? 1 : Math.max(0, (i - g) / Math.max(0.001, v)),
-        w = my(p, d, m, _, b);
+        w = my(p, d, m, ramp ? distanceAt(i-g,v,ramp) : _, b);
       if (
         (t.unitYaws.set(h, w.yaw),
         t.unitTotalDist.set(h, (t.unitTotalDist.get(h) ?? 0) + w.distance),
@@ -53225,7 +53249,7 @@ class k1 {
       if (!(i < h.start)) {
         if (h.kind === "retreat" || h.kind === "move")
           h.event?.unitId !== void 0 &&
-            l(h.event.unitId, h.path, h.lengths, h.total, h.start, h.duration);
+            l(h.event.unitId, h.path, h.lengths, h.total, h.start, h.duration, h.ramp);
         else if (h.kind === "moveGroup" && h.groupPaths)
           for (const p of h.groupPaths)
             l(p.unitId, p.path, p.lengths, p.total, h.start, h.duration);

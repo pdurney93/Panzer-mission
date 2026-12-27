@@ -1,4 +1,6 @@
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
+import { profiles, vehicleTonnes } from "./scale.js";
+import { canCross, sweptHull } from "./simulation/motion.js";
 import { PhysicalMap } from "./physicalMap.js";
 import { mapGround } from "./landscape.js";
 import { rulesFor } from "./simulation/rules.js";
@@ -103,7 +105,45 @@ export class Operations {
   limit(t) {
     return protection(t, this.api.base[t.type].maxEntrenchment);
   }
+  supports(u, t) {
+    if (!t.bridge || !this.rules.metricGeometry || u.method === "leg") return true;
+    if (u.amphibious && t.damage >= 4) return true;
+    return canCross(t, {
+      width: profiles[u.archetype]?.[1] ?? 2.1,
+      tonnes: u.tonnes ?? vehicleTonnes[u.archetype] ?? 12,
+    });
+  }
+  clearRoute(u, from, to, executing = false) {
+    if (!this.rules.metricGeometry || u.method === "leg" || !from || from === to) return true;
+    const [length,width] = profiles[u.archetype] ?? [4.5,2.1];
+    const route = this.ground.routes.get(from.key + "/" + to.key);
+    const points = route?.length > 2 ? [...route] :
+      [this.api.world(from.q,from.r),this.api.world(to.q,to.r)];
+    const start = points[0], end = points.at(-1);
+    if (from.key === u.post?.tile)
+      points[0] = {x:start.x+u.post.x, z:start.z+u.post.z};
+    if (executing) {
+      const next = {...u,q:to.q,r:to.r};
+      this.place(next);
+      points[points.length-1] = {x:end.x+next.post.x,z:end.z+next.post.z};
+    }
+    const traffic = [];
+    for (const v of this.e.state.units) {
+      if (v.id === u.id || v.method === "leg" || !v.post) continue;
+      if (v.strength > 0 ? !executing : !this.tile(v)?.wrecks) continue;
+      traffic.push(this.map.body(v));
+    }
+    const metres = points.map(p => ({x:p.x*this.metres,z:p.z*this.metres}));
+    for (let i=1;i<metres.length;i++) {
+      const a=metres[i-1], b=metres[i];
+      const walls=this.map.buildings.between(a,b,Math.hypot(length,width)/2);
+      if (walls.some(w => !(w.tile?.damage >= 3) && sweptHull(a,b,width,length,w)) ||
+          traffic.some(v => sweptHull(a,b,width,length,v))) return false;
+    }
+    return true;
+  }
   canEnter(u, t, planning = false) {
+    if (!this.supports(u,t)) return false;
     const others = this.units(t).filter(
       (v) => !planning || v.side === u.side || this.e.canSideSeeUnit(u.side, v),
     );
@@ -112,6 +152,7 @@ export class Operations {
     return admits(t, u, others, this.rules);
   }
   canReserve(u, t, orders) {
+    if (!this.supports(u,t)) return false;
     const occupants = this.e
       .getAliveUnits(u.side)
       .filter((v) => (orders.get(v.id)?.destination ?? key(v)) === t.key);
@@ -121,6 +162,7 @@ export class Operations {
   }
   cost(u, t, base, from = this.tile(u)) {
     const travel = cost(base, t, u, this.env, this.rules);
+    if (travel < 20 && (!this.supports(u,t) || !this.clearRoute(u,from,t))) return 99;
     if (
       travel >= 20 ||
       !from ||

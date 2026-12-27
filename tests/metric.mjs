@@ -114,3 +114,31 @@ test('Player export excludes enemy snapshots, diagnostic fields and unobserved m
   record.events[1].path.pop();
   assert.equal(clip.events[2].path.length,2);
 });
+
+import { motion, distanceAt, timeAt, sweptHull, canCross } from '../field/simulation/motion.js';
+test('Acceleration and braking are reversible and respect the speed limit', () => {
+  for (const d of [1, 67.962, 120]) {
+    const {duration,ramp}=motion(d,6.5,1.8);
+    let last=0;
+    for(let i=0;i<=1000;i++){
+      const t=duration*i/1000, f=distanceAt(t,duration,ramp);
+      assert.ok(f>=last && (f-last)*d*1000/duration<=6.500001);
+      assert.ok(Math.abs(timeAt(f,duration,ramp)-t)<1e-6);
+      last=f;
+    }
+  }
+});
+test('A swept hull catches thin and rotated walls outside the centre line', () => {
+  const a={x:0,z:0}, b={x:0,z:68};
+  const wall={x:2,z:21.2,halfWidth:.05,halfLength:1,yaw:Math.PI/3};
+  assert.equal(sweptHull(a,b,3,6,wall),true);
+  assert.equal(sweptHull(b,a,3,6,{...wall,x:3}),false);
+  assert.equal(sweptHull(a,b,3,6,{...wall,x:0,z:70}),true);
+});
+test('Damaged bridges restrict heavy vehicles and lateral clearance', () => {
+  const tank={width:3.5,tonnes:44};
+  assert.equal(canCross({},tank),true);
+  assert.equal(canCross({damage:2},tank),false);
+  assert.equal(canCross({damage:2},{width:2,tonnes:9}),true);
+  assert.equal(canCross({}, {...tank,offset:.4}),false);
+});

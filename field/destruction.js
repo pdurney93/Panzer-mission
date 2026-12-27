@@ -1,3 +1,4 @@
+import { timeAt } from "./simulation/motion.js";
 // Damage is derived only from public replay events and rendered scenery.
 // Never mutate the map, the visibility solver or the simulation's random state.
 import { worldMetre } from "./scale.js";
@@ -96,7 +97,7 @@ export function destruction(view, Vector, Color, axial) {
           if(clearance(site,x-t*dx,z-t*dz)>half)continue;
         } else if(Math.hypot(x-dx*t,z-dz*t)>half+(kind==="tree" ? .021 : .074)*site.s)continue;
         const along=Math.max(0,length+t*d-.15);
-        out.push({site,at:start+duration*along/path.total,angle,power:1,blast:false});
+        out.push({site,at:start+timeAt(along/path.total,duration,path.ramp),angle,power:1,blast:false});
         affected.add(site);
       }
       length+=d;
