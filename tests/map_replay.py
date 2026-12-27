@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from subprocess import check_output
 import os
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT=Path(__file__).resolve().parents[1]
 source="""
@@ -30,7 +30,7 @@ if __name__=="__main__":
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.set_content(path.read_text())
             page.click("#play")
-            page.wait_for_function("Number(document.querySelector('#seek').value)>.1")
+            expect(page.locator("output")).not_to_have_text("0.0 / 60.0 s",timeout=30000)
             page.click("#play")
             def sample(t):
                 return page.evaluate("""t=>{
