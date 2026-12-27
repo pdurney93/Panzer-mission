@@ -1,3 +1,4 @@
+import { loadout, chooseRound, expend } from "../field/simulation/ammunition.js";
 import { combinedArms, planSequence, formation as orderFormation, engagementPriority, positionValue, needsRally } from "../field/simulation/doctrine.js";
 import { armour as RD, penetrationBands as PD } from "../field/data/armour.js";
 import { plateResistance, rangeRating } from "../field/simulation/armour.js";
@@ -18003,7 +18004,7 @@ function SS(n) {
     n.cls === "tank" || n.cls === "antiTank" ? 3 : n.cls === "recon" ? 2 : 1,
   );
 }
-function uo(n, e, t, i, r, o = !1, exposure = 1) {
+function uo(n, e, t, i, r, o = !1, exposure = 1, round) {
   const l = Ot[t],
     u = ut(n, e),
     h = r || n.cls === "artillery",
@@ -18013,13 +18014,13 @@ function uo(n, e, t, i, r, o = !1, exposure = 1) {
     g = zD[m],
     { zone: v, angleDeg: b } = Jl(e, n),
     _ = !p ? 0 : metricMap && e.plates ? plateResistance(e.plates,b) : ID(zf(e.archetype), b),
-    w = h ? 0 : metricMap && n.penetrationTable
-      ? rangeRating(n.penetrationTable,postRange(n,e)) : OD(n.archetype, u, n.hardAttack),
+    w = h ? 0 : (round==="HE" ? .26 : 1)*(metricMap && n.penetrationTable
+      ? rangeRating(n.penetrationTable,postRange(n,e)) : OD(n.archetype, u, n.hardAttack)),
     S = h || !p ? 1 : LD(w, _),
     E = Math.max(1, n.strength - Math.min(n.suppression, n.strength * 0.6)),
     T = Math.max(1, e.strength - Math.min(e.suppression, e.strength * 0.5)),
     A =
-      (n.power??1) * (d ? n.softAttack : n.hardAttack) *
+      (round==="AP" && !p ? .48 : 1) * (n.power??1) * (d ? n.softAttack : n.hardAttack) *
       (0.45 + 0.055 * E) *
       Math.max(0.45, 1 - n.suppression / 32) *
       (1 + CD(n.xp) * 0.045),
@@ -18886,7 +18887,7 @@ class Ir {
       )
         continue;
       const _ = { q: e.q, r: e.r };
-      ((v.ammo -= 1), (v.reactionUsed = !0));
+      v.reactionUsed = !0;
       const w = this.applyStrike(v, e, !1, i, { opportunity: !0 });
       d += 1;
       const S = e.side === 0 || this.canSideSeeUnit(0, e),
@@ -18986,6 +18987,7 @@ class Ir {
     const t = this.getUnit(e);
     return (
       this.ops?.repair(t), (t.ammo = Math.min(t.maxAmmo, t.ammo + Math.ceil(t.maxAmmo * 0.5))),
+      t.magazine && (t.magazine=loadout(t)),
       (t.suppression = Math.max(0, t.suppression - (this.isHybrid ? 3 : 1))),
       (t.acted = !0),
       (t.movementLeft = 0),
@@ -19194,10 +19196,12 @@ class Ir {
       reason: o ?? void 0,
     };
   }
-  fireEstimate(shooter,target,terrain,weather,support,opportunity=false) {
+  fireEstimate(shooter,target,terrain,weather,support,opportunity=false,loaded) {
+    const round=loaded ?? chooseRound(loadout(shooter),!support && R2(target));
     const fraction = support || shooter.cls === "artillery" ? 1 :
       this.ops?.map.exposure(shooter,target)?.fraction ?? 1;
-    return uo(shooter,target,terrain,weather,support,opportunity,fraction);
+    const estimate=uo(shooter,target,terrain,weather,support,opportunity,fraction,round);
+    return round ? {...estimate,round} : estimate;
   }
   getHybridForecast(e, t, i) {
     const r = i ? [] : this.getSupportUnits(t, e),
@@ -19234,7 +19238,8 @@ class Ir {
         h.zone === "front" ? "Frontal" : h.zone === "flank" ? "Flank" : "Rear",
       N = [];
     if (
-      (h.directionalTarget
+      (h.round && N.push(h.round+" ammunition"),
+      h.directionalTarget
         ? N.push(
             `${D} armour ~${Math.round(h.armourMm)}mm vs pen ${Math.round(h.penMm)}mm — ${T}% pen / ${A}% hit`,
           )
@@ -19299,6 +19304,8 @@ class Ir {
     );
   }
   applyStrike(e, t, i, r, o) {
+    const round=expend(e,!i && R2(t));
+    if(round) o={...o,round};
     if(this.ops) return this.ops.strike(e,t,i,r,v=>this.resolveStrike(e,v,i,r,o),o?.opportunity);
     return this.resolveStrike(e,t,i,r,o);
   }
@@ -19378,7 +19385,7 @@ class Ir {
     const p = e.side === 0 || this.canSideSeeUnit(0, e),
       d = this.getTileAt(t.q, t.r),
       m = ki[this.state.weather ?? "clear"].artilleryFactor,
-      g = this.fireEstimate(e, t, d.type, m, i, o?.opportunity === !0),
+      g = this.fireEstimate(e, t, d.type, m, i, o?.opportunity === !0,o?.round),
       v = _u(this.state),
       b = _u(this.state),
       _ = _u(this.state),
@@ -19463,6 +19470,7 @@ class Ir {
         targetEntrenchmentAfter: t.entrenchment,
         outcome: T,
         facingZone: g.zone,
+        ...(g.round ? {munition:g.round} : {}),
         ...(A ? { immobilized: !0 } : {}),
         ...(o?.opportunity ? { opportunity: !0 } : {}),
       }),
@@ -19587,8 +19595,7 @@ class Ir {
         break;
       }
       if (
-        ((S.ammo -= 1),
-        (S.supportUsed = !0),
+        ((S.supportUsed = !0),
         (this.state.stats.supportShots += 1),
         this.applyStrike(S, r, !0, h).retreated)
       ) {
@@ -19623,7 +19630,7 @@ class Ir {
           r.ammo <= 0 ||
           ut(r, o) > this.getAttackRange(r) ||
           (this.isHybrid && (Gt(r) === "broken" || Gt(r) === "shaken")) ||
-          ((r.ammo -= 1), (b = this.applyStrike(r, o, !1, h).retreated));
+          (b = this.applyStrike(r, o, !1, h).retreated);
       },
       w = () => {
         v ||
@@ -19634,7 +19641,7 @@ class Ir {
           (this.isHybrid && (Gt(o) === "broken" || o.suppression >= 8)) ||
           ut(o, r) > this.getAttackRange(o) ||
           !this.lineClear(o, r) ||
-          ((o.ammo -= 1), (v = this.applyStrike(o, r, !1, h).retreated));
+          (v = this.applyStrike(o, r, !1, h).retreated);
       };
     return (
       g ? (_(), w()) : (w(), _()),
@@ -19673,6 +19680,7 @@ class Ir {
         const o = this.getObjectiveByPosition(i.q, i.r);
         (!o || o.owner === e) && (t.ammo = Math.min(t.maxAmmo, t.ammo + 3));
       }
+      if(t.magazine)t.magazine=loadout(t);
       (this.ops?.recover(t), (t.movedThisTurn = !1),
         (t.acted = !1),
         (t.supportUsed = !1),
@@ -19846,6 +19854,7 @@ class Ir {
                 T.maxAmmo,
                 T.ammo + Math.ceil(T.maxAmmo * 0.5),
               )),
+                T.magazine && (T.magazine=loadout(T)),
                 (T.suppression = Math.max(
                   0,
                   T.suppression - (this.isHybrid ? 3 : 1),
@@ -20145,8 +20154,7 @@ class Ir {
         for (const P of this.getSupportUnits(A, { q: T.q, r: T.r })) {
           if (displaced(P)) continue;
           if (T.strength <= 0 || this.state.status !== "active") break;
-          ((P.ammo -= 1),
-            (P.supportUsed = !0),
+          ((P.supportUsed = !0),
             (this.state.stats.supportShots += 1));
           const L = m.length,
             V = this.applyStrike(P, T, !0, m);
@@ -20172,7 +20180,6 @@ class Ir {
             if (P === "broken" || (this.isHybrid && P === "shaken")) return;
             ((N = !0),
               l.add(T.id),
-              (T.ammo -= 1),
               (T.acted = !0),
               T.side === 0 && (this.state.stats.attacks += 1));
             const L = m.length;
@@ -20199,7 +20206,6 @@ class Ir {
               return;
             ((U = !0),
               u.add(A.id),
-              (A.ammo -= 1),
               A.cls !== "artillery" && l.add(A.id));
             const L = m.length;
             (this.applyStrike(A, T, !1, m), S(L, 0.56));

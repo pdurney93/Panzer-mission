@@ -313,3 +313,26 @@ test("Crew injuries persist separately from repairable mechanical parts",()=>{
   assert.ok(crewState(copy).power<1);
   assert.equal(crewState(crew).power,1);
 });
+
+import { loadout, prepareRack, expend, chooseRound } from "../field/simulation/ammunition.js";
+test("AP and HE selection, fallback, mixed replenishment and carry-over",()=>{
+  const u={ammo:6,maxAmmo:6};
+  prepareRack(u,.5);
+  assert.equal(chooseRound(loadout(u),true),"AP");
+  for(let i=0;i<3;i++) assert.equal(expend(u,true),"AP");
+  assert.equal(expend(u,true),"HE");
+  assert.equal(u.ammo,2);
+  const reloaded=structuredClone(u);
+  prepareRack(reloaded,.5);
+  assert.deepEqual(u,reloaded);
+  reloaded.ammo+=2;
+  assert.deepEqual(loadout(reloaded),{ap:2,he:2,capacityAP:3});
+  assert.equal(expend(reloaded,false),"HE");
+  assert.deepEqual(loadout(reloaded),{ap:2,he:1,capacityAP:3});
+  const gun={ammo:2,maxAmmo:2};
+  prepareRack(gun,0);
+  assert.equal(expend(gun,true),"HE");
+  assert.equal(expend(gun,false),"HE");
+  assert.equal(expend(gun,true),null);
+  assert.equal(gun.ammo,0);
+});

@@ -57,6 +57,8 @@ SIMULATE = """([id,difficulty])=>{
         if(others.length)stacks++;
         if(!Number.isFinite(u.strength+u.cover+u.power+u.post.x+u.post.z))throw Error("Invalid actor");
         if(others.some(v=>v.side!==u.side||Math.hypot(u.post.x-v.post.x,u.post.z-v.post.z)<.01))throw Error("Invalid stack");
+        if(u.magazine && (u.magazine.ap+u.magazine.he!==u.ammo ||
+          Math.min(u.magazine.ap,u.magazine.he)<0)) throw Error("Ammunition mismatch");
         if(u.team && u.team.filter(m=>m.status==="fit").length!==u.strength)throw Error("Team mismatch");
       }
       hits+=out.events.filter(v=>v.type==="strike").length;

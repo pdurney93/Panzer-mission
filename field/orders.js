@@ -1,3 +1,4 @@
+import { loadout } from "./simulation/ammunition.js";
 import { capacity, footprint } from "./operations.js";
 
 let menu, aim;
@@ -84,6 +85,8 @@ export function openOrders(g) {
         ? " · damaged " + u.parts.join(", ") + " · repair via Resupply"
         : ""),
   );
+  const rack=loadout(u);
+  if (rack) add("p","Ammunition · AP "+rack.ap+" · HE "+rack.he+" engagements");
   if (u.crew) {
     const wounded=u.crew.filter(s=>s.status!=="fit");
     add("p","Crew "+(u.crew.length-wounded.length)+"/"+u.crew.length+

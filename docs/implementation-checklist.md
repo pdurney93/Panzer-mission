@@ -109,3 +109,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] Record metric duration and acceleration from the actual route to the selected post. Use these times for traffic, browser review and the player map. The movement scheduler still makes decisions at five-second boundaries. The browser can sample a slightly different soil height from the simulation.
 - [x] A forced enemy withdrawal now checks observation at departure and arrival. The test hides the starting post, reveals the destination and verifies the route length against the recorded speed curve. Forty Node checks and the browser boundary fixture passed.
+
+## Mixed ammunition
+
+- [x] Metric vehicles have AP and HE allocations measured in engagements. The rack selects ammunition for the original target, even if something else intercepts the shot. Field orders show available types. Hybrid forecasts and resolution reduce penetration for HE against armour and the soft-target effect of AP. Classic saves without a rack retain their total supply.
+- [x] Forty-one Node checks, all six Standard stress operations (including rack totals on every surviving unit after every turn), replayed saves and turn boundaries passed. The initial proportions in field/data/ammunition.js and fallback multipliers are uncalibrated. The simplified combat mode still uses aggregate damage.
