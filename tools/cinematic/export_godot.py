@@ -138,7 +138,7 @@ def export(pkg, folder, follow_friendly=None):
     folder.mkdir(parents=True, exist_ok=False)
     data = {"version": 1, "frames": count, "fps": m["fps"], "meshes": [],
             "static": [], "moving": [], "textures": {}}
-    for name in ("plume.webp", "rusty_metal_05_diff.jpg"):
+    for name in ("plume.webp", "rusty_metal_05_diff.jpg", "forest_leaves_04_diff.jpg"):
         shutil.copyfile(FIELD / name, folder / name)
     if not restricted and (pkg.path / "soundtrack.wav").is_file():
         shutil.copyfile(pkg.path / "soundtrack.wav", folder / "soundtrack.wav")
@@ -164,8 +164,13 @@ def export(pkg, folder, follow_friendly=None):
 
         cache = {}
 
-        def mesh(md, info, role="prop", transform=None):
+        def mesh(md, info, role="prop", transform=None, model=None):
             info = info if isinstance(info, dict) else {}
+            # The col stream is the wreck fallback. Live paint uses the
+            # packed cavity, edge wear and material index plus bind-space UVs.
+            paint = info.get("hasPatina") and md.get("pat") is not None and model
+            if paint:
+                info = dict(info, paintModel=model)
             key = (id(md), role, json.dumps(info, sort_keys=True))
             if key in cache:
                 return cache[key]
@@ -175,9 +180,10 @@ def export(pkg, folder, follow_friendly=None):
                 raise ValueError("Invalid mesh index")
             nor = pkg.mesh_array(md["nor"])
             uv = pkg.mesh_array(md["uv"]).copy()
-            uv[:, 1] = 1 - uv[:, 1]
+            if not paint:
+                uv[:, 1] = 1 - uv[:, 1]
             arrays = {"pos": pos, "uv": uv, "nor": normals(pos, tri) if nor is None else nor}
-            color = pkg.mesh_array(md.get("col"))
+            color = pkg.mesh_array(md.get("pat" if paint else "col"))
             if color is not None and info.get("vertexColors"):
                 arrays["color"] = np.column_stack([color, np.ones(len(pos))])
             item = {"role": role, "info": info}
@@ -272,7 +278,7 @@ def export(pkg, folder, follow_friendly=None):
                 mask = visible(tr, col, label)
                 if not mask.any() or not pivot["groups"]:
                     continue
-                ids = [mesh(md, group["material"], "unit")
+                ids = [mesh(md, group["material"], "unit", model=unit["archetype"])
                        for group in pivot["groups"] for md in group["meshes"]]
                 if not ids:
                     continue

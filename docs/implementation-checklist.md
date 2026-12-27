@@ -118,3 +118,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 ## Restricted native cache
 
 - [x] The friendly-only converter generated a Havel cache with ten allied units, three friendly flashes, no enemy pivots and no original soundtrack. The alternative camera follows the Sherman using only its own body coordinates. Godot cleanly captured frames 1, 192 and 720. All five converter tests passed. Original diagnostic files remain private.
+
+## Native paint and release checks
+
+- [x] Six Godot converter tests. Matched Sherman frame 259 before and after restoring the live patina data. Both PNGs verified with shutdown timeouts. The earlier smoke shot at 384 is an M10, corrected in the render notes. The native release contains refreshed Havel, Elbe and friendly Havel caches. Each passed headless startup.
+- [x] GitHub Actions passed at 2ac24a0. The release archives were checked against 106 common game and media files. The APK passed v3 signature verification. Further local metric checks passed spotting, touch, field, replay, smoke and Veteran. These ran across successive revisions. No physical Android or GPU test.
+- [x] Style tests checked both finishes at seven points of Elbe with unchanged game state. The checkpoint rejects switching styles mid-recording. Provenance verified 38 entries and 24 derived maps.

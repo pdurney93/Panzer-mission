@@ -244,6 +244,14 @@ func material_for(d: Dictionary) -> Material:
         armour.shader = preload("res://patina.gdshader")
         armour.set_shader_parameter("oxide",texture_for("rusty_metal_05_diff.jpg",Color.GRAY))
         armour.set_shader_parameter("clay",texture_for(manifest.textures.get("mud",""),Color("796450")))
+        var model: String = info.get("paintModel","")
+        if not model.is_empty():
+            armour.set_shader_parameter("paint_enabled",true)
+            armour.set_shader_parameter("grime",texture_for("forest_leaves_04_diff.jpg",Color.GRAY))
+            armour.set_shader_parameter("camouflage",model in ["panther","panzer4","wespe"])
+            var marks := {"sherman":Vector3(3.22,2.23,.316),"pershing":Vector3(3.07,2.136,.32),
+                "panther":Vector3(3.32,2.38,.245),"panzer4":Vector3(3.36,1.968,.236)}
+            armour.set_shader_parameter("stencil",marks.get(model,Vector3(3.22,2.23,.316)))
         return armour
     var mat := StandardMaterial3D.new()
     if d.get("texture","") in ["fern.webp","bough.webp","needles.webp","sward.webp"]:

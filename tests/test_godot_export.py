@@ -109,6 +109,26 @@ class TestReplay(unittest.TestCase):
             self.assertGreater(cam[-1,9],cam[0,9])
             self.assertNotIn("SECRET",json.dumps(record))
 
+    def test_live_armour_uses_patina_and_metric_uvs(self):
+        with TemporaryDirectory() as work:
+            pkg=Capture(Path(work))
+            group=pkg.manifest["templates"]["test"]["pivots"][0]["groups"][0]
+            group["material"].update(hasPatina=True,vertexColors=True)
+            md=group["meshes"][0]
+            md["pat"]=np.array([[.5,.7,1/255]]*3)
+            md["col"]=np.zeros((3,3))
+            md["uv"]=np.array([[1.9,4.8]]*3)
+            cache=Path(work)/"viewer"
+            export(pkg,cache)
+            record=json.loads((cache/"replay.json").read_text())
+            mesh=record["meshes"][record["moving"][0]["meshes"][0]]
+            def values(name):
+                offset,length=mesh[name]
+                return np.fromfile(cache/"arrays.bin",dtype="<f4",offset=offset,count=length//4)
+            self.assertEqual(mesh["info"]["paintModel"],"test")
+            np.testing.assert_allclose(values("uv").reshape(-1,2),md["uv"])
+            np.testing.assert_allclose(values("color").reshape(-1,4)[:,:3],md["pat"])
+
     def test_cache(self):
         with TemporaryDirectory() as work:
             pkg = Capture(Path(work))

@@ -12,9 +12,9 @@ The same frame 192 in Blender 4.3.2 Cycles at 960 × 540, eight CPU samples. Cam
 
 Elbe Crossing frame 192 from the second metric package, also 960 × 540. These captures predate changes to the tactical rules. Reproducing the exact shots requires the original recordings. For a new run see [the viewer guide](../desktop-rendering.md). Model and terrain credits are in [CREDITS](../../CREDITS.md).
 
-![Havel Gate frame 384](Havel-Sherman.png)
+![Havel Gate frame 384](Havel-M10.png)
 
-The close Sherman view revealed that a native smoke card displayed the full 4 × 4 data atlas. The viewer now reads the red channel as density, the green channel as illumination and gives each plume one cell. This corrected capture uses the same Havel sequence, native Forward+ and 960 × 540 resolution.
+The close M10 view revealed that a native smoke card displayed the full 4 × 4 data atlas. The viewer now reads the red channel as density, the green channel as illumination and gives each plume one cell. This corrected capture uses the same Havel sequence, native Forward+ and 960 × 540 resolution.
 
 ## Scout crossing
 
@@ -28,3 +28,10 @@ Browser Desktop High, Havel Gate, standard difficulty, metric crew sight, turn t
 ![Acrylic left, Natural right](Elbe-styles.jpg)
 
 Desktop High, 1280 × 720, metric crew sight, Elbe Crossing on Standard, second turn. Each pair uses the same camera and timestamp, changing only the finish shader. The left column uses Acrylic and the right column uses Natural. Rows are at 8, 16, 24 and 32 seconds. The sheet uses reduced copies of actual game output.
+
+## Native armour
+
+![Sherman before](Sherman-before.png)
+![Sherman after](Sherman-after.png)
+
+Same capture, unit 7, Havel Gate frame 259 at 960 × 540, Godot 4.7.2 Forward+ on llvmpipe. The older converter used the wreck colour stream. The new one carries over bind-space UV, cavity, wear and material channels to an armour shader. Both images passed PNG validation. The renderer timed out during shutdown for both runs. These are image comparisons, not frame-time benchmarks.
