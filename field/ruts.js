@@ -142,7 +142,8 @@ export function wheelMarks(view, ctx, texture, Vector) {
     const current = history.get(clip) ?? [];
     let end=0;
     while (end<current.length && current[end].at<=view.elapsed) end++;
-    const key=[rev,x,z,span,clip?.id,end,!!c].join("/");
+    const engine=view.engineRef;
+    const key=[rev,x,z,span,clip?.id,end,!!c,c?0:engine?.state.field?.revision].join("/");
     if(key===previous) return;
     previous=key;
     next.set(x,z,1/span);
@@ -154,6 +155,15 @@ export function wheelMarks(view, ctx, texture, Vector) {
     for(const [past,marks] of history) {
       if(past===clip || (clip && past.round>=clip.round)) continue;
       if(past.wego) for(const mark of marks) draw(mark,scale,x,z);
+    }
+    // During review, only restore holes that existed before the first pulse.
+    if(engine?.ops) for(const entry of (c ? clip?.initialTerrain ?? [] : engine.state.tiles)) {
+      if(!entry.shellHoles?.length)continue;
+      const t=engine.getTile(entry.key), {api,metres}=engine.ops;
+      if(!t)continue;
+      const centre=api.world(t.q,t.r);
+      for(const h of entry.shellHoles)
+        draw({x:centre.x+h.x/metres,z:centre.z+h.z/metres,blast:1.45},scale,x,z);
     }
     if (!c) for(const mark of live) draw(mark,scale,x,z);
     for(let j=0;j<end;j++)draw(current[j],scale,x,z);

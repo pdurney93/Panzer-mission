@@ -71,3 +71,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Native terrain marks and smoke atlas correction. Both caches loaded headlessly. Godot 4.7.2 captured the corrected smoke at Havel frame 384. Capture shutdown is unreliable under software Vulkan. Do not use these timings to size a GPU.
 - [x] Resume restored a missing Desktop High 720p sample exactly and reproduced the original sound mix. The exporter has two checkpoint integrity tests.
 - [x] All 36 Node checks. Veteran planning changes passed six stress operations with matching reloads. Five defeats and one victory for the automated player call for further balance tests.
+
+## Ground interaction and scale
+
+- [x] Browser true-scale toggle, scout wheel contact and reverse seeking passed the desktop test. GitHub [checks on 779081b](https://github.com/pdurney93/Panzer-mission/actions/runs/52173894015) passed.
+- [x] Metric artillery now stores up to 32 separate impact positions on land per tile. Nearby infantry gain cover, squads seek vacant craters on clear ground, and multiple impacts slow vehicles. A new Node check covers saves, wetness, and exclusions for bridges and rivers. All 37 checks pass. These are tuning values. Terrain marks do not alter the elevation mesh.
+- [x] Two 320×180 Forward+ tests with a tiny three-frame fixture exited normally. Large software Vulkan captures remain unreliable on shutdown.

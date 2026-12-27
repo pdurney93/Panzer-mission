@@ -159,6 +159,12 @@ def exercise(page, url):
       const x=e.endPlayerTurn(),y=save.endPlayerTurn();
       if(JSON.stringify(x)!==JSON.stringify(y) || !x.events.some(m=>m.offmap==="he") ||
          !x.events.some(m=>m.collateral)) throw Error("Sequential HE");
+      if(e.ops.rules.metricGeometry) {
+        const holes=s=>s.tiles.flatMap(t=>t.shellHoles??[]);
+        const re=e.constructor.fromSaved(e.state);
+        if(!holes(e.state).length || JSON.stringify(holes(e.state))!==JSON.stringify(holes(re.state)))
+          throw Error("HE terrain lost on load");
+      }
       game.view.applyEvents(x.events,e);game.update(.1);v.render();
     }""")
     assert not errors, errors

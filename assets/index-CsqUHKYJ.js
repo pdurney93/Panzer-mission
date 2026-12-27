@@ -19978,7 +19978,7 @@ class Ir {
               (P.facing = local ? P.facing : tp({ q: Tg(W).q, r: Tg(W).r }, { q: O.q, r: O.r })),
               (P.movementLeft = Math.max(0, P.movementLeft - R)),
               (P.movedThisTurn = !0),
-              (P.entrenchment = Ot[O.type].baseEntrenchment), this.ops?.enter(P,O), local && (P.post=local),
+              (P.entrenchment = Ot[O.type].baseEntrenchment), this.ops?.enter(P,O,local),
               (U.readyAt = d),
               (U.carry = Math.max(0, U.carry - R)),
               (U.index += 1),

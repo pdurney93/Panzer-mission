@@ -22,6 +22,21 @@ export function admits(tile, unit, occupants, rules) {
   }
   return space >= footprint(unit);
 }
+// A shell hole is soft cover near the point of impact. Multiple hits in a
+// lane also disrupt transport. Store offsets in metres independently of zoom.
+export function shellHole(tile, post, metres) {
+  if (tile.bridge || tile.type === "river") return false;
+  const holes = tile.shellHoles ??= [];
+  const x = post.x * metres, z = post.z * metres;
+  if (holes.some(h => Math.hypot(x-h.x,z-h.z)<1)) return false;
+  if (holes.length >= 32) return false;
+  holes.push({x,z});
+  return true;
+}
+export function inShellCover(tile, post, metres) {
+  return !!post && !!tile.shellHoles?.some(h =>
+    Math.hypot(h.x-post.x*metres,h.z-post.z*metres) <= 4);
+}
 export function cost(base, tile, unit, environment, rules) {
   const foot = unit.method === "leg",
     rubble = tile.damage >= 3;
@@ -29,6 +44,9 @@ export function cost(base, tile, unit, environment, rules) {
     return unit.amphibious ? 3 : 99;
   if (base >= 20 || (tile.fire && foot && tile.fire >= 3)) return 99;
   let n = base + (tile.wrecks || 0) + (tile.fire ? 1 : 0);
+  const holes = tile.shellHoles?.length ?? 0;
+  if (!foot && holes >= 2)
+    n += 1 + Number(holes >= 4 && (environment.wetness >= 2 || unit.method === "wheel"));
   if (tile.type === "forest") n += rubble ? (foot ? 0 : 1) : rules.forestCost;
   if (tile.bridge && tile.damage >= 2) n += 2;
   else if (tile.type === "town" && tile.damage >= 2) n += foot ? 1 : 2;
@@ -42,6 +60,7 @@ export function protection(tile, base) {
     tile.type === "town" || tile.type === "forest" ? tile.damage || 0 : 0;
   return Math.max(
     0,
+    Number(tile.type === "clear" && !!tile.shellHoles?.length) +
     Math.max(base > 0 ? 1 : 0, base - loss) +
       (tile.hedge && tile.damage < 3 ? 1 : 0) -
       (tile.fire ? 2 : 0),

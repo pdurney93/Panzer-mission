@@ -44,6 +44,7 @@ function describe(e, t) {
     t.smoke && "Smoke",
     t.fire && "Fire",
     t.wrecks && "Wreckage",
+    t.shellHoles?.length && "Shell holes " + t.shellHoles.length,
     t.hedge && t.damage < 3 && "Hedge",
   ]
     .filter(Boolean)

@@ -281,3 +281,20 @@ test("Veteran plans stage covering fire and favour supported flanks",()=>{
   group.commitments.set(10,3);
   assert.ok(engagementPriority(10,group)<0);
 });
+
+import { shellHole, inShellCover } from "../field/simulation/physics.js";
+test("HE pits grant local cover, survive saves and slow vehicles on churned ground", () => {
+  const t={...ground}, p={x:0,z:.1};
+  for(const type of [{bridge:true},{type:"river"}])
+    assert.equal(shellHole(type,p,20),false);
+  assert.ok(shellHole(t,p,20));
+  assert.equal(shellHole(t,p,20),false);
+  assert.ok(inShellCover(JSON.parse(JSON.stringify(t)),p,20));
+  assert.ok(!inShellCover(t,{x:0,z:.4},20));
+  assert.equal(protection(t,1),2);
+  assert.equal(cost(1,t,tank,base,base),1);
+  for(let i=1;i<=3;i++) shellHole(t,{x:i/5,z:.1},20);
+  assert.equal(cost(1,t,foot,base,base),1);
+  assert.equal(cost(1,t,tank,base,base),2);
+  assert.equal(cost(1,t,tank,{wetness:2},base),4);
+});

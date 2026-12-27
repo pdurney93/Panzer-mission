@@ -6,7 +6,7 @@ import { PhysicalMap } from "./physicalMap.js";
 import { mapGround } from "./landscape.js";
 import { rulesFor } from "./simulation/rules.js";
 import {
-  spacing,
+  spacing, shellHole, inShellCover,
   indirect,
   firingLine,
   footprint,
@@ -226,6 +226,9 @@ export class Operations {
         0.53 * Math.sin(t.hedge.angle),
         0.53 * Math.cos(t.hedge.angle),
       ]);
+    if (u.team && !deck && t.type === "clear")
+      for (const h of t.shellHoles ?? [])
+        if (Math.hypot(h.x,h.z)<=24) options.unshift([h.x/this.metres,h.z/this.metres]);
     const centre = this.api.world(t.q, t.r);
     const vacant = options.filter(([x, z]) =>
       other.every((v) => Math.hypot(x - v.post.x, z - v.post.z) > 0.4),
@@ -241,8 +244,9 @@ export class Operations {
       options[0];
     u.post = { x, z, tile: t.key };
   }
-  enter(u, t) {
-    this.place(u);
+  enter(u, t, local) {
+    if (local) u.post=local;
+    else this.place(u);
     u.fatigue = clamp(u.fatigue + (u.method === "leg" ? 2 : 1), 0, 10);
     if (u.method !== "leg" && t.hedge && t.damage < 3) this.damage(t, 3);
     this.refresh(u);
@@ -255,9 +259,10 @@ export class Operations {
     const lost = (role) => u.team?.some((m) => m.role === role) && !fit(role);
     u.comms = !(lost("radio") || lost("runner") || u.parts.includes("crew"));
     u.leader = !lost("leader");
+    const crater = u.method === "leg" && inShellCover(t,u.post,this.metres);
     u.sheltered = !!(
       u.team &&
-      ((t.hedge && t.damage < 3) || t.type === "town" || t.wrecks)
+      (crater || (t.hedge && t.damage < 3) || t.type === "town" || t.wrecks)
     );
     u.power =
       (1 - u.fatigue * 0.025) *
@@ -275,6 +280,7 @@ export class Operations {
                 (t.damage >= 2 ? 1 : 0),
             )
         : 1);
+    if (crater) u.cover *= 1.12;
     if (t.fire) u.cover *= 0.8;
   }
   delay(u) {
@@ -306,6 +312,13 @@ export class Operations {
         this.e.addLog(u.name+" treats a casualty from "+patient.unit.name+".","info");
     }
     this.refresh(u);
+  }
+  impact(t,post,n) {
+    if (this.rules.metricGeometry && shellHole(t,post,this.metres)) {
+      this.env.revision++;
+      for (const u of this.units(t)) this.refresh(u);
+    }
+    this.damage(t,n);
   }
   damage(t, n) {
     const before = t.damage;
@@ -434,11 +447,9 @@ export class Operations {
           "combat",
         );
     }
-    if (
-      area ||
-      (a.method !== "leg" && ev.outcome !== "ricochet" && ev.outcome !== "miss")
-    )
-      this.damage(t, area ? 2 : 1);
+    if (area) this.impact(t,post,2);
+    else if (a.method !== "leg" && ev.outcome !== "ricochet" && ev.outcome !== "miss")
+      this.damage(t,1);
     ev.damage = t.damage;
     this.losses(victim, ev, t, events);
     if (area) this.blastAt(t, post, events, victim);
@@ -647,7 +658,7 @@ export class Operations {
       });
       if (m.kind === "smoke") hit.smoke = 4;
       else {
-        this.damage(hit, 1);
+        this.impact(hit,post,1);
         events.at(-1).damage = hit.damage;
         this.blastAt(hit, post, events, null, n);
         if (ranging && this.e.state.status==="active") {
@@ -664,7 +675,10 @@ export class Operations {
   snapshot() {
     return this.e.state.tiles
       .filter((t) => t.damage || t.fire || t.smoke)
-      .map(({ key, damage, smoke, fire }) => ({ key, damage, smoke, fire }));
+      .map(({ key, damage, smoke, fire, shellHoles }) => ({
+        key, damage, smoke, fire,
+        ...(shellHoles ? {shellHoles:shellHoles.map(h=>({...h}))} : {}),
+      }));
   }
   advance() {
     for (const t of this.e.state.tiles)

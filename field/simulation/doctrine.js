@@ -63,7 +63,7 @@ export function positionValue(unit,tile,contacts,group,distance,canFlank,rules=c
   if(nearby)value-=nearby*.9;
   if(tile.fire)value-=8;
   if(tile.bridge && tile.damage)value-=tile.damage*.8;
-  if(unit.method==="leg" && (tile.wrecks||tile.hedge&&tile.damage<3))value+=.8;
+  if(unit.method==="leg" && (tile.wrecks||tile.shellHoles?.length||tile.hedge&&tile.damage<3))value+=.8;
   if(needsRally(unit) && Number.isFinite(current)) {
     value+=rules.rally*Math.max(-2,Math.min(2,nearest-current));
     value-=rules.risk*incoming;
