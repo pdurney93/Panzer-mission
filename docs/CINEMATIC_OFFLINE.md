@@ -129,3 +129,13 @@ EGL_PLATFORM=surfaceless python tools/cinematic/browser_movie.py \
 ```
 
 If interrupted, repeat the command with `--resume`. Choose a new output name if a partial MP4 exists. The settings, game assets and field source must match the checkpoint. The exporter checks each JPEG's dimensions and decodes it before reuse. Missing and damaged samples are redrawn and the entire audio mix is regenerated. Use the same Chromium version, platform and graphics driver throughout. The checkpoint does not fingerprint the system renderer. Do not use cache files supplied by others.
+
+### Check a saved film
+
+After the exporter passes the FFmpeg checks, exercise local playback and download in a browser with H.264 and AAC support. Requires Python 3.11+ and Playwright. Use `--chromium /path/to/chrome` to select a specific browser.
+
+```sh
+python tools/cinematic/check_download.py Havel-Gate.mp4
+```
+
+This copies just the movie into an isolated temporary directory, plays it through a loopback HTTP server, seeks near the end and saves it using a direct download link. It checks the download URL and compares SHA-256 digests. This verifies the local file and browser workflow. It cannot verify an external hosting service or the eventual recipient's permissions.
