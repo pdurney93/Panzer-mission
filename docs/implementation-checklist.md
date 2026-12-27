@@ -104,3 +104,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Driver wound reduced movement and observer count. The browser verified the wound persisted after a gun repair and reload. Standard and Veteran stress runs reached an outcome in all six missions with matching turn re-executions. The automated player won two Standard and one Veteran operation.
 - [x] Deck rail sweeps now check real route segments and hull rotations at bends. Node passed 40 tests. A fresh metric stress run passed all six scenarios, including both directions of the road entries with a Pershing-sized probe. The sweep assumes a straight centreline per segment and conservatively bounds rotation at joints.
 - [x] All five Elbe Crossing captures passed the same checks as Havel with a clean exit.
+
+## Route clocks and contact reports
+
+- [x] Record metric duration and acceleration from the actual route to the selected post. Use these times for traffic, browser review and the player map. The movement scheduler still makes decisions at five-second boundaries. The browser can sample a slightly different soil height from the simulation.
+- [x] A forced enemy withdrawal now checks observation at departure and arrival. The test hides the starting post, reveals the destination and verifies the route length against the recorded speed curve. Forty Node checks and the browser boundary fixture passed.

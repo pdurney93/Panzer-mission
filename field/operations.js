@@ -151,6 +151,23 @@ export class Operations {
       (v.strength>0 || this.tile(v)?.wrecks) && this.api.distance(u,v)<=1 &&
       pivotHits(body,yaw,this.map.body(v)));
   }
+  // Resolve the actual arrival post at execution, after higher-priority
+  // movers have claimed their places. Traverse the same polyline as playback.
+  travelDistance(u,to) {
+    const from=this.tile(u), arriving={...u,q:to.q,r:to.r};
+    this.place(arriving);
+    const curve=this.ground.routes.get(from.key+"/"+to.key);
+    const path=curve?.length>2 ? curve : [this.api.world(from.q,from.r),this.api.world(to.q,to.r)];
+    let length=0, prev;
+    for(const [i,p] of path.entries()) {
+      const post=i===0 ? u.post : i===path.length-1 ? arriving.post : null;
+      const x=p.x+(post?.x??0),z=p.z+(post?.z??0);
+      const y=path.length>2 || (i===0?from:to).bridge ? this.ground.travel(p.x,p.z) : (i===0?from:to).height;
+      if (prev) length+=Math.hypot(x-prev.x,y-prev.y,z-prev.z);
+      prev={x,y,z};
+    }
+    return length*this.metres;
+  }
   clearRoute(u, from, to, executing = false, window = null) {
     if (!this.rules.metricGeometry || u.method === "leg" || !from || from === to) return true;
     const [length,width] = profiles[u.archetype] ?? [4.5,2.1];

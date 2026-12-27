@@ -19962,7 +19962,10 @@ class Ir {
             const local = U.shift && this.ops.shiftPost(P,U.shift);
             if (U.shift && !local) continue;
             if (metricMap && this.ops) {
-              const window = {book:trafficBook,start:d-(U.seconds ?? march(metricSpacing*1.3,P).duration),end:d};
+              U.travel=local ? motion(Math.abs(U.shift),U.shift<0?2.2:3.5,1.6)
+                : march(this.ops.travelDistance(P,O),P);
+              if (d-U.travel.duration<(U.readyAt??0)) continue;
+              const window = {book:trafficBook,start:d-U.travel.duration,end:d};
               if (local ? !this.ops.reserveShift(P,local,window)
                         : !this.ops.clearRoute(P,this.ops.tile(P),O,true,window)) continue;
             }
@@ -19971,6 +19974,7 @@ class Ir {
               P.suppression=Math.max(0,P.suppression-(this.isHybrid?3:2));
             }
             const W = lt(P.q, P.r);
+            const seenBefore=P.side===1 && this.canSideSeeUnit(0,P);
             if (
               (D.delete(W),
               D.set(L, P.id),
@@ -19989,7 +19993,7 @@ class Ir {
                 b.set(P.id, []),
                 _.set(
                   P.id,
-                  P.side === 1 && this.canSideSeeUnit(0, P) ? [W] : null,
+                  seenBefore ? [W] : null,
                 )),
               v.get(P.id).push(L),
               P.side === 1)
@@ -20053,7 +20057,8 @@ class Ir {
             ...(A?.forced ? {withdrawal:true} : {}),
             ...(A?.unit.side === 1 ? { observedSegments: U } : {}),
             pulse: p,
-            ...(A?.shift ? {shift:A.shift,moveSeconds:A.seconds,simTime:d-A.seconds}
+            ...(A?.travel ? {moveSeconds:A.travel.duration,ramp:A.travel.ramp,
+              simTime:d-A.travel.duration,...(A.shift ? {shift:A.shift} : {})}
               : metricMap ? {moveSeconds:march(metricSpacing,A?.unit).duration,
               simTime:d-march(metricSpacing,A?.unit).duration} : {simTime:d}),
           });
@@ -52823,6 +52828,7 @@ class k1 {
               ? Math.min(0.75, Math.max(0.45, p.duration))
               : p.duration;
         const {duration, ramp} = h.shift ? motion(Math.abs(h.shift),h.shift<0 ? 2.2 : 3.5,1.6)
+          : metricMap && h.ramp!=null && h.moveSeconds ? {duration:h.moveSeconds,ramp:h.ramp}
           : metricMap ? march(d.total/worldMetre,e.initialUnits.find(u=>u.id===h.unitId)) : {duration:b};
         posts.set(h.unitId,h.post);
         l.push({
@@ -64869,8 +64875,8 @@ function o8(n, e) {
           type: "move",
           unitId: o.unitId,
           path: [...l], post:o.post,
-          ...(o.shift ? {shift:o.shift,ramp:motion(Math.abs(o.shift),o.shift<0?2.2:3.5,1.6).ramp}
-            : o.moveSeconds ? {ramp:march(metricSpacing,e.find(u=>u.id===o.unitId)).ramp} : {}),
+          ...(o.shift ? {shift:o.shift} : {}),
+          ...(o.ramp!=null ? {ramp:o.ramp} : {}),
           ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds} : {}),
           ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
           ...(o.simTime !== void 0 ? { simTime: o.simTime } : {}),
@@ -64885,6 +64891,7 @@ function o8(n, e) {
             unitId: o.unitId,
             path: [...h], post:h.at(-1)===l.at(-1)?o.post:undefined,
             observed: !0,
+            ...(o.ramp!=null && h.length===l.length ? {ramp:o.ramp} : {}),
             ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
             ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds*(h.length-1)/(l.length-1)} : {}),
             simTime: (o.simTime ?? 0) + d * (o.moveSeconds ?? Wu),

@@ -42,6 +42,22 @@ if __name__ == "__main__":
           if(repeat()!==repeat())throw Error("Withdrawal save drift");
         }""")
         ev("""()=>{
+          const e=copy(),actor=e.getUnit(10);
+          e.wegoSecond=55;
+          if(!e.tryRetreat(actor,e.getUnit(2),[]))throw Error("Failed to queue enemy withdrawal");
+          const {from,to}=actor.withdrawal;
+          const visible=e.canSideSeeUnit.bind(e);
+          e.canSideSeeUnit=(side,u)=>side===0&&u.id===actor.id?u.q+","+u.r===to:visible(side,u);
+          const expected=e.ops.travelDistance(actor,e.getTile(to));
+          const result=e.executeWegoTurn([],[]);
+          const move=result.events.find(v=>v.unitId===actor.id && v.withdrawal);
+          if(!move || move.observedSegments.some(path=>path.includes(from)))
+            throw Error("Unobserved starting position exposed");
+          const speed=actor.method==="leg"?3.5:actor.cls==="recon"?9:6.5;
+          if(Math.abs((move.moveSeconds-move.ramp)*speed-expected)>1e-5)
+            throw Error("Wrong movement length");
+        }""")
+        ev("""()=>{
           const e=copy(), actor=e.getUnit(2), enemy=e.getUnit(10);
           e.wegoSecond=55;
           if(!e.tryRetreat(actor,enemy,[]))throw Error("No withdrawal queued");
