@@ -79,9 +79,7 @@ do carry) attribution substantially equivalent to:
 > gun elevation adjusted, materials/markings replaced, occlusion baked) and rendered in Blender Cycles
 > with further material shader adaptation. Original works linked in `CREDITS.md`.
 
-`CREDITS.md` with full Sketchfab URLs must be copied alongside deliverables or linked alongside any
-exported video (`encode_video.py` does not yet write MP4 `copyright`/`comment` metadata tags; add them
-when wiring final MP4 export).
+`CREDITS.md` with full Sketchfab URLs must be copied alongside deliverables or linked alongside the movie. The v21 encoder includes the artist, licence and credits link in MP4 comment metadata.
 
 Other vehicles in Havel Gate (`M10 Wolverine`, `M8 Greyhound`, rifle platoons, artillery) use the game's own
 procedural geometry (`field/renderer.js`, `field/equipment.js`), part of the supplied Iron Front Command

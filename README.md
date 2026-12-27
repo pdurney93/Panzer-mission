@@ -1,8 +1,24 @@
-# Iron Front Command · v20
+# Iron Front Command · v21
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Crew spotting and cinematic tests in v21
+
+Select **Single missions → WEGO simultaneous → Crew spotting** with Hybrid combat enabled.
+The option also works for new campaign missions. Leave it off to preserve the original shared-spotting rules.
+With crew spotting enabled, a house or raised road can interrupt sight. A scout sees an enemy immediately.
+Another crew can fire on that report from the next five-second pulse if the enemy stays spotted in the same hex
+and the shooter has a clear line of fire. Movement can invalidate a report. Reviews record friendly observations
+for each pulse and display counts of units with personal sightings and radio reports.
+
+The M10 now has separate turret counterweights, stowage, periscopes and deck fittings. Zooming in on
+distant imported armour during inspection or replay keeps the detailed geometry visible. See the
+[offline rendering guide](docs/CINEMATIC_OFFLINE.md) for the 24 and 30 fps pipelines.
+
+Run `python3 tests/spotting.py` for both crossing scenarios and `python3 tests/test_cinematic.py`
+for regression tests covering the movie, camera clock and vehicle scale checks.
 
 ## Film Lab in v20
 
@@ -34,7 +50,7 @@ The camera checks the terrain for intervening ridges on every map. Switching to 
 
 Press **V** or tap the eye to inspect a unit. Select **High** in **Pause → Preferences → Graphics** for contact shadows, dense grass and river reflections. The close cameras use four adapted 3D models by [Joanthan To](https://sketchfab.com/Toshueyi), licensed under CC BY 4.0. See [attribution and source links](CREDITS.md) and [conversion instructions](tools/armour/README.md).
 
-- The M4A3(75)W Sherman, Panzer IV H, Panther and Pershing have separate turret, gun and road wheel assemblies. The renderer shares each vehicle’s geometry across the force. Detailed meshes appear within four landscape units of the close camera. The planning map and longer shots use the lighter models. The other units retain their procedural models.
+- The M4A3(75)W Sherman, Panzer IV H, Panther and Pershing have separate turret, gun and road wheel assemblies. The renderer shares each vehicle’s geometry across the force. During close views, detailed meshes appear within four landscape units or when the projected height of a 2.5 m vehicle exceeds 4% of the frame. The planning map uses lighter geometry. The other units retain their procedural models.
 - New branches, ferns and mossy rocks from Poly Haven appear on terrain generated from each operation. Hedgerows follow local terrain and leave openings for roads. The new scenery affects appearance only. The rules, saves, turn sequence and replay timeline are unchanged.
 - The four compressed vehicle assets add about 13 MiB. Current WebViews and desktop browsers unpack them locally. If a mesh cannot be loaded, the existing model remains available.
 
@@ -65,7 +81,7 @@ The scenery is built locally from the current map. The renderer needs no per-mis
 - `field/landscape.js` derives the bridge axis from neighbouring land and roads. The painted road, deck, movement paths and replay heights share those coordinates. To add a crossing, mark a river hex as a bridge and connect it to a road hex on each bank. Keep enough space for approach ramps.
 - `field/structures.js` builds instanced timber and girder spans with stone abutments. A town tile seeds roadside plots for farmhouses, barns and brick dwellings. The layout skips plots that overlap roads or other buildings.
 - `field/renderer.js` blends soil, stone, forest floor and grass with a road mask, shapes the banks and scatters vegetation using local seeds. `field/river.js` mirrors only scenery into a 512 × 256 render target for close High views. Dynamic units, objectives and contact markers are excluded.
-- The hex terrain remains authoritative for combat, cover and movement. Individual structures are scenery. A sightline cutaway hides foreground objects during inspection and close replay shots.
+- Hexes determine positions, movement and cover bonuses. With optional crew spotting, pitched ground and the actual walls of buildings also block vision and fire. A sightline cutaway hides foreground objects during inspection and close replay shots.
 
 Run `python3 tests/smoke.py` for all six scenarios. The checks include both directions of approach, deck clearance along the replay path, road setbacks and exclusion of actors from reflections. Run `python3 tests/touch.py` after building the Android package.
 
@@ -100,7 +116,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v20.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v21.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -140,7 +156,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v20.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v21.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 
@@ -159,21 +175,14 @@ Run `python3 tests/touch.py` after building. The test serves files from the APK 
 
 See [full play instructions](HOW-TO-RUN.txt) and [credits and notices](CREDITS.md).
 
-## Offline cinematic reconstruction (Phases 1–2, experimental / paused)
+## Offline cinematic reconstruction
 
-Additive research and tooling; game runtime, simulation and Android sources are unchanged.
-
+- [Desktop rendering proposal and Vulkan comparison plan](docs/desktop-rendering.md)
 - Phase 1 technical audit: [docs/architecture-audit-v20.md](docs/architecture-audit-v20.md)
 - Phases 3–9 roadmap (incl. remaining §18 hardware benchmark): [docs/roadmap-phases-3-9.md](docs/roadmap-phases-3-9.md)
 - Offline Blender/Cycles reconstruction status, commands, licences and limitations: [docs/CINEMATIC_OFFLINE.md](docs/CINEMATIC_OFFLINE.md)
 - Asset provenance and generative-AI scope disclosure: [docs/ASSET_PROVENANCE.md](docs/ASSET_PROVENANCE.md)
 
-Note on repository contents: GitHub carries all `tools/cinematic/` Python/JS scripts, the Phase 1–2 documents under `docs/`,
-`CREDITS.md`, `licenses/CC-BY-4.0.txt`, `cinematic/assets/PROVENANCE.json`, and the small metadata/QA reports
-`cinematography.json`, `qa_report.json` and `soundtrack.audio_report.json` in `cinematic/replays/havel-gate-round3/`.
-Large generated replay buffers and large package JSONs (`manifest.json`, `simulation_record.json`, `shot_plan.json`,
-`*.bin.gz`, `*.npz`, `road_mask.png`, `soundtrack.wav`) plus downloaded CC0 textures/HDRIs under `cinematic/assets/` are not
-stored on GitHub here; they are regenerated locally by `tools/cinematic/export_replay.py`, `cinematographer.py`,
-`render_audio.py`, `fetch_cc0_assets.py` and `make_derived_maps.py`, and are all included together with full history in the
-self-contained offline `Panzer-mission` git bundle produced alongside this work. The final reconstruction MP4 is not yet
-rendered (work paused during render-cost optimisation; see `docs/CINEMATIC_OFFLINE.md`).
+The repository includes the scripts, asset provenance and small reports for Havel Gate.
+Regenerate the large assets, local replay buffers, soundtrack and movies using the guide above.
+The five-second firing and impact test covers frames 277–396. The full 24-second edit still needs a render and review.

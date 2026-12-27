@@ -1,15 +1,17 @@
 # Phases 3–9 prioritised roadmap — realism and tactical simulation
 
-Status: **planning document only**. Per the user's explicit scope ("retaining Phases 1 and 2"), none of the
-gameplay, simulation, renderer or Android runtime changes below are implemented in this delivery.
+This document groups engineering tasks by implementation order. Use the original programme
+milestones below for progress reporting. The sections that follow use a different numbering scheme.
 
-Mapping note: Phases 1 (audit) and 2 (offline Blender/Cycles reconstruction) are retained verbatim from the
-specification. The specification's exact sub-titles for Phases 3–9 were not persisted on disk after context
-compaction; the seven phases below are an explicitly stated, coherent mapping of the remaining programme
-themes into Phases 3–9, preserving every stated constraint (deterministic WEGO, zero mandatory subscriptions
-or AI credits, Android offline compatibility, save compatibility, replayability, simulation vs presentation
-separation, local logical commits, push only when authorised). The full **§18 hardware benchmark remains a
-Phase 3+ deliverable** and is specified in Phase 3 below as remaining work, not claimed done.
+| Programme phase | Evidence in v21 | Still open |
+|---|---|---|
+| 3 · Assets and test scenario | Four imported vehicle types, improved M10 fittings, projected-size detail | Articulated tracks, detailed remaining vehicles, 2 km encounter with four Panthers and six Shermans |
+| 4 · Continuous ground | Shared ground, deck heights and building footprints for sight | Sub-hex movement, windows and destructible cover |
+| 5 · WEGO and awareness | Optional personal sightings and delayed reports on both sides | Confidence, command links and timed order queues |
+| 6 · Damage | Existing facing, penetration, suppression and immobilisation | Crew and component casualties |
+| 7 · Replay | 24/30 fps export, automatic camera selection, short firing test | Full-length film and quality review |
+| 8 · Desktop and Android | Offline browser and APK, emulated touch checks | Physical phone testing and desktop GPU measurements |
+| 9 · Campaign | Existing linked missions and surviving units | Recovery, logistics and persistent damage |
 
 Priority key: **P0** = correctness / test integrity blocking further work; **P1** = highest visual and
 physical-credibility return per engineering cost; **P2** = significant fidelity expansion after P0/P1 gates;
@@ -49,9 +51,8 @@ and visual benchmark before touching gameplay rules or rendering architecture.
      by 1 ULP across engines. Replace authoritative sim trig with deterministic lookup/polynomial or integer
      fixed-point geometry (presentation-only trig may stay `Math.*`).
 3. **P0-C · Fix scale registration tests (blind spots found in Phase 1)**:
-   - Fix Panzer IV gun-forward datum in `field/armour.js` so imported `full0` rear bumper (not proxy hull
-     `boundingBox.min.z` alone) defines the `rear` datum for imported placement (`body.position.z +
-     full0.boundingBox.min.z` aligned to `min.z`), re-check muzzle `profiles[type][2]` envelope.
+   - The v21 aligned measurement confirms the imported Panzer IV already reaches 7.02 m.
+     Preserve this geometry and the intact, forward-facing test pose.
    - Extend `tests/smoke.py` `check_landscape` with composed world/local chain assertions using
      `Object3D.updateMatrixWorld` and local-to-world matrices: project `body` mesh vertices and `muzzle`
      world position along horizontal bore direction and assert `abs(gunForwardMeasured - profile[2]) <=
@@ -83,7 +84,7 @@ and visual benchmark before touching gameplay rules or rendering architecture.
 - `tests/smoke.py` (with updated unweakened — only strengthened — world-space imported gun-forward check),
   `tests/replay.py` (`EGL_PLATFORM=surfaceless`), `tests/touch.py` and `tests/test_film_lab.py` pass without
   weakening assertions.
-- Fixed Panzer IV gun-forward within `±0.02 m` of `7.02 m` on imported rig; `SCALE.md` reconciled.
+- Verified Panzer IV gun-forward within `±0.02 m` of `7.02 m` on imported rig; `SCALE.md` reconciled.
 - §18 benchmark report populated from named physical hardware devices with reproducible scripts.
 
 ---

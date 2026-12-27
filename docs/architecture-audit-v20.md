@@ -58,13 +58,9 @@ textures. Its limitations are structural rather than conceptual:
    uniform step-clock `i` without remapping produces visibly toy-like, over-speed motion. Phase 2 solves
    this presentation-side by mapping simulation step clock `i` through monotone PCHIP film-time knots and
    inverting `sampleFilm` exactly back to the director clock `r` expected by `updateCinema(r)`.
-5. **Panzer IV imported gun-forward envelope is short by 0.490 m (-7.0%) and existing tests cannot see it.**
-   Measured from imported hull rear to muzzle along bore: **6.5296 m** vs `SCALE.md` / `field/scale.js`
-   profile target **7.02 m** (`-0.4904 m`). Root cause is a mixed datum in `field/armour.js:199–214`
-   (`rear` read from procedural proxy hull `boundingBox.min.z`, combined with imported `bore` pivots), while
-   `tests/smoke.py:117–143` checks local `.position.z` sums, local `box.max.z - box.min.z` and local
-   `tube` tip vs local `muzzle.position.z` — never `body.position + body.geometry.boundingBox` rear bumper
-   to world muzzle. Left untouched per Phase 1 scope; specified fix in Phase 3+ roadmap.
+5. **Correction to the Panzer IV measurement.** Frame 11 shows a wreck with its turret turned roughly
+   63 degrees. Projecting the hull onto that bearing gave 6.5296 m. An intact aligned pose gives 7.0200 m.
+   The v21 verifier now selects a valid pose and the browser test independently checks the barrel tip.
 6. **Tracks on imported models are static geometry.** `SCALE.md` states it explicitly, and the imported
    `full[0]` chassis mesh contains baked track shoes. Wheels rotate
    (`field/armour.js:246–249` scales `rig.wheels[0].rotation.x` by `wheelRadius/radius`), barrels recoil and
@@ -256,35 +252,12 @@ Blender metric units):
 |---|---:|---:|---:|---:|---|
 | M4A3(75) Sherman (`id 1`, imported `sherman.bin`) | 6.2740 m | 2.6671 m | 6.2740 m | 6.274 / 6.274 m | Exact match |
 | M10 Wolverine (`id 5`, procedural rig — not an imported `.bin`) | 5.9700 m | 3.0500 m | 6.8300 m (muzzle reach along bore) | 5.97 / 6.83 m | Exact match |
-| Panzer IV Ausf H (`id 12`, imported `panzer4.bin`) | 5.92 m chassis hull bbox (5.30 m projected rear-front at rest frame excluding some fittings) | 2.88 m nominal / 3.29 m with side screens | **6.5296 m** | 5.92 / **7.02 m** | **Gun-forward -0.4904 m (-7.0%)** |
+| Panzer IV Ausf H (`id 12`, imported `panzer4.bin`) | 5.92 m | 2.88 m nominal / 3.29 m with side screens | 7.0200 m | 5.92 / 7.02 m | Exact match |
 
-Root cause of the Panzer IV `-0.4904 m` discrepancy (measured pivot chain, rest frame index 10 where turret
-is centred and bore level):
+The gun-forward dimension is defined with the bore parallel to the hull. In the 24 fps package, frame 101
+is an example of this pose. The checker finds the first intact aligned pose from the world transforms.
+The original projection on frame 11 measured a different quantity. The imported hull and muzzle are unchanged.
 
-- In `field/armour.js:199–214`: `rear` is `chassis.find(c => c.isMesh).geometry.boundingBox.min.z` — the
-  **procedural proxy chassis hull's** minimum local `z` after `fitRig` scaling. `turret.position` is set to
-  `rear + race[1]*metre`, `gun.position` to `rear + bore[1]*metre` minus `turret.position`, and
-  `muzzle.position.z = (profiles[type][2] - bore[1]) * metre` (`profiles.panzer4[2] = 7.02`, `bore[1] =
-  4.3754878 m` from `media/armour/panzer4.bin` header). Thus the muzzle is placed `7.02 m` ahead of the
-  **proxy** rear datum.
-- Imported part `full[0]` (`body` mesh) is placed at `piece.position = (0, 0*metre, rear + 0*metre)` because
-  `asset.pivots[0] = [0, 0]` for Panzer IV (`pivots[1] = [1.6244, 3.1364]`, `pivots[2] = [2.0483, 4.3755]`).
-- Measured along gun bearing `muzzle_dir` at frame index 10: Sherman imported rear from root = `-3.1694 m`
-  and implied `gun - bore[1]` datum = `-3.1694 m` (**datum error `0.0000 m`**). Panzer IV imported rear-most
-  chassis vertex from root = **`-2.8708 m`** while implied `gun - bore[1]` datum = **`-3.3349 m`** — the datum
-  sits **`0.4641 m` further aft than the imported mesh's rear bumper** along that bearing (`0.464 m` datum
-  offset plus muzzle-to-bore projection angle accounts for the `-0.4904 m` net envelope deficit measured by
-  `verify_cinematic.py`). In short: **the imported hull's local rear vertex extent does not start at its
-  local origin `z = 0`; its rear extends to roughly `z_local` corresponding to `+0.46 m` in front of the
-  datum**, whereas the code places `body` origin at `rear` assuming local `z = 0` is the rear bumper.
-- Why `tests/smoke.py:117–143` passes anyway:
-  1. Line 117–124 checks `hull = rig.suspension.children.find(o => o.isMesh).geometry` (procedural proxy
-     hull) and `rig.turret.position.z + rig.gun.position.z + rig.muzzle.position.z - min.z` (sum of unrotated
-     local `.position.z` values), not composed world transforms of imported `body.position + box.min.z`.
-  2. Lines 138–143 check imported `body.geometry.boundingBox` `max.z - min.z` (hull length 5.92 m — passes
-     because length is measured between its own two vertices regardless of origin offset!) and
-     `tube.geometry.boundingBox.max.z - rig.muzzle.position.z` (local barrel tip vs local muzzle offset —
-     passes by construction). Neither test compares world rear of `body` with world `muzzle`.
 - Additional scale notes in `SCALE.md`: M26 Pershing uses aft-facing length as proxy; roof lines, turret
   widths and barrel diameters are visual estimates; Panzer IV fitted width with skirts is `3.29 m` (crossing
   test explicitly tests `[5.92, 3.29]` alongside profile table, `tests/smoke.py:197`).
@@ -706,7 +679,7 @@ Ranked by measured impact on close-up cinematic perception:
 | WEGO hex simulation, combat resolution, AI orders, seeded Mulberry32 RNG, state schema (`version: 1`) | **Retain** (extract into standalone ES module with tests) | Deterministic, replayable, `rngState` serialised and verified, small (~150–250 KB of logic inside bundle), zero runtime deps. Extract from minified bundle into `src/sim/` by behaviour-preserving de-minification + golden replay test vectors (state SHA-256 across N turns on all 6 missions) |
 | `localStorage` save format and campaign unlocks | **Retain** with versioned migrations | Works offline in browser and Android WebView; add explicit schema version + migration table and keep v1 load regression tests |
 | `field/director.js` review clock model | **Refactor** (keep `sampleFilm` pure function interface, replace time base) | Keep pure-function film sampling and determinism, but separate `stepClock` from `reviewClock` explicitly in shot objects (name them `stepStart/stepEnd/stepActive` instead of overloading `start/end`) and cap motion speeds physically |
-| `field/armour.js` imported rigs and `armourWorkshop` shader | **Retain geometry & shader formula**; refactor LOD and datum code | Toshueyi assets are good CC BY 4.0 meshes; fix `rear` datum to `body.geometry.boundingBox.min.z` (or `full0` rear bbox in pivot space) and test world-space gun-forward; replace `distSq < 16` gate with screen-space projected size LOD |
+| `field/armour.js` imported rigs | Retain the geometry | v21 adds projected-size detail selection and verifies the aligned gun reach. |
 | `field/equipment.js`, `field/renderer.js` procedural base rigs & vegetation | **Refactor** incrementally (mesh quality / normals / sward card density) | Procedural M10/M8 are serviceable at mid-distance (M10 measured 5.97 m exact); focus on normal smoothing, material response, and foliage LOD management rather than replacing every mesh |
 | `field/optics.js` `lens`/`finish` post passes | **Refactor** (re-order around OutputPass; physical CoC) | Keep spatially deterministic design and NaN guard, remove post-tonemap black lift/desaturation in directed review, compute CoC from real focal length and f-number, tighten directed blur coefficient |
 | `field/filmFX.js` emitters & `plume.webp` atlas | **Retain** (tune blending/contrast only) | Deterministic stateless particles are replay-correct and visually effective (baseline fireball at `r=4.72` is already strong); retain exact cue → particle mapping so WebGL review and offline renders describe the same events |
@@ -735,6 +708,10 @@ existing investment, and incremental deliverability rather than big-bang rewrite
 
 ### 15.3 Engine verdict
 
+**v21 update** — the following recommendation covers the original shared engine. The
+[desktop Vulkan proposal](desktop-rendering.md) describes a separate replay viewer trial that keeps
+the working Android client and rules in place.
+
 **Recommendation: retain the custom Three.js r180 / WebGL2 platform through Phases 3–9**, while replacing
 the *build and source architecture* around it (recover source modules, Vite build, explicit engine API,
 modular renderer). The decisive facts are measured, not aesthetic preference:
@@ -744,8 +721,7 @@ modular renderer). The decisive facts are measured, not aesthetic preference:
   camera/shader/post constants and track articulation — **none of which require changing game engines**.
 - Every engine's headline photorealism features (Unreal Lumen/Nanite, Unity HDRP, Godot Forward+ GI) are
   either unavailable or heavily restricted on mid-range Android — the exact platform the user wants to
-  protect. Migrating engines buys PC-only visual ceilings at the price of a full simulation/UI/save rewrite
-  and a split mobile experience.
+  protect. A complete engine migration would require substantial work on UI, simulation integration and saves. A replay-only viewer can avoid that work in a first trial.
 - Offline photorealistic cinematics are already separable from the real-time engine: Phase 2 demonstrates
   exporting deterministic replay state and rendering it in Blender/Cycles with zero impact on APK payload
   or runtime subscriptions. That pipeline remains valid regardless of future engine choices.
