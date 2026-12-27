@@ -7,7 +7,7 @@ following the brief in spec section 19, adapted to the actual recorded events.
 Guarantees:
 - Every shot's target positions and subject states come from the exported rig.
 - Camera motion is computed on FILM time (smooth C2 quintic or linear blends with
-deterministic micro-movement), never on the compressed review clock.
+  deterministic micro-movement), never on the compressed review clock.
 - Cameras are placed above soil and outside building footprints, with a terrain
   sightline probe that lifts the eye just enough to clear ridges.
 - Screen direction (180-degree rule) is kept consistent across the duel shots.
