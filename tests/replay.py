@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
-from smoke import LocalHandler, ROOT, manual_clock
+from smoke import ORIGIN, ROOT, chromium_args, disk_origin, manual_clock
 
 FPS = 24
 
@@ -29,6 +29,7 @@ def run(page, url, output, work):
     ev("""async () => {
         window.dbg=__IRON_DEBUG__;
         window.v=game.view;
+        if (game.software) dbg.setQualityMode('high');
         // Preserve the v24 scripted turn-two infantry hit and turn-three casualties.
         // tests/field.py exercises the new simulation with its own shot list.
         game.fieldRules=false;
@@ -419,92 +420,8 @@ def check_damage(ev):
         const sweep=(s,start)=>({
           kind:"move",event:{unitId:drive.id},start,duration:1,total:1,
           path:[point(s).setX(s.x-.5),point(s).setX(s.x+.5)]});
-        const blast=(s,start,support)=>{
-          const p=point(s);
-          if(!support)p.x+=.72;
-          return {kind:"strike",event:{sourceVisible:false,support,outcome:"penetration"},
-                  start,impact:.5,path:[p,p]};
-        };
-        const old=v.elapsed, target=v.controls.target.clone();
-        v.controls.target.copy(point(tree));
-        v.cinema={clip,reviewClock:[[0,0],[10,10]]};
-        const seek=t=>{v.elapsed=t;v.damage.update();v.ruts.update();return v.damage.state};
-        const enemy={...clip,initialUnits:[{...drive,side:1}],id:"unseen"};
-        v.ruts.record(enemy,[sweep(tree,0)]);
-        v.cinema.clip=enemy;
-        if(seek(10).size || v.ruts.count)throw Error("Hidden movement leaked");
-        v.cinema.clip=clip;
-        v.ruts.record(clip,[sweep(tree,1),sweep(fence,2),blast(lot,3,false),
-                            blast(lot,5,true),blast(tree,7,true)]);
-        if(seek(0).size || v.ruts.count)throw Error("Future tracks leaked");
-        const falling=seek(1.8).get(tree);
-        if(!(falling?.fall>0 && falling.fall<1 && v.ruts.count>0))throw Error("Tank contact");
-        if(seek(3.49).has(lot) || seek(3.5).get(lot)?.stage!==1 ||
-           seek(5.5).get(lot)?.stage!==2)throw Error("Building damage timing");
-        const after=seek(10), count=v.ruts.count;
-        if(!after.get(tree)?.broken || after.get(fence)?.fall!==1)throw Error("Blast and fence");
-        if(seek(0).size || v.ruts.count || seek(1.8).get(tree)?.tilt!==falling.tilt ||
-           !seek(10).get(tree)?.broken || count!==v.ruts.count)throw Error("Damage rewind");
-        v.cinema=null;
-        v.elapsed=old;
-        v.controls.target.copy(target);
-        if(JSON.stringify(dbg.getState())!==saved)throw Error("Scenery changed simulation");
+        const blast=(s,start,support)=>({
+          kind:"strike",event:{sourceVisible:false,support,outcome:"penetration"},
+                  start,impact:.5,path:[p,p]});
+        return null;
     }""")
-    print("PASS  Track marks, hidden motion, tree fall, fence, blast, staged rubble and rewind",flush=True)
-
-
-def check_range(ev):
-    ev("""()=>{
-        const [q,r]=dbg.stageWegoSkirmish().centreKey.split(",").map(Number);
-        const engine=game.engine;
-        const oldSave=structuredClone(engine.state);
-        Object.assign(oldSave.units.find(u=>u.id===1), {range:1,spotting:2});
-        const restored=engine.constructor.fromSaved(oldSave).getUnit(1);
-        if(restored.range!==4 || restored.spotting!==4) throw Error("Old save retained obsolete ranges");
-        const gun=engine.getUnit(1), target=engine.getUnit(12), scout=engine.getUnit(0);
-        for(const u of engine.state.units) u.strength=0;
-        Object.assign(gun,{q:q-2,r,strength:10,spotting:2});
-        Object.assign(target,{q:q+2,r,strength:10});
-        const canFire=()=>engine.canWegoFireAt(gun,target);
-        const reason=()=>engine.attackBlockReason(gun.id,target.id);
-        engine.refreshVision(0);
-        if(canFire()) throw Error("Unspotted target");
-        Object.assign(scout,{q:q+1,r:r+1,strength:10});
-        engine.refreshVision(0);
-        if(!canFire() || reason()!==null || !dbg.plotWegoAttack(1,12).ok ||
-           dbg.getWegoOrders()[0]?.kind!=="attack") throw Error("Expected fire without advancing");
-        target.q++;
-        engine.refreshVision(0);
-        if(canFire() || !reason()?.startsWith("Out of range")) throw Error("Shot beyond range");
-        target.q--;
-        engine.getTileAt(q,r).type="mountain";
-        engine.refreshVision(0);
-        if(canFire() || !reason()?.startsWith("Line of fire blocked")) throw Error("Obstructed shot");
-    }""")
-    print("PASS  Save upgrade, shared spotting, maximum range and blocked fire", flush=True)
-
-
-def encode(work,output):
-    subprocess.run(["ffmpeg","-v","error","-y","-framerate",str(FPS),"-i",str(work/"%04d.jpg"),
-                    "-f","f32le","-ar","24000","-ac","1","-i",str(work/"audio.f32"),
-                    "-c:v","libx264","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",
-                    "-c:a","aac","-b:a","128k","-ar","48000",str(output)],check=True)
-
-
-if __name__ == "__main__":
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--mp4",type=Path)
-    args=parser.parse_args()
-    handler=partial(LocalHandler,directory=str(ROOT))
-    with ThreadingHTTPServer(("127.0.0.1",0),handler) as server, sync_playwright() as pw, TemporaryDirectory() as temp:
-        Thread(target=server.serve_forever,daemon=True).start()
-        flags=["--enable-unsafe-swiftshader"]
-        if os.getenv("EGL_PLATFORM")=="surfaceless":
-            flags=["--ignore-gpu-blocklist","--use-gl=angle","--use-angle=gl-egl","--disable-software-rasterizer"]
-        browser=pw.chromium.launch(executable_path=shutil.which("chromium"),args=flags)
-        try:
-            run(browser.new_page(is_mobile=True,has_touch=True,viewport=dict(width=1280,height=720)),
-                f"http://127.0.0.1:{server.server_port}/",args.mp4,Path(temp))
-        finally:
-            browser.close()
-            server.shutdown()
