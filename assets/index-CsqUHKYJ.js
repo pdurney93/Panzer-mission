@@ -19506,7 +19506,7 @@ class Ir {
     );
   }
   tryRetreat(e, t, i) {
-    if (e.immobilized) return !1;
+    if (e.immobilized || e.withdrawal) return !1;
     const r = lt(e.q, e.r),
       o = ac(e.q, e.r)
         .map((h) => this.getTileAt(h.q, h.r))
@@ -19518,6 +19518,16 @@ class Ir {
     const l = (h) => ut(h, t) * 1.4 + Ot[h.type].defense * 2;
     o.sort((h, p) => l(p) - l(h));
     const u = o[0];
+    // Do not teleport a withdrawing unit to next turn's destination. If the
+    // remaining time cannot cover the leg, keep it at its exposed post.
+    if (metricMap && this.ops && this.wegoSecond != null &&
+        this.wegoSecond + 1 + march(metricSpacing*1.5,e).duration > Bf*Wu) {
+      e.withdrawal={from:r,to:u.key};
+      e.acted=true;
+      e.movementLeft=0;
+      if(e.side===0)this.addLog(e.name+" must withdraw next turn.","enemy");
+      return true;
+    }
     return (
       (e.q = u.q),
       (e.r = u.r),
@@ -19651,6 +19661,7 @@ class Ir {
     (this.invalidateVision(), this.refreshVision(0));
   }
   wegoMoveBudget(e) {
+    if (e.withdrawal) return 0;
     const t = this.movementAllowance(e),
       i = Gt(e);
     if (e.immobilized || (this.isHybrid && i === "broken")) return 0;
@@ -19763,6 +19774,18 @@ class Ir {
           loggedMove: !1,
         });
     }
+    if (metricMap && this.ops) for (const unit of this.getAliveUnits()) {
+      if (!unit.withdrawal) continue;
+      const {from,to}=unit.withdrawal, end=this.getTile(to);
+      if (from!==lt(unit.q,unit.r) || !end || ut(unit,end)!==1 || unit.immobilized) {
+        delete unit.withdrawal;
+        continue;
+      }
+      r.delete(unit.id);
+      unit.acted=true;
+      o.set(unit.id,{unit,path:[from,to],index:1,carry:0,perPulse:20,reactionShots:0,
+        forced:true,halted:false});
+    }
     const l = new Set(),
       u = new Set(),
       h = [];
@@ -19775,6 +19798,7 @@ class Ir {
           for (let T = E; T < m.length; T++)
             ((m[T].pulse = p), (m[T].simTime = d + (metricMap ? (m[T].roundIndex || 0)*0.31 : 0)));
         };
+      this.wegoSecond=d;
       if(this.ops) { this.ops.pulse(p,m); g(0); if(this.state.status!=="active") {h.push(...m); break;} }
       if (p === 0) {
         for (const E of [...r.values()].sort((T, A) => T.unitId - A.unitId)) {
@@ -19850,11 +19874,11 @@ class Ir {
             if (this.ops && (p<this.ops.delay(O) || (O.parts.includes("engine") && p%2))) continue;
             if (U.halted || U.index >= U.path.length || O.strength <= 0)
               continue;
-            if (O.immobilized || Gt(O) === "broken") {
+            if (O.immobilized || (!U.forced && (O.withdrawal || Gt(O) === "broken"))) {
               U.halted = !0;
               continue;
             }
-            if (!U.shift && this.inEnemyZoc(O, O.q, O.r)) {
+            if (!U.forced && !U.shift && this.inEnemyZoc(O, O.q, O.r)) {
               U.halted = !0;
               continue;
             }
@@ -19922,6 +19946,10 @@ class Ir {
               if (local ? !this.ops.reserveShift(P,local,window)
                         : !this.ops.clearRoute(P,this.ops.tile(P),O,true,window)) continue;
             }
+            if (U.forced) {
+              delete P.withdrawal;
+              P.suppression=Math.max(0,P.suppression-(this.isHybrid?3:2));
+            }
             const W = lt(P.q, P.r);
             if (
               (D.delete(W),
@@ -19957,7 +19985,7 @@ class Ir {
             }
             const ie = m.length;
             if (
-              (this.captureAt(P, m),
+              (!U.forced && this.captureAt(P, m),
               g(ie),
               this.refreshVision(P.side),
               this.invalidateVision(),
@@ -19982,7 +20010,7 @@ class Ir {
               (P.side === 0 || this.canSideSeeUnit(0, P)) &&
               ((U.loggedMove = !0),
               this.addLog(
-                `${P.name} advances to ${this.locationName(O)}.`,
+                `${P.name} ${U.forced ? "withdraws" : "advances"} to ${this.locationName(O)}.`,
                 P.side === 0 ? "player" : "enemy",
               ));
           }
@@ -20002,6 +20030,7 @@ class Ir {
             type: "move",
             unitId: E,
             path: T, post:A?.unit.post,
+            ...(A?.forced ? {withdrawal:true} : {}),
             ...(A?.unit.side === 1 ? { observedSegments: U } : {}),
             pulse: p,
             ...(A?.shift ? {shift:A.shift,moveSeconds:A.seconds,simTime:d-A.seconds}
@@ -20068,8 +20097,8 @@ class Ir {
         for (let A = E; A < m.length; A++)
           ((m[A].pulse = p), (m[A].simTime = d + T));
       };
-      const displaced = unit => metricMap && m.some(event =>
-        event.type === "retreat" && event.unitId === unit.id);
+      const displaced = unit => metricMap && (unit.withdrawal || m.some(event =>
+        event.type === "retreat" && event.unitId === unit.id));
       for (const E of w) {
         const T = E.shooter,
           A = this.getUnit(E.targetId);
@@ -20179,6 +20208,10 @@ class Ir {
       }
       if (sight) this.reports = sight.reports;
     }
+    this.wegoSecond=null;
+    // Release an obstructed withdrawal after a whole turn of retries.
+    for (const plan of o.values()) if(plan.forced && plan.index===1)
+      delete plan.unit.withdrawal;
     this.reports = null;
     if (this.state.status === "active") {
       (this.finishSideTurn(0), this.finishSideTurn(1));
@@ -65936,6 +65969,7 @@ class c8 {
     if (!this.isWegoInteractive())
       return { ok: !1, reason: "Not in WEGO planning phase" };
     const i = this.engine.getUnit(e);
+    if (i?.withdrawal) return {ok:false,reason:"Unit is withdrawing under pressure"};
     if (!i || i.side !== 0 || i.strength <= 0)
       return { ok: !1, reason: "Select an operational friendly unit" };
     const r = this.engine.computeReachable(i.id),
@@ -65963,6 +65997,7 @@ class c8 {
       return { ok: !1, reason: "Not in WEGO planning phase" };
     const i = this.engine.getUnit(e),
       r = this.engine.getUnit(t);
+    if (i?.withdrawal) return {ok:false,reason:"Unit is withdrawing under pressure"};
     if (!i || i.side !== 0 || i.strength <= 0)
       return { ok: !1, reason: "Select an operational friendly unit" };
     if (
@@ -66040,7 +66075,7 @@ class c8 {
   plotWegoStance(e, t = 1) {
     if (!this.isWegoInteractive() || this.selectedId === null) return !1;
     const i = this.engine.getUnit(this.selectedId);
-    return !i || i.side !== 0 || i.strength <= 0
+    return !i || i.side !== 0 || i.strength <= 0 || i.withdrawal
       ? !1
       : e === "fortify" && !this.engine.canFortify(i.id)
         ? (this.showBanner("Cannot fortify further here", "info"), !1)
@@ -67489,6 +67524,7 @@ class c8 {
           const r = this.engine.getUnit(i.unitId);
           !r ||
             r.side !== 0 ||
+            r.withdrawal ||
             r.strength <= 0 ||
             (i.kind === "move" &&
               i.destination &&
@@ -69404,8 +69440,9 @@ function f8() {
                                               children: "WEGO order",
                                             }),
                                             M.jsx("b", {
-                                              children: Ee
-                                                ? Ee.label
+                                              children: _.withdrawal
+                                                ? "Withdrawing to "+d.tileRefLabel(_.withdrawal.to)
+                                                : Ee ? Ee.label
                                                 : "None — holds & defends",
                                             }),
                                           ],

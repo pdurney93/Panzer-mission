@@ -10,8 +10,18 @@ from smoke import LocalHandler, MISSIONS, ROOT
 
 
 def expose_engine(route):
-    source = route.fetch().text().replace("this.loop.start(),", "(window.game=this),")
-    source += "\nwindow.simAPI={as,U2,Ir};"
+    # Exercise the real game constructor and deployment path without starting
+    # a WebGL context or React. Rendering tests use the full application.
+    bundle = route.fetch().text()
+    head, marker, _ = bundle.rpartition('$R.createRoot(document.getElementById("root"))')
+    assert marker
+    source = head + """
+      const prefs=PL();
+      window.game={createEngineForMission:c8.prototype.createEngineForMission,
+        turnMode:prefs.turnMode,combatModel:prefs.combatModel,crewSight:!!prefs.crewSight,
+        fieldRules:prefs.fieldRules!==false};
+      window.simAPI={as,U2,Ir};
+    """
     route.fulfill(status=200, body=source, content_type="text/javascript")
 
 

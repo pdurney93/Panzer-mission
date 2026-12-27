@@ -56,3 +56,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Save map creates a self-contained player-side WEGO diagram. Chromium loaded the saved document content offline, played and rewound it, and passed private-field tests. Direct file navigation is restricted on this host. Full local 3D captures remain private.
 - [x] 35 Node tests including command succession, medic eligibility, optional armour plates and metre range tables. The six missions passed the vehicle reservation stress run. Classic replay verified touch, damage, zoom and save recovery. GitHub Actions passed on 746f7db.
 - [ ] Rerun metric integration for observed artillery, command and post-based aspect. The observer check uses a one-pulse correction window. The inherited ratings remain provisional.
+
+## Turn boundaries
+
+- [x] The focused engine fixture forces a withdrawal at second 55, verifies no teleport, restores twice and confirms the withdrawal overrides a fortify order on the following turn. It also saves after a spotting round, compares two salvos, tests lost communications and checks consumed ammunition.
+- [x] Six metric missions with the revised support rules passed the stress check before the withdrawal work. The browser played, sought and saved a byte-identical copy of the five-second Havel clip over a loopback HTTP server.
+- [ ] Verify combined changes and rerun spotting after a 30-second click timeout during simultaneous CPU rendering. Full temporal hull sweeps, accurate firing on the move and physical ground deformation remain open.

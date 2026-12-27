@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 def exercise(page, url):
     page.on("pageerror", lambda e: print(e))
     page.route("**/assets/index-*.js", manual_clock)
+    page.set_default_timeout(180000)
     page.goto(url + "?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     page.locator(".home nav button").filter(has_text="Single missions").click()
