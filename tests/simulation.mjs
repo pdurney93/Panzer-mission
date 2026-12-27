@@ -336,3 +336,17 @@ test("AP and HE selection, fallback, mixed replenishment and carry-over",()=>{
   assert.equal(expend(gun,true),null);
   assert.equal(gun.ammo,0);
 });
+
+test("chosen ammunition follows the gun, falls back and resumes after supply",()=>{
+  const u={ammo:4,maxAmmo:4,preferredRound:"HE"};
+  prepareRack(u,.5);
+  assert.equal(expend(u,true),"HE");
+  assert.equal(expend(u,true),"HE");
+  assert.equal(expend(u,true),"AP");
+  u.ammo+=2;
+  assert.equal(expend(structuredClone(u),true),"HE");
+  u.preferredRound="AP";
+  assert.equal(expend(u,false),"AP");
+  delete u.preferredRound;
+  assert.equal(expend(u,false),"HE");
+});

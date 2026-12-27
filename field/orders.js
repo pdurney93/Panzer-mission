@@ -87,6 +87,22 @@ export function openOrders(g) {
   );
   const rack=loadout(u);
   if (rack) add("p","Ammunition · AP "+rack.ap+" · HE "+rack.he+" engagements");
+  if (rack && rack.capacityAP>0 && rack.capacityAP<u.maxAmmo) {
+    const row=add("div","");
+    row.setAttribute("role","group");
+    row.setAttribute("aria-label","Ammunition preference");
+    for (const type of ["Auto","AP","HE"]) {
+      const b=button(type,()=>{
+        if(type==="Auto")delete u.preferredRound;
+        else u.preferredRound=type;
+        for(const child of row.children)
+          child.setAttribute("aria-pressed",String(child===b));
+        g.refreshView();
+      },false,row);
+      b.setAttribute("aria-pressed",String((u.preferredRound??"Auto")===type));
+    }
+    add("p","Auto selects by target. If the preferred type runs out, crews use the remaining rounds.");
+  }
   if (u.crew) {
     const wounded=u.crew.filter(s=>s.status!=="fit");
     add("p","Crew "+(u.crew.length-wounded.length)+"/"+u.crew.length+

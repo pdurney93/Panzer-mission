@@ -17548,7 +17548,7 @@ function wS(n, e) {
   // Campaign cores may replace the scenario designer's default platform.
   // Rebuild derived positions, people and ammunition for the incoming type.
   if(n.archetype!==t.key) {
-    for (const field of ["crew","magazine","team","line","post"]) delete n[field];
+    for (const field of ["crew","magazine","preferredRound","team","line","post"]) delete n[field];
   }
   return (
     (n.archetype = t.key),
@@ -19202,7 +19202,7 @@ class Ir {
     };
   }
   fireEstimate(shooter,target,terrain,weather,support,opportunity=false,loaded) {
-    const round=loaded ?? chooseRound(loadout(shooter),!support && R2(target));
+    const round=loaded ?? chooseRound(loadout(shooter),!support && R2(target),shooter.preferredRound);
     const fraction = support || shooter.cls === "artillery" ? 1 :
       this.ops?.map.exposure(shooter,target)?.fraction ?? 1;
     const estimate=uo(shooter,target,terrain,weather,support,opportunity,fraction,round);
@@ -54341,7 +54341,7 @@ class k1 {
           ? "Opportunity fire"
           : i?.support
             ? "Support fire"
-            : "Direct fire",
+            : i?.munition ? "Direct fire · "+i.munition : "Direct fire",
         p =
           i?.outcome === "ricochet"
             ? "ricochet"
@@ -54424,7 +54424,7 @@ class k1 {
           ? "Opportunity fire"
           : p.support
             ? "Support salvo"
-            : "Firefight",
+            : p.munition ? "Firefight · "+p.munition : "Firefight",
         v =
           p.outcome === "ricochet"
             ? "ricochet"
@@ -64746,7 +64746,7 @@ function Vu(n, e, t) {
     const r = n.unitId!==undefined && (t(n.unitId) === 0 || n.sourceVisible !== !1);
     e.push({
       type: "strike",
-      ...(r ? {unitId:n.unitId, ammoAfter:n.ammoAfter} : {}),
+      ...(r ? {unitId:n.unitId, ammoAfter:n.ammoAfter, munition:n.munition} : {}),
       targetId: n.targetId, targetPost:n.targetPost,
       offmap:n.offmap, observerId:n.observerId, collateral:n.collateral,
       ...(n.excavated ? {excavated:true} : {}),

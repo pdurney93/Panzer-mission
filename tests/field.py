@@ -75,6 +75,16 @@ def exercise(page, url):
         xy = ev("key=>dbg.screenPosition(key)", key)
         page.mouse.click(xy["x"], xy["y"])
 
+    if os.getenv("IFC_METRIC")=="1":
+        page.get_by_test_id("support-orders").click()
+        group=page.get_by_role("group",name="Ammunition preference")
+        group.get_by_role("button",name="HE",exact=True).click()
+        assert ev("copy().getUnit(0).preferredRound==='HE'")
+        assert ev("eng.fireEstimate(eng.getUnit(0),eng.getUnit(1),'clear',1,false).round==='HE'")
+        group.get_by_role("button",name="Auto",exact=True).click()
+        assert ev("eng.getUnit(0).preferredRound==null")
+        page.locator(".fire-panel header button").click()
+        print("PASS  Manual ammunition, forecast and save/load",flush=True)
     click("-2,15")
     page.get_by_text("Move M8 Greyhound here", exact=True).click()
     assert ev("game.wegoOrders.get(0).destination==='-2,15'")
