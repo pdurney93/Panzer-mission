@@ -11,7 +11,7 @@ Baseline main 18c7e02. The GitHub API reports [workflow 52163123433](https://git
 | Replay | 1× preserves 60 seconds. Private 3D review and restricted JSON and offline map exports. Rewind tests | Side-specific 3D distribution, additional observers and multiplayer support |
 | Desktop | [Forward+ and Cycles output](render-tests/README.md), software Vulkan, native viewer package | GPU timings, capture shutdown reliability and interactive native controls |
 | Art | Ground contact, independent wheel motion, vehicle wear, smoke, terrain detail and scale controls | Photorealism, species and building variety, interiors and independently validated historical specifications |
-| Personnel and terrain | Roster, treatment, suppression, cover, artillery craters and damage stages | Anatomical rigs, casualty persistence across squad moves and physical deformation of the terrain mesh |
+| Personnel and terrain | Roster, treatment, suppression, cover, artillery craters and damage stages | Anatomical rigs, further casualty pose variation and physical deformation of the terrain mesh |
 | Combat | Provisional armour tables, fire correction, command succession and Veteran cooperation | Historical loadouts, ammunition selection, gun reliability and balance |
 | Reuse | Portable rules, doctrine, motion and damage modules with six theatre presets | Extract remaining game logic from bundled UI and author actual period equipment datasets |
 | Film and delivery | Browser capture, stereo mix, FFmpeg, verified short MP4, desktop archive, Android debug package | Hardware playback, release signing and full manual campaign playthroughs |
@@ -92,3 +92,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Restricted records omit persistent IDs for observed enemies, suppress unseen firing positions and retain friendly HE and smoke support. The review title no longer discloses aggregate enemy losses. Friendly travel on the map uses an acceleration curve. The exported record is intended for the player commanding side zero.
 - [x] All 38 Node checks, offline map playback and seek, classic and metric browser replay suites passed. Full local diagnostics still contain enemy information.
 - [x] [GitHub Actions](https://github.com/pdurney93/Panzer-mission/actions/runs/52174449394) passed on 86fc96a. Metric field integration confirmed HE craters retained after loading a sequential game. The capture watchdog distinguishes incomplete files, failed exits and stalled shutdowns in isolated process tests.
+
+## Crew stations
+
+- [x] Metric vehicle crew wounds survive mechanical repair. Driver loss reduces movement, gunner and loader losses reduce firepower, command and radio losses disrupt orders, and the sight solver removes incapacitated observers. Existing classic part damage remains supported. Field orders display affected crew.
+- [x] Node passed 39 tests including crew station selection and save restoration. The nine station lists are provisional design data in field/data/crew.js. A scenario may override crewStations. This does not simulate exact vehicle interiors, historical casualty probabilities or dismounted vehicle crew units.
+- [x] The new capture watchdog verified five 960×540 Havel images (192, 384, 392, 720 and 1200) from the packaged cache. Godot exited with code zero on this run. Prior hangs remain a known issue.

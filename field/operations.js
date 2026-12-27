@@ -1,7 +1,8 @@
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
 import { profiles, vehicleTonnes } from "./scale.js";
 import { canCross, sweptHull, reserveLeg, pivotHits } from "./simulation/motion.js";
-import { commandPost, aidTarget } from "./simulation/personnel.js";
+import { stations } from "./data/crew.js";
+import { commandPost, aidTarget, crewHit, crewState } from "./simulation/personnel.js";
 import { PhysicalMap } from "./physicalMap.js";
 import { mapGround } from "./landscape.js";
 import { rulesFor } from "./simulation/rules.js";
@@ -73,6 +74,10 @@ export class Operations {
     }
     for (const u of engine.getAliveUnits()) {
       u.parts ??= [];
+      if (this.rules.metricGeometry && u.method!=="leg" && !u.crew) {
+        const roles=(this.rules.crewStations ?? stations)[u.archetype];
+        if (roles?.length) u.crew=roles.map(role=>({role,status:"fit"}));
+      }
       u.fatigue ??= 0;
       u.stress ??= 0;
       if (u.cls !== "infantry") delete u.team;
@@ -257,15 +262,16 @@ export class Operations {
     const fit = (role) =>
       u.team?.some((m) => m.role === role && m.status === "fit");
     const lost = (role) => u.team?.some((m) => m.role === role) && !fit(role);
-    u.comms = !(lost("radio") || lost("runner") || u.parts.includes("crew"));
-    u.leader = !lost("leader");
+    const staff=crewState(u.crew);
+    u.comms = staff.link && !(lost("radio") || lost("runner") || u.parts.includes("crew"));
+    u.leader = staff.commander && !lost("leader");
     const crater = u.method === "leg" && inShellCover(t,u.post,this.metres);
     u.sheltered = !!(
       u.team &&
       (crater || (t.hedge && t.damage < 3) || t.type === "town" || t.wrecks)
     );
     u.power =
-      (1 - u.fatigue * 0.025) *
+      staff.power * (1 - u.fatigue * 0.025) *
       (lost("gunner") ? 0.75 : 1) *
       (u.parts.includes("crew") ? 0.68 : 1);
     u.cover =
@@ -496,18 +502,23 @@ export class Operations {
         ev.outcome === "penetration" ||
         ev.casualties >= 2
       ) {
-        const remaining = this.rules.parts.filter((p) => !u.parts.includes(p));
+        const remaining = this.rules.parts.filter((p) => !u.parts.includes(p) &&
+          (p!=="crew" || !u.crew || crewState(u.crew).count>1));
         const part = ev.immobilized
           ? "tracks"
           : remaining[Math.floor(this.random() * remaining.length)];
         if (part && !u.parts.includes(part)) {
-          u.parts.push(part);
+          if (part==="crew" && u.crew) {
+            const casualty=crewHit(u.crew,ev.facingZone,this.e.state.round);
+            if (casualty && u.side===0)
+              this.e.addLog(u.name+" — "+casualty.role+" wounded.", "combat");
+          } else u.parts.push(part);
           if (part === "tracks") {
             u.immobilized = true;
             u.movementLeft = 0;
             ev.immobilized = true;
           }
-          if (u.side === 0 || this.e.canSideSeeUnit(0, u))
+          if ((part!=="crew" || !u.crew) && (u.side === 0 || this.e.canSideSeeUnit(0, u)))
             this.e.addLog(u.name + " — " + part + " damaged.", "combat");
         }
       }

@@ -298,3 +298,18 @@ test("HE pits grant local cover, survive saves and slow vehicles on churned grou
   assert.equal(cost(1,t,tank,base,base),2);
   assert.equal(cost(1,t,tank,{wetness:2},base),4);
 });
+
+import { crewHit, crewState } from "../field/simulation/personnel.js";
+import { stations } from "../field/data/crew.js";
+test("Crew injuries persist separately from repairable mechanical parts",()=>{
+  const crew=stations.sherman.map(role=>({role,status:"fit"}));
+  assert.equal(crewHit(crew,"front",3).role,"driver");
+  assert.equal(crewHit(crew,"front",3).role,"radio");
+  const copy=JSON.parse(JSON.stringify(crew));
+  assert.equal(crewState(copy).driver,false);
+  assert.equal(crewState(copy).link,false);
+  assert.equal(crewState(copy).count,3);
+  assert.equal(crewHit(copy,"side",4).role,"gunner");
+  assert.ok(crewState(copy).power<1);
+  assert.equal(crewState(crew).power,1);
+});

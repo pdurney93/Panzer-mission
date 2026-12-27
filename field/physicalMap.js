@@ -79,7 +79,9 @@ export class PhysicalMap {
     if (unit.method === "leg") return [this.point(unit)];
     const deck=profiles[unit.archetype]?.[3] ?? 1.6;
     const seats=[{x:.35,z:.18,height:deck+.54},{x:-.42,z:1.16,height:deck-.28}];
-    if (unit.parts?.includes("crew")) seats.shift();
+    if (unit.crew?.some(s=>s.role==="driver" && s.status!=="fit")) seats.pop();
+    if (unit.parts?.includes("crew") || unit.crew?.some(s=>s.role==="commander" && s.status!=="fit")) seats.shift();
+    if (!seats.length) seats.push({x:0,z:0,height:deck+.12});
     return eyePoints(origin,yaw,seats);
   }
   exposure(shooter,target) {

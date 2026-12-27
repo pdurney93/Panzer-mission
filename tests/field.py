@@ -144,6 +144,19 @@ def exercise(page, url):
       if(!e.getAttackRange(v)) throw Error("Gun repair");
       const re=e.constructor.fromSaved(e.state);
       if(re.getTile(b.key).damage!==4 || !re.getTile(t.key).drops) throw Error("Damage lost on load");
+      if(o.rules.metricGeometry) {
+        const a=copy(),tank=a.getUnit(1),ops=a.ops;
+        ops.rules.parts=["crew"];
+        const movement=a.movementAllowance(tank);
+        ops.losses(tank,{casualties:1,outcome:"penetration",facingZone:"front"},ops.tile(tank),[]);
+        if(a.movementAllowance(tank)!==movement-1 || ops.map.observers(tank).length!==1)
+          throw Error("Missing driver penalty");
+        tank.parts.push("gun");
+        ops.repair(tank);
+        const resumed=a.constructor.fromSaved(a.state).getUnit(1);
+        if(resumed.parts.length || resumed.crew.find(s=>s.role==="driver").status!=="wounded")
+          throw Error("Resupply or reload silently replaced an injured driver");
+      }
       const legacy=structuredClone(eng.state);delete legacy.field;
       if(e.constructor.fromSaved(legacy).ops)throw Error("Legacy mode lost");
     }""")

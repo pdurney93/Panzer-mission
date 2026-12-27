@@ -18607,11 +18607,12 @@ class Ir {
   }
   effectiveSpotting(e) {
     const t = ki[this.state.weather ?? "clear"].spottingPenalty;
-    return Math.max(1, e.spotting - t - (e.parts?.includes("optics") ? 2 : 0));
+    return Math.max(1, e.spotting - t - Number(!!e.crew && !e.leader) - (e.parts?.includes("optics") ? 2 : 0));
   }
   movementAllowance(e) {
     const t = ki[this.state.weather ?? "clear"].vehicleMovePenalty;
     return Math.max(1, e.maxMovement - (e.method === "leg" ? 0 : t)
+      - (e.crew?.some(s=>s.role==="driver" && s.status!=="fit") ? 1 : 0)
       - Math.floor((e.fatigue||0)/4) - (e.parts?.includes("engine")?2:0));
   }
   movementCost(e, t, from) {

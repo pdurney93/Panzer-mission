@@ -28,3 +28,30 @@ export function aidTarget(medic,units,tile) {
     a.unit.id-b.unit.id || a.slot-b.slot);
   return patients[0]??null;
 }
+
+// Assign a recorded internal crew hit without consuming additional RNG.
+// Front compartment hits prioritise the driver, side hits the fighting bay.
+export function crewHit(crew, aspect, round) {
+  const order=aspect==="front" ? ["driver","radio"] :
+    aspect==="rear" ? ["loader","assistant"] : ["gunner","commander"];
+  const active=crew.filter(s=>s.status==="fit");
+  const casualty=active.find(s=>s.role===order[0]) ??
+    active.find(s=>s.role===order[1]) ?? active[0];
+  if(casualty) {
+    casualty.status="wounded";
+    casualty.round=round;
+  }
+  return casualty;
+}
+
+export function crewState(crew) {
+  const absent=role=>crew?.some(s=>s.role===role && s.status!=="fit") ?? false;
+  const count=crew?.filter(s=>s.status==="fit").length ?? 0;
+  return {
+    count,
+    commander:!absent("commander"),
+    driver:!absent("driver"),
+    link:!absent("radio"),
+    power:(absent("gunner") ? .7 : 1)*(absent("loader") ? .85 : 1),
+  };
+}

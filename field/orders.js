@@ -84,6 +84,11 @@ export function openOrders(g) {
         ? " · damaged " + u.parts.join(", ") + " · repair via Resupply"
         : ""),
   );
+  if (u.crew) {
+    const wounded=u.crew.filter(s=>s.status!=="fit");
+    add("p","Crew "+(u.crew.length-wounded.length)+"/"+u.crew.length+
+      (wounded.length ? " · wounded "+wounded.map(s=>s.role).join(", ") : ""));
+  }
   if (u.team) {
     const specialists = u.team
       .filter((m) => m.role !== "rifle")
