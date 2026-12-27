@@ -62,7 +62,8 @@ export class PhysicalMap {
     const b = this.point(to, to.post, to.method === "leg" ? 1.3 : to.method ? 1.9 : 2.1);
     if (!this.ops?.rules?.metricGeometry || !to.method || !from.method)
       return this.clearRay(a,b);
-    const target = to.method === "leg" ? b : this.point(to,to.post,this.body(to).top-this.body(to).base-.17);
+    const body = to.method === "leg" ? null : this.body(to);
+    const target = body ? this.point(to,to.post,body.top-body.base-.17) : b;
     return this.observers(from).some(eye => this.clearRay(eye,target) || this.clearRay(eye,b));
   }
   observers(unit) {

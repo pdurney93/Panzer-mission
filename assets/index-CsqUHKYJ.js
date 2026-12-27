@@ -19780,7 +19780,7 @@ class Ir {
     const l = new Set(),
       u = new Set(),
       h = [];
-    const observations = [];
+    const observations = [], trafficBook = [];
     if (this.state.crewSight) this.reports = [new Map(), new Map()];
     for (let p = 0; p < Bf && this.state.status === "active"; p++) {
       const d = p * Wu,
@@ -19836,7 +19836,9 @@ class Ir {
               Gt(T) !== "broken"
             ) {
               const A = (E.facingDelta ?? 1) < 0 ? -1 : 1;
-              ((T.facing = (((ws(T) + A) % 6) + 6) % 6),
+              const nextFacing = (((ws(T) + A) % 6) + 6) % 6;
+              if (this.ops && !this.ops.canPivot(T,nextFacing)) continue;
+              ((T.facing = nextFacing),
                 (T.movementLeft = Math.max(0, T.movementLeft - 1)),
                 m.push({
                   type: "rotate",
@@ -19929,7 +19931,11 @@ class Ir {
             if (metricMap && (U.path[U.index-1] !== lt(P.q,P.r) || R >= 20)) continue;
             const local = U.shift && this.ops.shiftPost(P,U.shift);
             if (U.shift && !local) continue;
-            if (this.ops && !this.ops.clearRoute(P,this.ops.tile(P),O,true)) continue;
+            if (metricMap && this.ops) {
+              const window = {book:trafficBook,start:d-(U.seconds ?? march(metricSpacing*1.3,P).duration),end:d};
+              if (local ? !this.ops.reserveShift(P,local,window)
+                        : !this.ops.clearRoute(P,this.ops.tile(P),O,true,window)) continue;
+            }
             const W = lt(P.q, P.r);
             if (
               (D.delete(W),

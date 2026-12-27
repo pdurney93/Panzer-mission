@@ -154,3 +154,20 @@ test('Crew eyes rotate with the vehicle and a crest hides the lower hull',()=>{
   assert.equal(target.aim.y,1.8);
   assert.equal(silhouette(p,2,()=>false).aim,null);
 });
+
+import { reserveLeg, pivotHits } from '../field/simulation/motion.js';
+test("corridors reject simultaneous crossings atomically and reopen on departure",()=>{
+  const book=[];
+  assert.ok(reserveLeg(book,1,[{x:0,z:-8},{x:0,z:8}],3,6,3,10));
+  const path=[{x:-12,z:-8},{x:-12,z:0},{x:12,z:0}];
+  assert.equal(reserveLeg(book,2,path,3,6,8,14),false);
+  assert.equal(book.length,1);
+  assert.ok(reserveLeg(book,2,path,3,6,10,16));
+});
+test("pivot sweeps corners beyond the initial and final hulls",()=>{
+  const hull={x:0,z:0,yaw:0,halfWidth:1,halfLength:4};
+  const post={x:2.7,z:2.7,halfWidth:.05,halfLength:.05,yaw:.3};
+  assert.equal(pivotHits(hull,0,post),false);
+  assert.ok(pivotHits(hull,Math.PI/2,post));
+  assert.equal(pivotHits(hull,-Math.PI/2,post),false);
+});

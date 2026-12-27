@@ -42,3 +42,10 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Classic and metric smoke each reached all six maps and 16 bridges. The GitHub replay workflow succeeded on fbb0e45.
 - [x] The v27 Android debug APK passed signature and alignment verification with API 35. Its local development signing key differs from other installations. Keep previous saves backed up before changing installations.
 - [x] The browser movie passed a complete FFmpeg decode and probe of 120 frames, 24 fps, 960×540, H.264 yuv420p and 48 kHz stereo AAC. An earlier full-range JPEG conversion failed the pixel format check. The corrected encoder converts to TV range before encoding.
+
+## Traffic and progression
+
+- [x] Both campaign ladders advanced through all three missions, applied replacements, preserved veteran XP and stored six records after reload. The progression fixture injects wins. Stress runs exercise combat separately.
+- [x] All 32 Node tests passed, including overlapping vehicle routes, conflict rollback and angular clearance. WEGO now checks stationary pivots and reserves swept vehicle corridors. A conflicting vehicle can retry next pulse. Conservative reservations can delay followers. Retreats and turns along curved routes still need fuller treatment.
+- [x] GitHub Actions succeeded at 08f4289. The metric browser suite passed field, stress, review, replay and spotting before the traffic changes.
+- [x] Matched 960×540 Havel frames 1 and 192 on Mesa Vulkan. The revised vegetation has lower contrast but individual cards remain apparent. The packaged Linux viewer loaded both scenarios headlessly, with a two-object cleanup warning at exit.

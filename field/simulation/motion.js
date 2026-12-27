@@ -24,10 +24,10 @@ export function timeAt(fraction, duration, ramp) {
 
 // Continuous separating-axis test against a stationary oriented rectangular
 // obstacle. The moving hull follows the segment tangent. Re-test at each bend.
-export function sweptHull(a, b, width, length, obstacle) {
+export function sweptHull(a, b, width, length, obstacle, yaw) {
   const dx=b.x-a.x, dz=b.z-a.z;
   const axes = yaw => [[Math.cos(yaw),-Math.sin(yaw)], [Math.sin(yaw),Math.cos(yaw)]];
-  const hull=axes(Math.atan2(dx,dz)), wall=axes(obstacle.yaw || 0);
+  const hull=axes(yaw ?? Math.atan2(dx,dz)), wall=axes(obstacle.yaw || 0);
   const projection = (x,z,frame,w,l) =>
     w*Math.abs(x*frame[0][0]+z*frame[0][1]) + l*Math.abs(x*frame[1][0]+z*frame[1][1]);
   let enter=0, exit=1;
@@ -52,4 +52,39 @@ export function canCross(deck, vehicle) {
   const capacity = (deck.limitTonnes ?? 55) * [1, .9, .7, .4, 0][deck.damage ?? 0];
   return vehicle.width + 2*Math.abs(vehicle.offset ?? 0) <= (deck.clearWidth ?? 4.26)
     && vehicle.tonnes > 0 && vehicle.tonnes <= capacity;
+}
+
+// Reserve the whole swept rectangle for an overlapping leg. This deliberately
+// queues close followers when either driver's exact arrival time is uncertain.
+export function corridor(a,b,width,length) {
+  const dx=b.x-a.x, dz=b.z-a.z;
+  return {x:(a.x+b.x)/2,z:(a.z+b.z)/2,yaw:Math.atan2(dx,dz),
+    halfWidth:width/2,halfLength:(length+Math.hypot(dx,dz))/2};
+}
+export function reserveLeg(book,id,points,width,length,start,end) {
+  if (!(start<end) || points.length<2) throw RangeError("Invalid leg");
+  const pending=[];
+  for (let i=1;i<points.length;i++) {
+    const a=points[i-1], b=points[i];
+    if (book.some(r=>r.id!==id && start<r.end && end>r.start &&
+        sweptHull(a,b,width,length,r))) return false;
+    pending.push({...corridor(a,b,width,length),start,end,id});
+  }
+  book.push(...pending);
+  return true;
+}
+
+// Bound rotation between angular samples by the maximum corner arc length
+// from the nearest sample. This also catches thin fences between samples.
+export function pivotHits(body,yaw,obstacle) {
+  const delta=Math.atan2(Math.sin(yaw-body.yaw),Math.cos(yaw-body.yaw));
+  const steps=Math.max(1,Math.ceil(Math.abs(delta)*18/Math.PI));
+  const radius=Math.hypot(body.halfLength,body.halfWidth);
+  const pad=radius*Math.abs(delta)/(2*steps);
+  for (let i=0;i<=steps;i++) {
+    const turn={...body,yaw:body.yaw+delta*i/steps,
+      halfWidth:body.halfWidth+pad,halfLength:body.halfLength+pad};
+    if (sweptHull(obstacle,obstacle,2*obstacle.halfWidth,2*obstacle.halfLength,turn,obstacle.yaw??0)) return true;
+  }
+  return false;
 }

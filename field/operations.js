@@ -1,6 +1,6 @@
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
 import { profiles, vehicleTonnes } from "./scale.js";
-import { canCross, sweptHull } from "./simulation/motion.js";
+import { canCross, sweptHull, reserveLeg, pivotHits } from "./simulation/motion.js";
 import { PhysicalMap } from "./physicalMap.js";
 import { mapGround } from "./landscape.js";
 import { rulesFor } from "./simulation/rules.js";
@@ -132,7 +132,17 @@ export class Operations {
       tonnes: u.tonnes ?? vehicleTonnes[u.archetype] ?? 12,
     });
   }
-  clearRoute(u, from, to, executing = false) {
+  canPivot(u,facing) {
+    if (!this.rules.metricGeometry || u.method==="leg") return true;
+    const body=this.map.body(u), yaw=this.api.yaw({...u,facing});
+    if (this.tile(u)?.bridge) return false;
+    const near=this.map.buildings.between(body,body,Math.hypot(body.halfWidth,body.halfLength));
+    if (near.some(w=>!(w.tile?.damage>=3) && pivotHits(body,yaw,w))) return false;
+    return !this.e.state.units.some(v=>v.id!==u.id && v.method!=="leg" && v.post &&
+      (v.strength>0 || this.tile(v)?.wrecks) && this.api.distance(u,v)<=1 &&
+      pivotHits(body,yaw,this.map.body(v)));
+  }
+  clearRoute(u, from, to, executing = false, window = null) {
     if (!this.rules.metricGeometry || u.method === "leg" || !from || from === to) return true;
     const [length,width] = profiles[u.archetype] ?? [4.5,2.1];
     const route = this.ground.routes.get(from.key + "/" + to.key);
@@ -159,7 +169,12 @@ export class Operations {
       if (walls.some(w => !(w.tile?.damage >= 3) && sweptHull(a,b,width,length,w)) ||
           traffic.some(v => sweptHull(a,b,width,length,v))) return false;
     }
-    return true;
+    return !window || reserveLeg(window.book,u.id,metres,width,length,window.start,window.end);
+  }
+  reserveShift(u,post,window) {
+    if (u.method==="leg") return true;
+    const [length,width] = profiles[u.archetype] ?? [4.5,2.1];
+    return reserveLeg(window.book,u.id,[this.map.point(u),this.map.point(u,post)],width,length,window.start,window.end);
   }
   canEnter(u, t, planning = false) {
     if (!this.supports(u,t)) return false;
