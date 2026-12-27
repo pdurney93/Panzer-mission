@@ -88,3 +88,27 @@ export function pivotHits(body,yaw,obstacle) {
   }
   return false;
 }
+
+// Physical guard rails. Centres, spans and clear opening are in metres.
+// Test the curved approaches as well as the nominal width at deck centre.
+export function bridgeRails(x,z,yaw,halfLength,opening=4.26) {
+  const halfWidth=.06, offset=opening/2+halfWidth;
+  return [-1,1].map(sign=>({
+    x:x+sign*Math.cos(yaw)*offset,z:z-sign*Math.sin(yaw)*offset,
+    yaw,halfWidth,halfLength,
+  }));
+}
+
+export function routeHits(points,width,length,obstacle) {
+  let previous;
+  for(let i=1;i<points.length;i++) {
+    const a=points[i-1],b=points[i];
+    if(Math.hypot(b.x-a.x,b.z-a.z)<1e-7)continue;
+    const yaw=Math.atan2(b.x-a.x,b.z-a.z);
+    if(sweptHull(a,b,width,length,obstacle,yaw))return true;
+    if(previous!==undefined && Math.abs(yaw-previous)>1e-7 &&
+      pivotHits({...a,yaw:previous,halfLength:length/2,halfWidth:width/2},yaw,obstacle))return true;
+    previous=yaw;
+  }
+  return false;
+}

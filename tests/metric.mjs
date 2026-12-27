@@ -185,3 +185,18 @@ test("Observed contacts cannot be tracked across reports by private IDs",()=>{
   assert.equal(result.events[2].offmap,"he");
   assert.doesNotMatch(JSON.stringify(result),/87654|secret|99/);
 });
+
+import { bridgeRails, routeHits } from "../field/simulation/motion.js";
+test("Bridge rails reject skewed, offset and turning hulls in either direction",()=>{
+  for(const yaw of [0,Math.PI/3,-Math.PI/2]){
+    const point=(x,z)=>({x:11+Math.cos(yaw)*x+Math.sin(yaw)*z,z:-3+Math.cos(yaw)*z-Math.sin(yaw)*x});
+    const rails=bridgeRails(11,-3,yaw,18);
+    const hits=path=>rails.some(r=>routeHits(path,3.51,6.87,r));
+    const straight=[point(0,-35),point(0,-22),point(0,0),point(0,22),point(0,35)];
+    assert.ok(!hits(straight));
+    assert.ok(!hits(straight.reverse()));
+    assert.ok(hits([point(.5,-35),point(.5,35)]));
+    assert.ok(hits([point(0,-10),point(0,17),point(11,25)]));
+    assert.ok(hits([point(2,25),point(0,0)]));
+  }
+});

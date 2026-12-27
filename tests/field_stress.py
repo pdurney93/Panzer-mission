@@ -28,6 +28,18 @@ def expose_engine(route):
 SIMULATE = """([id,difficulty])=>{
     const {as,U2,Ir}=simAPI;
     const e=game.createEngineForMission(as(id),difficulty);
+    if(e.ops.rules.metricGeometry) {
+      const probe={id:-1,method:"track",archetype:"pershing"};
+      for(const bridge of e.ops.ground.crossings) {
+        const deck=e.getTile(bridge.key);
+        for(const [name,curve] of e.ops.ground.routes) {
+          if(!name.startsWith(deck.key+"/") || !e.ops.ground.roads.includes(curve))continue;
+          const end=e.getTile(name.split("/")[1]);
+          if(!e.ops.clearRoute(probe,deck,end) || !e.ops.clearRoute(probe,end,deck))
+            throw Error("Closed bridge approach "+name);
+        }
+      }
+    }
     let turns=0,hits=0,stacks=0;
     while(e.state.status==="active" && turns<20) {
       const phase=e.state.round;

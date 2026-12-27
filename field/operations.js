@@ -1,6 +1,6 @@
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
 import { profiles, vehicleTonnes } from "./scale.js";
-import { canCross, sweptHull, reserveLeg, pivotHits } from "./simulation/motion.js";
+import { canCross, sweptHull, reserveLeg, pivotHits, bridgeRails, routeHits } from "./simulation/motion.js";
 import { stations } from "./data/crew.js";
 import { commandPost, aidTarget, crewHit, crewState } from "./simulation/personnel.js";
 import { PhysicalMap } from "./physicalMap.js";
@@ -61,6 +61,9 @@ export class Operations {
     this.rules = this.env.rules;
     this.metres = spacing(this.rules) / Math.sqrt(3) / api.radius;
     this.map = new PhysicalMap(this);
+    this.rails=new Map(this.ground.crossings.map(c=>[c.key,bridgeRails(
+      c.x*this.metres,c.z*this.metres,c.rot,c.half*this.metres,engine.getTile(c.key)?.clearWidth
+    )]));
     for (const t of engine.state.tiles) {
       t.damage ??= 0;
       if (
@@ -169,6 +172,11 @@ export class Operations {
       traffic.push(this.map.body(v));
     }
     const metres = points.map(p => ({x:p.x*this.metres,z:p.z*this.metres}));
+    for (const t of [from,to]) {
+      if (!t.bridge || t.damage>=4) continue;
+      const rails=this.rails.get(t.key);
+      if (!route || !rails || rails.some(rail=>routeHits(metres,width,length,rail))) return false;
+    }
     for (let i=1;i<metres.length;i++) {
       const a=metres[i-1], b=metres[i];
       const walls=this.map.buildings.between(a,b,Math.hypot(length,width)/2);

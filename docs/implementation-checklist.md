@@ -98,3 +98,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Metric vehicle crew wounds survive mechanical repair. Driver loss reduces movement, gunner and loader losses reduce firepower, command and radio losses disrupt orders, and the sight solver removes incapacitated observers. Existing classic part damage remains supported. Field orders display affected crew.
 - [x] Node passed 39 tests including crew station selection and save restoration. The nine station lists are provisional design data in field/data/crew.js. A scenario may override crewStations. This does not simulate exact vehicle interiors, historical casualty probabilities or dismounted vehicle crew units.
 - [x] The new capture watchdog verified five 960×540 Havel images (192, 384, 392, 720 and 1200) from the packaged cache. Godot exited with code zero on this run. Prior hangs remain a known issue.
+
+## Vehicle and bridge checks
+
+- [x] Driver wound reduced movement and observer count. The browser verified the wound persisted after a gun repair and reload. Standard and Veteran stress runs reached an outcome in all six missions with matching turn re-executions. The automated player won two Standard and one Veteran operation.
+- [x] Deck rail sweeps now check real route segments and hull rotations at bends. Node passed 40 tests. A fresh metric stress run passed all six scenarios, including both directions of the road entries with a Pershing-sized probe. The sweep assumes a straight centreline per segment and conservatively bounds rotation at joints.
+- [x] All five Elbe Crossing captures passed the same checks as Havel with a clean exit.
