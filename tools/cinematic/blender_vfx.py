@@ -413,7 +413,17 @@ def build_vfx_in_blender(pkg, cine_npz, evaluator, grid, collection) -> dict:
                     ht_arr[j] = res["heat"][kp]
                     ck_arr[j] = res["clock"][kp]
 
-                M_batch = compute_particle_matrices(pos_arr, w_arr, h_arr, a_arr, right_all[sf], up_all[sf])
+                # Aim at the lens even at the edge of a wide shot. Use the
+                # camera basis as a stable fallback at the eye and poles.
+                normal = eye[sf] - pos_arr
+                coincident = np.linalg.norm(normal, axis=1) < 1e-7
+                normal[coincident] = np.cross(right_all[sf][coincident], up_all[sf][coincident])
+                normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+                right = np.cross(up_all[sf], normal)
+                poles = np.linalg.norm(right, axis=1) < 1e-7
+                right[poles] = right_all[sf][poles]
+                right /= np.linalg.norm(right, axis=1, keepdims=True)
+                M_batch = compute_particle_matrices(pos_arr, w_arr, h_arr, a_arr, right, np.cross(normal, right))
                 loc, quat_b, scale_b = decompose_trs_vectorized(M_batch)
                 f_nums = np.asarray(sf, dtype=np.float64) + 1.0  # Blender frame numbers
 
