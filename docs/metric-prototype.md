@@ -15,7 +15,7 @@ The standalone metric module includes rotated clearance checks and immutable eve
 - `node --test tests/metric.mjs tests/simulation.mjs tests/desktop.mjs`
 - `IFC_METRIC=1 EGL_PLATFORM=surfaceless python tests/smoke.py` checks the six missions and bridge approaches.
 - `EGL_PLATFORM=surfaceless python tests/metric_review.py` checks the time scale, travel, shots and seeking.
-- Run the existing smoke and replay tests without the experimental flag to check the original profile.
+- Run the smoke and replay tests with `IFC_METRIC=0` to check the original profile.
 
 Save log in the replay list exports the player’s turn summary, including friendly rosters, observed movements and friendly engagements. The JSON omits enemy snapshots, private observations, hidden firing origins and diagnostic terrain. It is a report, not a loadable cinematic package. The local viewer and offline converter still require trusted access to both armies.
 
@@ -23,6 +23,14 @@ Save log in the replay list exports the player’s turn summary, including frien
 
 Metric movement uses a rest-to-rest acceleration profile for each leg, with peak speeds of 3.5, 6.5 and 9 m/s for foot, armour and reconnaissance units. The distance function and its inverse share the same ramp time. Marks and collision effects therefore follow the vehicle when scrubbing. The command scheduler still operates on five-second pulses. A forced withdrawal cancels subsequent legs, and a target must remain at its recorded post through impact before a new leg can start.
 
-Vehicle pathfinding checks the hull swept along each straight section against oriented building footprints and wrecks. WEGO execution checks the destination post and other vehicles again. Corner pivot arcs and simultaneous moving-vs-moving sweeps are still open. A blocked vehicle can wait for the rest of a turn. Units still use automatic in-hex posts.
+Vehicle pathfinding checks the hull swept along each straight section against oriented building footprints and wrecks. WEGO execution checks the destination post and other vehicles again. Each accepted vehicle leg reserves its swept rectangles over the movement window. Another vehicle with an overlapping interval must wait if it would cross one of those rectangles. This can queue vehicles that could have crossed at different instants. A stationary pivot checks corner clearance, and pivots on bridges are refused. Corner arcs at bends are still approximate. Use the advance and reverse actions for short moves from an automatic post.
 
 Scenario authors can set `clearWidth` (metres) and `limitTonnes` on bridges, and `tonnes` on vehicles. The 4.26 m and 55 t defaults and the damage factors 1, 0.9, 0.7, 0.4 and 0 are gameplay assumptions. The approximate mass table in field/scale.js is provisional. These values describe fictional crossings.
+
+## Sharing a turn
+
+In the replay list, **Save map** writes a standalone HTML file for a WEGO turn. Open the file locally in a browser. Use Play, the scrubber and the speed control to inspect friendly movement and reported contacts. Terrain comes from an allowlist of static tile properties. Enemy retreats are excluded because seeing the destination alone cannot confirm the origin. The diagram interpolates between tile or post reports. It omits camera cuts, exact track dynamics and unreported contact positions. Keep full simulation captures private.
+
+## Observed fire
+
+Metric WEGO HE calls expend one round of the salvo on ranging. Observation at impact and continued sight and communications one pulse later allow corrected dispersion for the rest. A lost link gives wider scatter. The total ammunition charge remains one mission. Sequential fire and smoke retain their previous schedules.

@@ -225,3 +225,38 @@ test("Blast propagates by distance and exposure, with a stable victim order", ()
   assert.ok(gradeCost(0.2, "wheel", 3) > gradeCost(0.2, "track", 3));
   assert.ok(gradeCost(0.12, "wheel", 0) > gradeCost(-0.12, "wheel", 0));
 });
+
+import { commandPost, aidTarget } from "../field/simulation/personnel.js";
+test("Command priority and succession survive reordered saves",()=>{
+  const line={id:1,strength:6,leader:true,comms:true};
+  const staff={...line,id:5,commandPriority:2};
+  const relay={...line,id:3};
+  assert.equal(commandPost([line,relay,staff]),staff);
+  staff.comms=false;
+  assert.equal(commandPost([staff,relay,line]),line);
+  assert.equal(commandPost([staff]),null);
+});
+test("Aid reaches stranded friendly wounded but never replaces losses",()=>{
+  const medic={id:3,side:0,strength:1,team:[{role:"bearer",status:"fit"}]};
+  const casualty={status:"wounded",dropped:"5,6"};
+  const squad={id:4,side:0,strength:0,team:[{status:"killed",dropped:"5,6"},casualty]};
+  const enemy={...squad,id:1,side:1};
+  assert.equal(aidTarget(medic,[enemy,squad],"5,6").unit,squad);
+  assert.equal(aidTarget(medic,[squad],"6,5"),null);
+  assert.equal(aidTarget({...medic,movedThisTurn:true},[squad],"5,6"),null);
+  casualty.status="treated";
+  assert.equal(aidTarget(medic,[enemy,squad],"5,6"),null);
+  assert.equal(squad.strength,0);
+});
+
+import { plateResistance, rangeRating } from "../field/simulation/armour.js";
+test("Scenario plate slope, wrapped aspect and metre range table",()=>{
+  const plates={front:{mm:40,slope:60},side:{mm:30},rear:{mm:15}};
+  assert.ok(Math.abs(plateResistance(plates,360)-80)<1e-8);
+  assert.ok(plateResistance(plates,20)>80);
+  assert.equal(plateResistance(plates,-90),30);
+  assert.equal(plateResistance(plates,180),15);
+  assert.equal(rangeRating([[50,80],[150,60],[300,0]],100),70);
+  assert.throws(()=>rangeRating([[10,20],[10,10]],20));
+  assert.throws(()=>plateResistance({front:{mm:40,slope:90}},0));
+});

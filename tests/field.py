@@ -24,6 +24,34 @@ def exercise(page, url):
       game.selectUnit(0); game.update(.02); v.render(); v.camera.updateMatrixWorld();
       window.copy=()=>eng.constructor.fromSaved(structuredClone(eng.state));
     }""")
+    if os.getenv("IFC_METRIC")=="1":
+        ev("""()=>{
+          const e=copy(),o=e.ops,events=[],initial=o.env.he;
+          o.rules.blindScatter=0;
+          if(o.request(2,"-2,15","he"))throw Error("HE request");
+          const at=o.env.pending.at;
+          o.pulse(at,events);
+          if(events.filter(v=>v.offmap).length!==1 || !events[0].spottingRound ||
+             !o.env.pending?.ranging?.observed || o.env.pending.at!==at+1)
+             throw Error("Missing observed spotting round");
+          const saved=structuredClone(e.state);
+          function repeat(link){
+            const restored=e.constructor.fromSaved(structuredClone(saved));
+            restored.getUnit(2).comms=link;
+            const salvo=[];
+            restored.ops.pulse(at+1,salvo);
+            const shells=salvo.filter(v=>v.offmap);
+            if(shells.length!==2 || shells.some(v=>v.adjusted!==link) ||
+               restored.ops.env.pending || restored.ops.env.he!==initial-1)
+              throw Error("Fire for effect");
+            return JSON.stringify(salvo);
+          }
+          if(repeat(true)!==repeat(true))throw Error("Nonrepeatable adjustment");
+          repeat(false);
+          o.cancel();
+          if(o.env.he!==initial-1)throw Error("Spent salvo refunded");
+        }""")
+        print("PASS  Ranging, saved correction, observer link lost and ammunition",flush=True)
     ev("""()=>{
       const e=copy(),o=e.ops,m=o.map,Index=m.buildings.constructor;
       const gun=e.getUnit(1),target=e.getUnit(2),wreck=e.getUnit(0);

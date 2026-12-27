@@ -1,3 +1,5 @@
+import { armour as RD, penetrationBands as PD } from "../field/data/armour.js";
+import { plateResistance, rangeRating } from "../field/simulation/armour.js";
 import { motion, distanceAt } from "../field/simulation/motion.js";
 import { metricProfile, switchProfile } from "../field/profile.js";
 import { mapReview } from "../field/share.js";
@@ -17852,33 +17854,7 @@ const AD = ["E", "NE", "NW", "W", "SW", "SE"],
   },
   er = (n, e, t) => Math.max(e, Math.min(t, n)),
   Hy = (n, e, t) => n + (e - n) * t,
-  CD = (n) => Math.min(5, Math.floor(n / 3)),
-  RD = {
-    sherman: { front: 80, side: 40, rear: 38 },
-    panzer4: { front: 80, side: 32, rear: 25 },
-    panther: { front: 115, side: 45, rear: 40 },
-    pershing: { front: 120, side: 60, rear: 50 },
-    m10: { front: 45, side: 25, rear: 20 },
-    m8: { front: 22, side: 12, rear: 10 },
-    greyhound222: { front: 30, side: 10, rear: 10 },
-    priest: { front: 22, side: 14, rear: 12 },
-    wespe: { front: 20, side: 12, rear: 10 },
-  },
-  PD = {
-    sherman: [96, 84, 70],
-    pershing: [145, 128, 112],
-    m10: [106, 92, 78],
-    m8: [46, 38, 30],
-    panzer4: [99, 86, 72],
-    panther: [140, 126, 112],
-    greyhound222: [28, 22, 16],
-    pak40: [108, 94, 80],
-    rifles: [105, 0, 0],
-    grenadiers: [115, 0, 0],
-    volksgren: [95, 0, 0],
-    priest: [28, 22, 16],
-    wespe: [26, 20, 15],
-  };
+  CD = (n) => Math.min(5, Math.floor(n / 3));
 function R2(n) {
   return n.cls === "tank" || n.cls === "recon"
     ? !0
@@ -17920,8 +17896,16 @@ function ND(n, e) {
     l = o < 0 ? o + ep : o;
   return Math.round(l / (Math.PI / 3)) % 6;
 }
+function combatPoint(d) {
+  const centre=Wt(d.q,d.r);
+  return {x:centre.x+(d.post?.x??0),z:centre.z+(d.post?.z??0)};
+}
+function postRange(a,b) {
+  const from=combatPoint(a),to=combatPoint(b);
+  return Math.hypot(to.x-from.x,to.z-from.z)/worldMetre;
+}
 function UD(n, e, t) {
-  const i = (d) => ({ x: Math.sqrt(3) * (d.q + d.r / 2), z: 1.5 * d.r }),
+  const i = metricMap ? combatPoint : (d) => ({ x: Math.sqrt(3) * (d.q + d.r / 2), z: 1.5 * d.r }),
     r = i(e),
     o = i(t),
     l = o.x - r.x,
@@ -18027,8 +18011,9 @@ function uo(n, e, t, i, r, o = !1, exposure = 1) {
     m = Gt(n),
     g = zD[m],
     { zone: v, angleDeg: b } = Jl(e, n),
-    _ = p ? ID(zf(e.archetype), b) : 0,
-    w = h ? 0 : OD(n.archetype, u, n.hardAttack),
+    _ = !p ? 0 : metricMap && e.plates ? plateResistance(e.plates,b) : ID(zf(e.archetype), b),
+    w = h ? 0 : metricMap && n.penetrationTable
+      ? rangeRating(n.penetrationTable,postRange(n,e)) : OD(n.archetype, u, n.hardAttack),
     S = h || !p ? 1 : LD(w, _),
     E = Math.max(1, n.strength - Math.min(n.suppression, n.strength * 0.6)),
     T = Math.max(1, e.strength - Math.min(e.suppression, e.strength * 0.5)),

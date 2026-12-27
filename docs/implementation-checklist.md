@@ -49,3 +49,10 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] All 32 Node tests passed, including overlapping vehicle routes, conflict rollback and angular clearance. WEGO now checks stationary pivots and reserves swept vehicle corridors. A conflicting vehicle can retry next pulse. Conservative reservations can delay followers. Retreats and turns along curved routes still need fuller treatment.
 - [x] GitHub Actions succeeded at 08f4289. The metric browser suite passed field, stress, review, replay and spotting before the traffic changes.
 - [x] Matched 960×540 Havel frames 1 and 192 on Mesa Vulkan. The revised vegetation has lower contrast but individual cards remain apparent. The packaged Linux viewer loaded both scenarios headlessly, with a two-object cleanup warning at exit.
+
+## Replay, artillery and personnel
+
+- [x] [Actual captures](render-tests/README.md) include the matched comparison, Elbe and a Cycles CPU frame. The packaged Havel frame 192 exactly matched the revised Forward+ PNG. The first Cycles run flagged a billboard error. Camera-facing quads passed the original test on the second run, with 300 active instances checked.
+- [x] Save map creates a self-contained player-side WEGO diagram. Chromium loaded the saved document content offline, played and rewound it, and passed private-field tests. Direct file navigation is restricted on this host. Full local 3D captures remain private.
+- [x] 35 Node tests including command succession, medic eligibility, optional armour plates and metre range tables. The six missions passed the vehicle reservation stress run. Classic replay verified touch, damage, zoom and save recovery. GitHub Actions passed on 746f7db.
+- [ ] Rerun metric integration for observed artillery, command and post-based aspect. The observer check uses a one-pulse correction window. The inherited ratings remain provisional.

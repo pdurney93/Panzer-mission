@@ -51,3 +51,9 @@ The same modules handle all six profiles. The numbers are gameplay starting poin
 ## Scope
 
 Smoke, wrecks, rubble, hedges, bridge damage and fortification limits operate at hex scale. Individual scenery pieces add visual detail. Stacking positions and per-person firing lines are automatic. Wounded soldiers can receive aid and remain out of action. A bailout records a surviving crew without spawning a new playable squad. Dropped weapons stay with the casualty. Command uses a surviving linked leader as its reference. The preset files alone do not supply new armies or campaigns.
+
+## Scenario equipment
+
+The default effective armour and near, middle and far penetration ratings live in `field/data/armour.js`. These provisional values retain the existing scenario balance. A metric unit can supply `plates` with `front`, `side` and `rear` objects containing nominal `mm` and optional `slope` in degrees. It can also supply a `penetrationTable` of strictly ascending `[metres, rating]` pairs. Tables interpolate linearly and clamp at both ends. These optional fields on runtime unit records are for authored experiments. The bundled scenarios still use effective ratings. Aspect uses the two occupied posts on metric maps. The same kernel feeds forecast and combat.
+
+The command selector uses the highest `commandPriority` on a living unit with a leader and communications, breaking ties by unit ID. This is a single command post per side. A stationary medic or bearer treats one wounded soldier in the tile at recovery, preferring their own squad. Treatment records the medic's unit ID. It does not replace lost strength.

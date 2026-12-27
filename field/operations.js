@@ -1,6 +1,7 @@
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
 import { profiles, vehicleTonnes } from "./scale.js";
 import { canCross, sweptHull, reserveLeg, pivotHits } from "./simulation/motion.js";
+import { commandPost, aidTarget } from "./simulation/personnel.js";
 import { PhysicalMap } from "./physicalMap.js";
 import { mapGround } from "./landscape.js";
 import { rulesFor } from "./simulation/rules.js";
@@ -277,7 +278,8 @@ export class Operations {
     if (t.fire) u.cover *= 0.8;
   }
   delay(u) {
-    const hq = this.e.getAliveUnits(u.side).find((v) => v.leader && v.comms);
+    const group=this.e.getAliveUnits(u.side);
+    const hq = this.rules.metricGeometry ? commandPost(group) : group.find(v=>v.leader && v.comms);
     return commandLag(
       hq ? this.api.distance(u, hq) : Infinity,
       u.suppression + u.stress,
@@ -295,17 +297,13 @@ export class Operations {
   recover(u) {
     u.fatigue = Math.max(0, u.fatigue - (u.movedThisTurn ? 1 : 4));
     u.stress = Math.max(0, u.stress - (u.leader ? 2 : 1));
-    if (
-      !u.movedThisTurn &&
-      u.team?.some((m) => ["medic","bearer"].includes(m.role) && m.status === "fit")
-    ) {
-      // Casualties stay where they fell, even if their section withdraws.
-      const patient = u.team.find((m) => m.status === "wounded" &&
-        (!m.dropped || m.dropped === key(u)));
-      if (patient) {
-        patient.status = "treated";
-        u.stress = Math.max(0, u.stress - 1);
-      }
+    const patient=aidTarget(u,this.rules.metricGeometry ? this.e.state.units : [u],key(u));
+    if(patient) {
+      patient.member.status="treated";
+      patient.member.treatedBy=u.id;
+      u.stress=Math.max(0,u.stress-1);
+      if(u.side===0 && patient.unit!==u)
+        this.e.addLog(u.name+" treats a casualty from "+patient.unit.name+".","info");
     }
     this.refresh(u);
   }
@@ -594,7 +592,7 @@ export class Operations {
     return null;
   }
   cancel() {
-    if (this.env.pending) this.env[this.env.pending.kind]++;
+    if (this.env.pending && !this.env.pending.ranging) this.env[this.env.pending.kind]++;
     this.env.pending = null;
   }
   pulse(p, events) {
@@ -603,35 +601,42 @@ export class Operations {
     const u = this.e.getUnit(m.id),
       t = this.e.getTile(m.destination);
     this.env.pending = null;
-    const corrected =
-      u.strength &&
+    // An HE mission spends its first shell on ranging. Fire for effect
+    // follows one pulse later, so the observer can lose the link or sight.
+    const ranging = this.rules.metricGeometry && m.kind==="he" &&
+      !m.ranging && this.rules.rounds>1 && p<11;
+    const corrected = !!(
+      u?.strength &&
       u.comms &&
       this.api.distance(u, t) <= this.e.effectiveSpotting(u) &&
-      this.e.lineClear(u, t);
+      this.e.lineClear(u, t) && (!m.ranging || m.ranging.observed));
     this.e.addLog(
       "Off-map " +
         m.kind.toUpperCase() +
         " · " +
         t.key +
-        (corrected ? "" : " · observer link lost, wider scatter"),
+        (ranging ? " · spotting round" :
+          m.ranging && corrected ? " · adjusted fire" :
+          corrected ? "" : " · uncorrected fire, wider scatter"),
       "combat",
     );
-    this.e.state.stats.supportShots++;
+    if (!m.ranging) this.e.state.stats.supportShots++;
     const near = this.api
       .adjacent(t.q, t.r)
       .map((p) => this.tile(p))
       .filter(Boolean);
-    for (let n = 0; n < this.rules.rounds; n++) {
+    for (let n = m.ranging ? 1 : 0; n < (ranging ? 1 : this.rules.rounds); n++) {
       const {
         tile: hit,
         x,
         z,
-      } = indirect(t, near, corrected, () => this.random(), this.rules);
+      } = indirect(t, near, corrected && !ranging, () => this.random(), this.rules);
       const post = { x: x / this.metres, z: z / this.metres };
       events.push({
         type: "strike",
         sourceVisible: false,
-        observerId: u.id,
+        observerId: m.id,
+        ...(ranging ? {spottingRound:true} : m.ranging ? {adjusted:corrected} : {}),
         offmap: m.kind,
         to: hit.key,
         targetPost: post,
@@ -645,6 +650,11 @@ export class Operations {
         this.damage(hit, 1);
         events.at(-1).damage = hit.damage;
         this.blastAt(hit, post, events, null, n);
+        if (ranging && this.e.state.status==="active") {
+          const observed=corrected && u.strength>0 && u.comms &&
+            this.api.distance(u,hit)<=this.e.effectiveSpotting(u) && this.e.lineClear(u,hit);
+          this.env.pending={...m,at:p+1,ranging:{observed,impact:hit.key}};
+        }
       }
     }
     this.e.invalidateVision();
