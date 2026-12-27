@@ -44,3 +44,13 @@ The cloud test environment has Godot but no exposed graphics device for a useful
 ## Decision after the trial
 
 If artists can visibly improve both maps within the target frame budget, extend the viewer into a desktop client. Move the deterministic rules behind a versioned order and event interface and replay the existing save corpus in both clients. Confirm identical results before changing the simulation host. Keep offline saves and touch input available on Android. If the viewer's gains are small, retain the browser game and use Cycles for high-quality exports. Reconsider a custom Vulkan renderer only if profiling identifies a specific bottleneck the engine cannot address.
+
+## Frame capture and playback speed
+
+Use the bracket keys to choose 0.25×, 0.5×, 1×, 2× or 4× playback of the authored edit. The capture clock and benchmark ignore this control. To export the exact direct camera frames without HUD or real-time frame skipping, use a display with Vulkan and an absolute output path. Frame numbers start at 1.
+
+```sh
+godot --path desktop --rendering-driver vulkan --resolution 1280x720 -- "$CACHE" --capture "$PWD/cinematic/renders/native" 1,48,96
+```
+
+This writes frame_000001.png, frame_000048.png and frame_000096.png. The cache is a private local diagnostic. Headless Godot has no framebuffer for this command.

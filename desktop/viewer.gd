@@ -9,7 +9,7 @@ var meshes: Array[ArrayMesh] = []
 var tracks := []
 var flashes := []
 var times: PackedFloat32Array
-var camera := Camera3D.new()
+var camera: Camera3D
 var cameras: PackedFloat32Array
 var frame := -1
 var seconds := 0.0
@@ -20,7 +20,11 @@ var samples := []
 var stamp := 0
 var peak_memory := 0
 var wreck_material := StandardMaterial3D.new()
-var status := Label.new()
+var status: Label
+var output := ""
+var capture_frames: Array[int] = []
+var rates := [0.25, 0.5, 1.0, 2.0, 4.0]
+var rate := 2
 var started := Time.get_ticks_msec()
 
 func _ready():
@@ -38,6 +42,8 @@ func _ready():
         get_tree().quit(2)
         return
     manifest = parsed
+    camera = Camera3D.new()
+    status = Label.new()
     setup_light()
     add_child(camera)
     camera.keep_aspect = Camera3D.KEEP_WIDTH
@@ -78,13 +84,44 @@ func _ready():
     status.visible = not benchmark
     if benchmark:
         DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-    show_frame(0)
+    if args.has("--capture"):
+        var index := args.find("--capture")
+        if benchmark or args.size() < index + 3 or DisplayServer.get_name() == "headless":
+            push_error("Capture requires a display, output directory and 1-based frame list")
+            get_tree().quit(2)
+            return
+        output = args[index+1]
+        for token in args[index+2].split(","):
+            if not token.is_valid_int() or int(token) < 1 or int(token) > int(manifest.frames):
+                push_error("Invalid frame " + token)
+                get_tree().quit(2)
+                return
+            capture_frames.append(int(token)-1)
+        if DirAccess.make_dir_recursive_absolute(output) != OK:
+            get_tree().quit(2)
+            return
+        playing = false
+        status.visible = false
+        capture()
+    else:
+        show_frame(0)
     print(JSON.stringify({"load_ms":Time.get_ticks_msec()-started,
         "gpu":RenderingServer.get_video_adapter_name(),"api":RenderingServer.get_video_adapter_api_version(),
         "driver":RenderingServer.get_current_rendering_driver_name(),
         "renderer":RenderingServer.get_current_rendering_method(),
         "resolution":str(get_viewport().size),"fps":manifest.fps,"frames":manifest.frames}))
     stamp = Time.get_ticks_usec()
+
+func capture():
+    for index in capture_frames:
+        show_frame(index)
+        await RenderingServer.frame_post_draw
+        var path := output.path_join("frame_%06d.png" % (index+1))
+        if get_viewport().get_texture().get_image().save_png(path) != OK:
+            push_error("Cannot write " + path)
+            get_tree().quit(2)
+            return
+    get_tree().quit()
 
 func setup_light():
     var sun := DirectionalLight3D.new()
@@ -235,12 +272,15 @@ func show_frame(f: int):
                 var charred: Material = wreck_material if track.wreck[frame] else null
                 if node.material_override != charred:
                     node.material_override = charred
-    status.text = "%d / %d   Space  Pause    ← →  Step    Home  Restart    H  Hide" % [frame+1,manifest.frames]
+    status.text = "%d / %d   [ ]  %sx   Space  Pause    ← →  Step    Home  Restart    H  Hide" % [frame+1,manifest.frames,rates[rate]]
 
 func _unhandled_key_input(event):
-    if benchmark or not event.pressed or manifest.is_empty():
+    if benchmark or output != "" or not event.pressed or manifest.is_empty():
         return
     match event.keycode:
+        KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
+            rate = clampi(rate + (1 if event.keycode == KEY_BRACKETRIGHT else -1), 0, rates.size()-1)
+            show_frame(frame)
         KEY_SPACE:
             playing = not playing
         KEY_HOME, KEY_LEFT, KEY_RIGHT:
@@ -274,7 +314,7 @@ func _process(delta):
         else:
             show_frame(frame+1)
         return
-    seconds = fmod(seconds+delta,manifest.frames/float(manifest.fps))
+    seconds = fmod(seconds+delta*rates[rate],manifest.frames/float(manifest.fps))
     var next := int(seconds*manifest.fps)
     if next != frame:
         show_frame(next)
