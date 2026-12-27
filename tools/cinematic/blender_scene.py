@@ -249,6 +249,8 @@ def build_statics_and_instances(pkg, cols):
             if mname in maps:
                 col_name = role
                 break
+        if col_name in ("Grass", "Ferns"):
+            continue  # replace the rectangular clumps with curved geometry
         target_col = cols.get(col_name, cols["Props"])
 
         # Use Cycles-linked mesh instances for multi-part trees/shrubs/rocks/buildings so
@@ -750,7 +752,11 @@ def setup_world_and_render(scene, res_x: int, res_y: int, samples: int, device: 
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.04
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    except TypeError:
+        scene.cycles.use_denoising = False
+        print("Open Image Denoise unavailable in this build. Rendering without denoising.")
     try:
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         scene.cycles.denoising_prefilter = "FAST"
@@ -777,7 +783,6 @@ def setup_world_and_render(scene, res_x: int, res_y: int, samples: int, device: 
     scene.render.resolution_x = int(res_x)
     scene.render.resolution_y = int(res_y)
     scene.render.resolution_percentage = 100
-    scene.render.fps = 24
     scene.render.fps_base = 1.0
     scene.render.use_motion_blur = False
     scene.render.film_transparent = False
@@ -799,7 +804,7 @@ def setup_world_and_render(scene, res_x: int, res_y: int, samples: int, device: 
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 1.15
+    bg.inputs["Strength"].default_value = 0.84
     env = nt.nodes.new("ShaderNodeTexEnvironment")
     hdr_path = ASSETS_DIR / use_hdri
     if not hdr_path.exists():
@@ -812,8 +817,8 @@ def setup_world_and_render(scene, res_x: int, res_y: int, samples: int, device: 
 
     # Soft filtered daylight sun for form modelling through overcast (broad penumbra):
     sun_d = bpy.data.lights.new("IFC_Overcast_Sun", type="SUN")
-    sun_d.energy = 0.65
-    sun_d.angle = math.radians(32.0)
+    sun_d.energy = 1.35
+    sun_d.angle = math.radians(18.0)
     sun_d.color = (1.0, 0.97, 0.93)
     sun_obj = bpy.data.objects.new("IFC_Overcast_Sun", sun_d)
     scene.collection.objects.link(sun_obj)
@@ -842,99 +847,29 @@ def setup_world_and_render(scene, res_x: int, res_y: int, samples: int, device: 
     ctree.links.new(mix.outputs[0], comp.inputs["Image"])
 
 
-def build_3d_grass_field(pkg, grid, cols, cam_eye_all: np.ndarray, target_blades: int = 130000):
-    """Scatter 3D geometric grass blades (1 triangle per blade, no alpha cards) near ground-level cameras.
-
-    Blades are placed on non-road, non-water soil around the camera corridors of shots 1, 4 and 5
-    where blades are large enough on screen to read as real 3D geometry rather than alpha cards.
-    """
-    shot_arr = pkg.tracks["shot_index"]
-    sel_idx = np.where(np.isin(shot_arr, [1, 4, 5]))[0]
-    cam_pts = cam_eye_all[sel_idx[::2]]  # subsample camera path positions
-
-    rng = np.random.default_rng(773311)
-    # Candidate positions uniform in XY boxes around camera positions:
-    pts_xy = []
-    # Denser near S1 corridor (ground-level grass shot):
-    idx1 = np.where(shot_arr == 1)[0]
-    eye1 = cam_eye_all[idx1]
-    for _ in range(70000):
-        k = int(rng.integers(0, len(eye1)))
-        ang = rng.uniform(0, 2 * math.pi)
-        r = (rng.uniform(0, 1) ** 0.65) * 18.0
-        pts_xy.append([eye1[k, 0] + math.cos(ang) * r, eye1[k, 1] + math.sin(ang) * r])
-    eye45 = cam_eye_all[np.isin(shot_arr, [4, 5])][::4]
-    for _ in range(target_blades // 2):
-        k = int(rng.integers(0, len(eye45)))
-        ang = rng.uniform(0, 2 * math.pi)
-        r = (rng.uniform(0, 1) ** 0.65) * 14.0
-        pts_xy.append([eye45[k, 0] + math.cos(ang) * r, eye45[k, 1] + math.sin(ang) * r])
-
-    xy = np.array(pts_xy, dtype=np.float64)
-    # Vectorized ground height & road/water mask lookup via GroundGrid scalar loop on kept candidates:
-    pos_bl_list = []
-    uv_list = []
-    col_list = []
-    idx_list = []
-    vcount = 0
-    palette = np.array([
-        [0.075, 0.115, 0.038],
-        [0.095, 0.130, 0.048],
-        [0.120, 0.135, 0.052],
-        [0.062, 0.098, 0.034],
-        [0.145, 0.132, 0.060],
-    ], dtype=np.float64)
-    for x, y in xy:
-        rv = grid.road_value(x, y)
-        if rv > 0.35:
-            continue
-        gz = grid.soil_z(x, y)
-        if gz < grid.water_surface_z() + 0.25:
-            continue
-        h = float(rng.uniform(0.16, 0.46))
-        w = float(rng.uniform(0.012, 0.026))
-        yaw = float(rng.uniform(0, math.tau))
-        lean = float(rng.uniform(0.04, 0.22)) * h
-        dx, dy = math.cos(yaw), math.sin(yaw)
-        # Tapered 3-vertex blade with slight lean (1 triangle, zero alpha):
-        bx, by = -dy * w * 0.5, dx * w * 0.5
-        base = [x, y, gz - 0.015]
-        p_l = [x + bx, y + by, gz + h * 0.52]
-        tip = [x + dx * lean, y + dy * lean, gz + h]
-        p_r = [x - bx, y - by, gz + h * 0.52]
-        # Use 2 triangles (4 verts: base L, base R, mid? simpler quad of 2 tris: L0, R0, R1, L1 -> 1 tri blade cleaner):
-        # Triangle: L_base, R_base, Tip with base slightly lifted -> use 2 base verts + tip (3 verts):
-        pos_bl_list.extend([
-            [x + bx, y + by, gz - 0.02],
-            [x - bx, y - by, gz - 0.02],
-            tip,
-        ])
-        uv_list.extend([[0.0, 0.0], [1.0, 0.0], [0.5, 1.0]])
-        c = palette[int(rng.integers(0, len(palette)))]
-        for _ in range(3):
-            col_list.append(c)
-        idx_list.extend([vcount, vcount + 1, vcount + 2])
-        vcount += 3
-
-    pos_arr = np.array(pos_bl_list, dtype=np.float32)
-    idx_arr = np.array(idx_list, dtype=np.int32)
-    me = make_mesh_from_arrays(
-        "IFC_Grass_3D_Blades", pos_arr, idx_arr,
-        nor_bl=None, uv=np.array(uv_list, dtype=np.float32),
-        col=np.array(col_list, dtype=np.float32), smooth=True,
-    )
-    me.materials.append(M.build_3d_grass_material())
-    obj = bpy.data.objects.new("IFC_Grass_3D_Blades", me)
-    cols["decals"].objects.link(obj)
-    return {"n_blades": vcount // 3, "n_triangles": len(idx_arr) // 3}
+def build_3d_grass_field(pkg, grid, cols, cine, density):
+    from grass import meadow
+    pos, idx, uv, col = meadow(pkg, grid, cine, round(42000*density))
+    if len(pos):
+        me = make_mesh_from_arrays("Meadow", pos, idx, uv=uv, col=col)
+        me.materials.append(M.build_3d_grass_material())
+        cols["decals"].objects.link(bpy.data.objects.new("Meadow", me))
+    return {"blades": len(pos)//5}
 
 
-def verify_unit_matrices_in_blender(pkg, unit_slot_objs, sample_frames=(0, 100, 200, 289, 370, 450, 520)):
+def verify_unit_matrices_in_blender(pkg, unit_slot_objs):
     """Independent verification that Blender-evaluated pivot Empties match Python W_bl chain."""
     scene = bpy.context.scene
     W_bl = pkg.world_pivot_matrices()
     max_pos_err = 0.0
-    for f in sample_frames:
+    sample_frames = {0, len(pkg.anim)-1}
+    for shot in pkg.manifest["shots"]:
+        fps = pkg.manifest["fps"]
+        sample_frames.add(int(.5*(shot["film_start"] + shot["film_end"])*fps))
+        for key in ("fire_film_time", "impact_film_time"):
+            if key in shot:
+                sample_frames.add(round(shot[key]*fps))
+    for f in sorted(sample_frames):
         if f < 0 or f >= W_bl.shape[0]:
             continue
         scene.frame_set(int(f) + 1)
@@ -953,7 +888,6 @@ def build_full_scene(pkg_dir: Path, res_x: int = 1280, res_y: int = 720, samples
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.frame_start = 1
-    scene.frame_end = 576
     pkg = ReplayPackage(pkg_dir)
     scene.frame_end = int(pkg.manifest["nFrames"])
     grid = GroundGrid(pkg)
@@ -989,7 +923,7 @@ def build_full_scene(pkg_dir: Path, res_x: int = 1280, res_y: int = 720, samples
     t_u = __import__("time").time()
     print(f"[build_full_scene] units done in {t_u-t1:.1f}s: {u_stats.get('unit_count', u_stats.keys())}", flush=True)
     cams, cine_json, cine_npz = build_cameras(pkg, Path(pkg_dir), cols)
-    grass_stats = {"skipped": "single-triangle 3D blades removed after visual review (looked like rigid needles); upward-normal sward cards used"}
+    grass_stats = build_3d_grass_field(pkg, grid, cols, cine_npz, with_grass_density)
     l_stats = build_flash_lights(pkg, cine_npz, cols)
     print(f"[build_full_scene] cameras/grass3d/lights done in {__import__('time').time()-t_u:.1f}s: grass={grass_stats}, lights={l_stats}", flush=True)
     t3 = __import__("time").time()
@@ -1005,6 +939,7 @@ def build_full_scene(pkg_dir: Path, res_x: int = 1280, res_y: int = 720, samples
     setup_world_and_render(scene, res_x, res_y, samples, device=device)
     scene.frame_start = 1
     scene.frame_end = int(pkg.manifest["nFrames"])
+    scene.render.fps = int(pkg.manifest["fps"])
 
     matrix_verify = verify_unit_matrices_in_blender(pkg, u_stats["unit_slot_objs"])
     scene.frame_set(1)

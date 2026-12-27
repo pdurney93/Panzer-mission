@@ -377,7 +377,7 @@ def main() -> int:
         wf.writeframes(pcm.tobytes())
 
     report = {
-        "wav": str(args.out.resolve()),
+        "wav": args.out.name,
         "sampleRate": SR,
         "channels": 2,
         "durationSeconds": round(len(pcm) / SR, 4),

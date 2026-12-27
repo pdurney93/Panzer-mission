@@ -314,6 +314,7 @@
       const orderPlan = opts.orderPlan || "havel-west-duel";
       window.dbg = window.__IRON_DEBUG__;
       window.v = game.view;
+      game.crewSight = !!opts.crewSight;
       dbg.startMission(scenario, difficulty);
       const initialStateJSON = JSON.stringify(dbg.getState());
       const ordersByRound = [];
@@ -482,6 +483,7 @@
         weather: c.clip.weather,
         clipRound: c.clip.round,
         clipEvents: c.clip.events,
+        observations: c.clip.observations || [],
         clipInitialUnits: c.clip.initialUnits,
         clipFinalUnits: c.clip.finalUnits,
         initialStateJSON, postTurnStateJSON, beforeFinalRoundJSON,

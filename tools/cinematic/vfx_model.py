@@ -238,7 +238,7 @@ class PlumeEvaluator:
                 bounce = e.get("outcome") == "ricochet"
                 tid = e.get("targetId")
                 t_death = self.death_step.get(int(tid)) if tid is not None else None
-                fatal = (t_death is not None) and (abs(t_death - e["time"]) < 0.06)
+                fatal = (t_death is not None) and (abs(t_death - e["time"]) < 1e-6)
                 centre = frm.copy()
                 app = e.get("approach")
                 if miss:
@@ -261,8 +261,8 @@ class PlumeEvaluator:
                 tb = self._eff_rng[eidx]
                 if (not miss) and burst > 0:
                     q = centre.copy()
-                    q[1] += 0.054
-                    emit([("imp_flash", eidx, 0)], q[None, :], 0.52 * s, 0.41 * s, FLASH, 0.71 * burst, -2, 0.0, 0.0, 0.0, max_d2=650.0)
+                    q[1] += 0.008
+                    emit([("imp_flash", eidx, 0)], q[None, :], 0.19 * s, 0.14 * s, FLASH, (0.56 if fatal else 0.24) * burst, -2, 0.0, 0.0, 0.0, max_d2=650.0)
 
                 if age < 1.28:
                     aa = tb["frag_a"]
@@ -295,7 +295,9 @@ class PlumeEvaluator:
                 p_l[:, 2] += np.cos(tb["lobe_a"]) * d21
                 p_l[:, 1] += s * (rise * tb["lobe_y"] + 0.15 * age)
                 wl = s * (0.047 + 0.17 * rise + 0.17 * age) * tb["lobe_wmul"]
-                hot = np.zeros(21) if miss else np.exp(-age * (6.2 if fatal else 15.0)) * tb["lobe_hrand"]
+                hot = np.zeros(21)
+                if not miss and (fatal or e.get("outcome") == "penetration"):
+                    hot = np.exp(-age * (6.2 if fatal else 15.0)) * tb["lobe_hrand"]
                 lcol = SOIL if miss else (SOOT if fatal else SMOKE)
                 emit([("imp_lobe", eidx, i) for i in range(21)], p_l, wl, wl * tb["lobe_hasp"], lcol,
                      np.full(21, 0.92 * math.exp(-age * (0.88 if fatal else 1.63))), tb["lobe_tile"],

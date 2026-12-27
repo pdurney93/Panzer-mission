@@ -10,3 +10,14 @@ android/out/
 *.blend
 *.blend1
 cinematic/renders/
+
+# Downloaded source maps, generated textures and local export buffers
+/cinematic/assets/*.jpg
+/cinematic/assets/*.hdr
+/cinematic/replays/*/*.npz
+/cinematic/replays/*/*.bin.gz
+/cinematic/replays/*/road_mask.png
+/cinematic/replays/*/manifest.json
+/cinematic/replays/*/shot_plan.json
+/cinematic/replays/*/simulation_record.json
+/cinematic/replays/*/*.wav

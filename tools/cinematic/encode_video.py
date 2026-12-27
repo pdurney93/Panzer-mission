@@ -9,20 +9,27 @@ import json
 import subprocess
 import sys
 
+from video_qa import probe_video
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames-dir", type=Path, required=True)
     ap.add_argument("--pattern", default="frame_%04d.png")
     ap.add_argument("--start", type=int, default=1)
-    ap.add_argument("--end", type=int, default=576)
-    ap.add_argument("--fps", type=float, default=24.0)
+    ap.add_argument("--end", type=int)
+    ap.add_argument("--fps", type=int, choices=(24, 30), default=24)
     ap.add_argument("--audio", type=Path, default=None)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--crf", type=int, default=19)
     ap.add_argument("--preset", default="slow")
     args = ap.parse_args()
 
+    if args.end is None:
+        args.end = 24 * args.fps
+    if not 1 <= args.start <= args.end:
+        ap.error("Invalid frame range")
+    frames = args.end - args.start + 1
     missing = []
     for f in range(args.start, args.end + 1):
         p = args.frames_dir / (args.pattern % f)
@@ -38,44 +45,22 @@ def main() -> int:
         "-i", str(args.frames_dir / args.pattern),
     ]
     if args.audio is not None:
-        cmd += ["-i", str(args.audio)]
+        cmd += ["-ss", str((args.start - 1) / args.fps), "-i", str(args.audio)]
     cmd += [
         "-c:v", "libx264", "-preset", args.preset, "-crf", str(args.crf),
         "-pix_fmt", "yuv420p", "-r", f"{args.fps:g}",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
     ]
     if args.audio is not None:
-        cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest"]
-    cmd += ["-movflags", "+faststart", str(args.out)]
+        cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    cmd += ["-t", str(frames / args.fps), "-metadata",
+            "comment=Adapted armour by Joanthan To (Toshueyi), CC BY 4.0. "
+            "https://github.com/pdurney93/Panzer-mission/blob/main/CREDITS.md",
+            "-movflags", "+faststart", str(args.out)]
     subprocess.run(cmd, check=True)
 
-    probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(args.out)],
-        capture_output=True, text=True, check=True,
-    )
-    info = json.loads(probe.stdout)
-    v_stream = next(s for s in info["streams"] if s["codec_type"] == "video")
-    a_stream = next((s for s in info["streams"] if s["codec_type"] == "audio"), None)
-    expected_frames = args.end - args.start + 1
-    actual_frames = int(v_stream.get("nb_frames", expected_frames))
-    duration = float(info["format"]["duration"])
-    checks = {
-        "codecH264": v_stream["codec_name"] == "h264",
-        "pixFmtYuv420p": v_stream.get("pix_fmt") == "yuv420p",
-        "frameCountMatch": actual_frames == expected_frames,
-        "fpsMatch": v_stream.get("r_frame_rate") == f"{int(round(args.fps))}/1",
-        "durationNearExpected": abs(duration - expected_frames / args.fps) < 0.08,
-        "audioPresent": (a_stream is not None) if args.audio is not None else True,
-    }
-    report = {
-        "mp4": str(args.out.resolve()),
-        "bytes": args.out.stat().st_size,
-        "duration": duration,
-        "video": {k: v_stream.get(k) for k in ("codec_name", "width", "height", "pix_fmt", "r_frame_rate", "nb_frames")},
-        "audio": ({k: a_stream.get(k) for k in ("codec_name", "channels", "sample_rate")} if a_stream else None),
-        "checks": checks,
-        "pass": all(checks.values()),
-    }
+    report = probe_video(args.out, frames, args.fps, args.audio is not None)
+    report["frameRange"] = [args.start, args.end]
     out_rep = args.out.with_suffix(".video_report.json")
     out_rep.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))

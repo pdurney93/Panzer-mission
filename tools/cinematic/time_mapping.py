@@ -87,7 +87,7 @@ def build_map(knots, film_start: float, film_end: float, fps: float, shots_ref) 
     if np.any(np.diff(f0) <= 0) or np.any(np.diff(i0) <= 0):
         raise ValueError(f"Non-monotone step-time knots: {knots}")
     mf = pchip_slopes(f0, i0)
-    mi = pchip_slopes(i0, f0)
+
     i_start = int(round(film_start * fps))
     i_end = int(round(film_end * fps))
     frames = np.arange(i_start, i_end, dtype=np.int64)
@@ -104,13 +104,21 @@ def build_map(knots, film_start: float, film_end: float, fps: float, shots_ref) 
         "f_knots": f0,
         "i_knots": i0,
         "mf": mf,
-        "mi": mi,
+
     }
 
 
 def step_time_to_film(shot_map: dict, step_seconds: float) -> float:
     """Exact global film second at which step clock i reaches step_seconds within a shot."""
-    return float(pchip_eval(shot_map["i_knots"], shot_map["f_knots"], shot_map["mi"], np.array([step_seconds], dtype=np.float64))[0])
+    x, y = shot_map["f_knots"], shot_map["i_knots"]
+    lo, hi = x[0], x[-1]
+    for _ in range(40):
+        mid = (lo+hi)/2
+        if pchip_eval(x, y, shot_map["mf"], np.array([mid]))[0] < step_seconds:
+            lo = mid
+        else:
+            hi = mid
+    return float((lo+hi)/2)
 
 
 def recoil_curve(seconds_since_fire: float) -> float:
@@ -142,7 +150,7 @@ def find_step(steps, kind: str, unit_id=None, target_id=None, sim_time=None, sta
             continue
         if target_id is not None and e.get("targetId") != target_id:
             continue
-        if sim_time is not None and abs((e.get("simTime") or -1e9) - sim_time) > 0.02:
+        if sim_time is not None and abs((e.get("simTime") if e.get("simTime") is not None else -1e9) - sim_time) > 0.02:
             continue
         matches.append(s)
     if not matches:
@@ -175,10 +183,12 @@ def havel_gate_shot_plan(meta: dict, fps: float = 24.0) -> dict:
     s3_trav_73 = s3_start + 0.73 * (s3_fire - s3_start)
     inf_a = inf_move["start"]
 
+    fire_frame = round(289 * fps / 24)
+    impact_frame = round(369 * fps / 24)
     shots_spec = [
         {
             "number": 1, "id": "S1_ROAD_ADVANCE", "style": "ground_tracking_low",
-            "film_start": 0.0, "film_end": 4.0, "lens_mm": 32.0,
+            "film_start": 0.0, "film_end": 4.0, "lens_mm": 30.0,
             "subject_unit": 5, "target_unit": None, "step_ref": m10_move["index"],
             "description": "Low ground-level view through damp grass as a tracked M10 Wolverine advances along the muddy country road (recorded move step 15, i in 5.40-5.91); recorded wheel rotation, suspension, hull pitch, mud compression marks and track dust.",
             "adaptation": "Havel Gate order of battle has no Panther on this turn; per spec section 19 Shot 1 uses the recorded tracked vehicle M10 (id 5) on its recorded road move (step 15). Step clock i mapped through PCHIP at ~0.066 s_step/s_film giving ~4.5 m/s screen advance speed (recorded review compresses hex travel to ~68 m/s).",
@@ -204,10 +214,10 @@ def havel_gate_shot_plan(meta: dict, fps: float = 24.0) -> dict:
         },
         {
             "number": 3, "id": "S3_LONG_LENS_SHERMAN", "style": "long_lens_observation",
-            "film_start": 7.5, "film_end": 11.5, "lens_mm": 300.0,
+            "film_start": 7.5, "film_end": 11.5, "lens_mm": 110.0,
             "subject_unit": 1, "target_unit": 12, "step_ref": sh_shot["index"],
-            "description": "Long-lens (300 mm) observation from ~210-230 m of Sherman M4A3 (id 1) partly behind vegetation; turret completes most of its recorded 46.1-degree traverse toward Panzer IV 12 (relYaw +90 to ~+131 deg).",
-            "adaptation": "Long-lens distance increased to ~210-230 m at 300 mm so the engagement-scale vehicle size and barrel traverse read with realistic perspective compression. Traverse runs on recorded aim curve (step 9 aimT) stretched to ~14 deg/s screen rate; remaining final lay is completed in Shot 4 before firing.",
+            "description": "Long-lens (110 mm) observation of Sherman M4A3 (id 1) from 48 m; turret completes most of its recorded 46.1-degree traverse toward Panzer IV 12 (relYaw +90 to ~+131 deg).",
+            "adaptation": "The camera searches around the tank for a clear view of the turret. Traverse runs on recorded aim curve (step 9 aimT) stretched to ~14 deg/s screen rate; remaining final lay is completed in Shot 4 before firing.",
             "knots": [
                 (7.5, s3_start - 0.075),
                 (8.6, s3_start),
@@ -220,13 +230,13 @@ def havel_gate_shot_plan(meta: dict, fps: float = 24.0) -> dict:
             "film_start": 11.5, "film_end": 15.0, "lens_mm": 58.0,
             "subject_unit": 1, "target_unit": 12, "step_ref": sh_shot["index"],
             "step_time_fire": s3_fire,
-            "fire_film_time": 289.0 / fps,
-            "fire_frame_blender": 290,
-            "description": "Sherman turret finishes final lay and fires at exact recorded step time tFire = step.start + muzzleAt (i = 4.3128 s) on Blender frame 290; recorded gun recoilSlide stroke/return, muzzle flash, expanding pressure dust and drifting propellant smoke from recorded muzzle effect.",
-            "adaptation": "Recoil is the game's own recoilSlide motion sampled at exact step times (not double-applied); PCHIP knots place exact step_time_fire on integer Blender frame 290 and peak recorded recoil 3 frames later. Shot ends at step time ~4.583 s, before Panzer IV's earlier missed round splashes near Sherman at i = 4.6196 (that event occurs off-camera during Shot 5).",
+            "fire_film_time": fire_frame / fps,
+            "fire_frame_blender": fire_frame + 1,
+            "description": "Sherman turret finishes final lay and fires at exact recorded step time tFire = step.start + muzzleAt (i = 4.3128 s) at the discharge frame; recorded gun recoilSlide stroke/return, muzzle flash, expanding pressure dust and drifting propellant smoke from recorded muzzle effect.",
+            "adaptation": "Recoil is the game's own recoilSlide motion sampled at exact step times (not double-applied); PCHIP knots place exact step_time_fire on the nearest film frame. Shot ends at step time ~4.583 s, before Panzer IV's earlier missed round splashes near Sherman at i = 4.6196 (that event occurs off-camera during Shot 5).",
             "knots": [
                 (11.5, s3_trav_73),
-                (289.0 / fps, s3_fire),
+                (fire_frame / fps, s3_fire),
                 (12.17, s3_fire + 0.070),
                 (12.95, s3_fire + 0.140),
                 (14.40, s3_fire + 0.220),
@@ -235,25 +245,25 @@ def havel_gate_shot_plan(meta: dict, fps: float = 24.0) -> dict:
         },
         {
             "number": 5, "id": "S5_PANZER_IMPACT", "style": "impact_slow_motion",
-            "film_start": 15.0, "film_end": 19.2, "lens_mm": 75.0,
+            "film_start": 15.0, "film_end": 19.2, "lens_mm": 70.0,
             "subject_unit": 12, "target_unit": None, "step_ref": sh_shot["index"],
             "step_time_impact": s5_imp,
-            "impact_film_time": 369.0 / fps,
-            "impact_frame_blender": 370,
-            "description": "Shell arrives on the recorded ballistic arc and penetrates Panzer IV 12 at exact recorded impact step time i = step.start + impact (4.6728 s) on Blender frame 370; penetration flash, sparks, ballistic clods, dust fountain, hull charring and wreck state transition, hatch fire and rising dark smoke.",
-            "adaptation": "PCHIP knots place exact step_time_impact on integer Blender frame 370 (step clock i = e.time of recorded penetration explosion). Post-impact step clock advances ~0.14 s_step/s_film so the recorded filmFX impact fireball, ballistic fragments, dust ring and burn plumes evolve dynamically rather than freezing.",
+            "impact_film_time": impact_frame / fps,
+            "impact_frame_blender": impact_frame + 1,
+            "description": "Shell arrives on the recorded ballistic arc and penetrates Panzer IV 12 at exact recorded impact step time i = step.start + impact (4.6728 s) at the impact frame; penetration flash, sparks, ballistic clods, dust fountain, hull charring and wreck state transition, hatch fire and rising dark smoke.",
+            "adaptation": "PCHIP knots place exact step_time_impact on the nearest film frame (step clock i = e.time of recorded penetration explosion). Post-impact step clock advances ~0.14 s_step/s_film so the recorded filmFX impact fireball, ballistic fragments, dust ring and burn plumes evolve dynamically rather than freezing.",
             "knots": [
                 (15.0, s3_fire + 0.270),
-                (369.0 / fps, s5_imp),
+                (impact_frame / fps, s5_imp),
                 (16.6, s5_imp + 0.160),
                 (19.2, s5_imp + 0.560),
             ],
         },
         {
             "number": 6, "id": "S6_WIDE_REACTION_ADVANCE", "style": "wide_engagement",
-            "film_start": 19.2, "film_end": 24.0, "lens_mm": 38.0,
+            "film_start": 19.2, "film_end": 24.0, "lens_mm": 43.0,
             "subject_unit": 5, "target_unit": None, "step_ref": inf_move["index"],
-            "description": "Wide view of the sector aftermath as Rifle Platoon 3 (id 3) and M10 Wolverine (id 5) execute their recorded simultaneous move orders while knocked-out Panzer IV 12, PaK 40 and bridge-sector wrecks burn and smoke drifts.",
+            "description": "A travelling camera follows the surviving M10 Wolverine on its recorded road move.",
             "adaptation": "Uses recorded simultaneous move steps 14 and 15 (step clock i ~5.43-5.66) at ~0.047 s_step/s_film, giving coherent ~3.2 m/s screen advance for both infantry rush and cautious road march. Positions and paths are 100% recorded; no fabricated combat events.",
             "knots": [
                 (19.2, inf_a + 0.030),
@@ -264,6 +274,41 @@ def havel_gate_shot_plan(meta: dict, fps: float = 24.0) -> dict:
         },
     ]
 
+    return assemble(meta, fps, shots_spec)
+
+
+def plan_turn(meta, fps):
+    """Retain the authored benchmark only when the recorded event identities match."""
+    if (meta["scenario"] == "havel-gate" and meta["orderPlan"] == "havel-west-duel"
+            and meta["clipRound"] == 3 and meta["difficulty"] == "standard"):
+        try:
+            plan = havel_gate_shot_plan(meta, fps)
+            trigger = plan["shots"][3]["step_ref"]
+            if meta["steps"][trigger]["event"]["outcome"] == "penetration":
+                return plan
+        except (ValueError, RuntimeError):
+            pass
+    # The game's director has already filtered the subjects through fog of war.
+    # Give each real action a shot, including movement-only rounds.
+    refs = [r for r in meta["gameShots"] if r["end"] > r["start"]]
+    if not refs:
+        raise ValueError("No visible actions to film in this turn")
+    specs = []
+    start = 0
+    for number, ref in enumerate(refs, 1):
+        end = round(number * 24 * fps / len(refs)) / fps
+        specs.append(dict(number=number, id=f"S{number}_AUTO_{ref['kind'].upper()}",
+            style="auto", film_start=start, film_end=end, lens_mm=46.,
+            subject_unit=ref["id"], target_unit=None, description=ref["kind"],
+            adaptation="Recorded player-visible subject and action window",
+            knots=[(start, ref["start"]), (end, ref["end"])]))
+        start = end
+    return assemble(meta, fps, specs)
+
+
+def assemble(meta, fps, shots_spec):
+    steps = meta["steps"]
+    shots_ref = meta.get("gameShots") or meta["gameShotsReference"]
     total_duration = shots_spec[-1]["film_end"]
     n_frames = int(round(total_duration * fps))
     all_r = np.zeros(n_frames, dtype=np.float64)

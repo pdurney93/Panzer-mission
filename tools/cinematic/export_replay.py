@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export an authoritative Havel Gate WEGO engagement for offline Cycles rendering.
+"""Export a recorded WEGO engagement for offline Cycles rendering.
 
 Pipeline role (spec section 14):
     Game simulation -> Recorded turn data -> Replay interchange package
@@ -31,6 +31,7 @@ import hashlib
 import gzip
 import json
 import shutil
+import re
 import sys
 
 import numpy as np
@@ -40,7 +41,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parents[1]
 sys.path.insert(0, str(TOOLS_DIR))
 
-from time_mapping import havel_gate_shot_plan, save_plan  # noqa: E402
+from time_mapping import plan_turn, save_plan  # noqa: E402
 
 CHROMIUM_CANDIDATES = [
     shutil.which("chromium"),
@@ -78,19 +79,23 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length", "0"))
-        body = self.rfile.read(length)
+        length = self.headers.get("Content-Length", "")
+        if not length.isdecimal() or not 0 < int(length) <= 1024 * 1024:
+            self.send_error(413)
+            return
         if not self.path.startswith("/__ifc_save/"):
             self.send_response(404)
             self.end_headers()
             return
         name = self.path[len("/__ifc_save/"):]
-        if "/" in name or ".." in name:
+        if not re.fullmatch(r"pass[12]_(scene|anim)_raw\.json", name):
             self.send_response(400)
             self.end_headers()
             return
+        body = self.rfile.read(int(length))
         dest = self.server.sink_dir / name
-        dest.write_bytes(body)
+        with dest.open("ab" if self.headers.get("X-Append") == "1" else "wb") as f:
+            f.write(body)
         msg = f"OK {len(body)}".encode("ascii")
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
@@ -314,39 +319,40 @@ def run_browser_pass(browser, url: str, js_source: str, opts: dict, plan_holder:
     page.route("**/assets/index-*.js", manual_clock)
     page.goto(url)
     page.wait_for_function("window.__IRON_DEBUG__!=null", timeout=120000)
+    page.unroute("**/assets/index-*.js", manual_clock)
     page.evaluate(js_source)
 
-    record = page.evaluate("(opts) => window.IFCExport.startRecording(opts)", {
-        "scenario": opts["scenario"],
-        "difficulty": opts["difficulty"],
-        "rounds": opts["rounds"],
-        "orderPlan": opts["orderPlan"],
-    })
+    record = page.evaluate("(opts) => window.IFCExport.startRecording(opts)", opts)
+    if opts["crewSight"] and (not json.loads(record["initialStateJSON"]).get("crewSight")
+                             or not record["observations"]):
+        raise RuntimeError("Requested crew spotting is missing from replay")
 
     if plan_holder.get("plan") is None:
-        plan = havel_gate_shot_plan(record, opts["fps"])
+        plan = plan_turn(record, opts["fps"])
         plan_holder["plan"] = plan
     else:
         plan = plan_holder["plan"]
 
-    page.evaluate("(opts) => window.IFCExport.exportGeometry(opts)", {"gridN": opts.get("gridN", 256)})
-    scene_resp = page.evaluate(
-        "async (name) => { const r = await fetch('/__ifc_save/' + name, {method: 'POST', body: JSON.stringify(window.__CINE_GEOM_CACHE__)}); return await r.text(); }",
-        f"pass{pass_idx}_scene_raw.json",
-    )
-    assert scene_resp.startswith("OK"), scene_resp
+    page.evaluate("(opts) => {window.IFCExport.exportGeometry(opts);}", {"gridN": opts.get("gridN", 256)})
+    def save_browser_cache(key, name):
+        page.evaluate("""async ([key, name]) => {
+          const data = new TextEncoder().encode(JSON.stringify(window[key]));
+          const size = 1024 * 1024;
+          for(let i=0; i<data.length; i+=size) {
+            const r = await fetch('/__ifc_save/'+name, {method:'POST',
+                headers: {'X-Append':i?'1':'0'}, body:data.subarray(i,i+size)});
+            if(!r.ok) throw Error("Export write failed: "+r.status);
+          }
+        }""", [key, name])
 
+    save_browser_cache("__CINE_GEOM_CACHE__", f"pass{pass_idx}_scene_raw.json")
     r_list = plan["review_times_per_frame"]
     n_frames = page.evaluate(
         "rTimes => { window.__CINE_ANIM__ = window.IFCExport.sampleFrames(rTimes); return window.__CINE_ANIM__.frames.length; }",
         r_list,
     )
     assert n_frames == len(r_list)
-    anim_resp = page.evaluate(
-        "async (name) => { const r = await fetch('/__ifc_save/' + name, {method: 'POST', body: JSON.stringify(window.__CINE_ANIM__)}); return await r.text(); }",
-        f"pass{pass_idx}_anim_raw.json",
-    )
-    assert anim_resp.startswith("OK"), anim_resp
+    save_browser_cache("__CINE_ANIM__", f"pass{pass_idx}_anim_raw.json")
     strike_muzzles = page.evaluate("window.__CINE_ANIM__.strikeMuzzles")
     sim_verify = page.evaluate("(rec) => window.IFCExport.verifySimulation(rec)", {
         "rounds": record["rounds"],
@@ -376,15 +382,29 @@ def run_browser_pass(browser, url: str, js_source: str, opts: dict, plan_holder:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Export deterministic replay interchange package for Blender Cycles.")
     parser.add_argument("--scenario", default="havel-gate")
-    parser.add_argument("--difficulty", default="standard")
+    parser.add_argument("--difficulty", choices=("standard", "veteran"), default="standard")
+    parser.add_argument("--crew-sight", action="store_true")
     parser.add_argument("--rounds", type=int, default=3)
-    parser.add_argument("--order-plan", default="havel-west-duel")
-    parser.add_argument("--fps", type=float, default=24.0)
+    parser.add_argument("--order-plan", choices=("auto","havel-west-duel"), default=None)
+    parser.add_argument("--fps", type=int, choices=(24,30), default=24)
     parser.add_argument("--grid-n", type=int, default=256)
-    parser.add_argument("--out", type=Path, default=REPO_ROOT / "cinematic" / "replays" / "havel-gate-round3")
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--work-dir", type=Path, default=Path("/tmp/ifc_cine_export_work"))
     args = parser.parse_args()
 
+    if args.order_plan is None:
+        args.order_plan = "havel-west-duel" if args.scenario == "havel-gate" and not args.crew_sight else "auto"
+    if args.out is None:
+        if not re.fullmatch(r"[a-z0-9-]+", args.scenario):
+            parser.error("Invalid scenario id")
+        suffix = "-30fps" if args.fps == 30 else ""
+        if args.order_plan == "auto" and args.scenario == "havel-gate":
+            suffix += "-auto"
+        if args.crew_sight:
+            suffix += "-crews"
+        if args.difficulty == "veteran":
+            suffix += "-veteran"
+        args.out = REPO_ROOT / "cinematic" / "replays" / f"{args.scenario}-round{args.rounds}{suffix}"
     args.out.mkdir(parents=True, exist_ok=True)
     for stale in ("geometry.bin", "anim_pivots.bin"):
         (args.out / stale).unlink(missing_ok=True)
@@ -392,6 +412,7 @@ def main() -> int:
 
     opts = {
         "scenario": args.scenario,
+        "crewSight": args.crew_sight,
         "difficulty": args.difficulty,
         "rounds": args.rounds,
         "orderPlan": args.order_plan,
@@ -436,12 +457,23 @@ def main() -> int:
     anim_hash_2 = hashlib.sha256(pack2["anim_array"].tobytes()).hexdigest()
 
     state_after_ok = r1["state_after_viewing"] == r1["record"]["postTurnStateJSON"] and r2["state_after_viewing"] == r2["record"]["postTurnStateJSON"]
-    det_ok = state_hash_1 == state_hash_2 and steps_hash_1 == steps_hash_2 and anim_hash_1 == anim_hash_2
+    def geometry_hash(index):
+        sha = hashlib.sha256()
+        with (args.work_dir / f"pass{index}_scene_raw.json").open("rb") as raw:
+            for chunk in iter(lambda: raw.read(1024*1024), b""):
+                sha.update(chunk)
+        return sha.hexdigest()
+    scene1, scene2 = geometry_hash(1), geometry_hash(2)
+    det_ok = (scene1 == scene2 and state_hash_1 == state_hash_2 and
+              steps_hash_1 == steps_hash_2 and anim_hash_1 == anim_hash_2 and
+              r1["record"]["observations"] == r2["record"]["observations"])
 
     print(f"Determinism: state={state_hash_1 == state_hash_2} steps={steps_hash_1 == steps_hash_2} anim={anim_hash_1 == anim_hash_2}")
     print(f"Simulation re-execution verify: {r1['sim_verify']}")
     print(f"Engine state untouched by review sampling: {state_after_ok}")
 
+    if not state_after_ok or not all(p["sim_verify"]["ok"] for p in passes):
+        raise RuntimeError("Re-simulation or state preservation failed")
     if not det_ok:
         raise RuntimeError("Determinism check FAILED across two fresh browser runs")
 
@@ -507,6 +539,8 @@ def main() -> int:
         "verification": {
             "determinism": {
                 "pass": det_ok,
+                "geometrySha256Run1": scene1,
+                "geometrySha256Run2": scene2,
                 "stateSha256Run1": state_hash_1,
                 "stateSha256Run2": state_hash_2,
                 "stepsSha256Run1": steps_hash_1,
@@ -520,7 +554,7 @@ def main() -> int:
         "clockNote": (
             "Two clocks exist in field/director.js: director clock r (argument to v.updateCinema(r)) and step clock i "
             "(frame.time = v.elapsed, returned by sampleFilm(r)). Poses, infantry gait, muzzle flash/smoke ages (e.time), "
-            "shell arcs, burn age and unitDeathTime all run on step clock i. Each film frame (Blender frame i+1 at 24 fps) "
+            "shell arcs, burn age and unitDeathTime all run on step clock i. Each film frame (Blender frame i+1 at package fps) "
             "samples v.updateCinema(r_i) with r_i = step_to_review(step_time_i); tracks.npz step_time records exact step clock "
             "and was verified in browser (assert |v.elapsed - step_time| < 1e-8 s per frame). review_clock records r_i. "
             "steps[].start/muzzleAt/impact, effects[].time/endTime and units[].deathReviewTime are all in step clock seconds. "
@@ -549,6 +583,7 @@ def main() -> int:
         "aiOrdersByRound": record["aiOrdersByRound"],
         "rawTurnEventsFinalRound": record["rawTurnEvents"],
         "fogSafeClipEvents": record["clipEvents"],
+        "observations": record["observations"],
         "clipInitialUnits": record["clipInitialUnits"],
         "clipFinalUnits": record["clipFinalUnits"],
     }

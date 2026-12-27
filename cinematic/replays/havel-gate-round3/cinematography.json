@@ -1,5 +1,5 @@
 {
-  "fps": 24.0,
+  "fps": 24,
   "n_frames": 576,
   "frame_start": 1,
   "frame_end": 576,
@@ -48,8 +48,8 @@
       "adaptation": "Havel Gate order of battle has no Panther on this turn; per spec section 19 Shot 1 uses the recorded tracked vehicle M10 (id 5) on its recorded road move (step 15). Step clock i mapped through PCHIP at ~0.066 s_step/s_film giving ~4.5 m/s screen advance speed (recorded review compresses hex travel to ~68 m/s).",
       "fire_film_time": null,
       "impact_film_time": null,
-      "min_camera_ground_clearance_m": 1.2289421823646598,
-      "max_camera_ground_clearance_m": 1.266601178258075
+      "min_camera_ground_clearance_m": 1.226524155636029,
+      "max_camera_ground_clearance_m": 1.2644872555570357
     },
     {
       "number": 2,
@@ -77,19 +77,19 @@
       "style": "long_lens_observation",
       "film_start": 7.5,
       "film_end": 11.5,
-      "lens_mm": 240.0,
-      "aperture_fstop": 5.6,
+      "lens_mm": 110.0,
+      "aperture_fstop": 7.1,
       "frame_start": 181,
       "frame_end": 276,
       "n_frames": 96,
       "subject_unit": 1,
       "step_ref": 9,
-      "description": "Long-lens (300 mm) observation from ~210-230 m of Sherman M4A3 (id 1) partly behind vegetation; turret completes most of its recorded 46.1-degree traverse toward Panzer IV 12 (relYaw +90 to ~+131 deg).",
-      "adaptation": "Long-lens distance increased to ~210-230 m at 300 mm so the engagement-scale vehicle size and barrel traverse read with realistic perspective compression. Traverse runs on recorded aim curve (step 9 aimT) stretched to ~14 deg/s screen rate; remaining final lay is completed in Shot 4 before firing.",
+      "description": "Long-lens (110 mm) observation of Sherman M4A3 (id 1) from 48 m; turret completes most of its recorded 46.1-degree traverse toward Panzer IV 12 (relYaw +90 to ~+131 deg).",
+      "adaptation": "The camera searches around the tank for a clear view of the turret. Traverse runs on recorded aim curve (step 9 aimT) stretched to ~14 deg/s screen rate; remaining final lay is completed in Shot 4 before firing.",
       "fire_film_time": null,
       "impact_film_time": null,
-      "min_camera_ground_clearance_m": 3.7812765751142794,
-      "max_camera_ground_clearance_m": 3.8191366542610568
+      "min_camera_ground_clearance_m": 3.391666314419107,
+      "max_camera_ground_clearance_m": 3.4084178841830726
     },
     {
       "number": 4,
@@ -104,8 +104,8 @@
       "n_frames": 84,
       "subject_unit": 1,
       "step_ref": 9,
-      "description": "Sherman turret finishes final lay and fires at exact recorded step time tFire = step.start + muzzleAt (i = 4.3128 s) on Blender frame 290; recorded gun recoilSlide stroke/return, muzzle flash, expanding pressure dust and drifting propellant smoke from recorded muzzle effect.",
-      "adaptation": "Recoil is the game's own recoilSlide motion sampled at exact step times (not double-applied); PCHIP knots place exact step_time_fire on integer Blender frame 290 and peak recorded recoil 3 frames later. Shot ends at step time ~4.583 s, before Panzer IV's earlier missed round splashes near Sherman at i = 4.6196 (that event occurs off-camera during Shot 5).",
+      "description": "Sherman turret finishes final lay and fires at exact recorded step time tFire = step.start + muzzleAt (i = 4.3128 s) at the discharge frame; recorded gun recoilSlide stroke/return, muzzle flash, expanding pressure dust and drifting propellant smoke from recorded muzzle effect.",
+      "adaptation": "Recoil is the game's own recoilSlide motion sampled at exact step times (not double-applied); PCHIP knots place exact step_time_fire on the nearest film frame. Shot ends at step time ~4.583 s, before Panzer IV's earlier missed round splashes near Sherman at i = 4.6196 (that event occurs off-camera during Shot 5).",
       "fire_film_time": 12.041666666666666,
       "impact_film_time": null,
       "min_camera_ground_clearance_m": 1.4376980917719784,
@@ -124,8 +124,8 @@
       "n_frames": 101,
       "subject_unit": 12,
       "step_ref": 9,
-      "description": "Shell arrives on the recorded ballistic arc and penetrates Panzer IV 12 at exact recorded impact step time i = step.start + impact (4.6728 s) on Blender frame 370; penetration flash, sparks, ballistic clods, dust fountain, hull charring and wreck state transition, hatch fire and rising dark smoke.",
-      "adaptation": "PCHIP knots place exact step_time_impact on integer Blender frame 370 (step clock i = e.time of recorded penetration explosion). Post-impact step clock advances ~0.14 s_step/s_film so the recorded filmFX impact fireball, ballistic fragments, dust ring and burn plumes evolve dynamically rather than freezing.",
+      "description": "Shell arrives on the recorded ballistic arc and penetrates Panzer IV 12 at exact recorded impact step time i = step.start + impact (4.6728 s) at the impact frame; penetration flash, sparks, ballistic clods, dust fountain, hull charring and wreck state transition, hatch fire and rising dark smoke.",
+      "adaptation": "PCHIP knots place exact step_time_impact on the nearest film frame (step clock i = e.time of recorded penetration explosion). Post-impact step clock advances ~0.14 s_step/s_film so the recorded filmFX impact fireball, ballistic fragments, dust ring and burn plumes evolve dynamically rather than freezing.",
       "fire_film_time": null,
       "impact_film_time": 15.375,
       "min_camera_ground_clearance_m": 2.7699639124853395,
@@ -137,19 +137,19 @@
       "style": "wide_engagement",
       "film_start": 19.2,
       "film_end": 24.0,
-      "lens_mm": 28.0,
+      "lens_mm": 43.0,
       "aperture_fstop": 8.0,
       "frame_start": 462,
       "frame_end": 576,
       "n_frames": 115,
       "subject_unit": 5,
       "step_ref": 14,
-      "description": "Wide view of the sector aftermath as Rifle Platoon 3 (id 3) and M10 Wolverine (id 5) execute their recorded simultaneous move orders while knocked-out Panzer IV 12, PaK 40 and bridge-sector wrecks burn and smoke drifts.",
+      "description": "A travelling camera follows the surviving M10 Wolverine on its recorded road move.",
       "adaptation": "Uses recorded simultaneous move steps 14 and 15 (step clock i ~5.43-5.66) at ~0.047 s_step/s_film, giving coherent ~3.2 m/s screen advance for both infantry rush and cautious road march. Positions and paths are 100% recorded; no fabricated combat events.",
       "fire_film_time": null,
       "impact_film_time": null,
-      "min_camera_ground_clearance_m": 15.87477123003966,
-      "max_camera_ground_clearance_m": 16.228175648517322
+      "min_camera_ground_clearance_m": 4.489391682528687,
+      "max_camera_ground_clearance_m": 4.510300373361703
     }
   ],
   "engagement_screen_axis": {
@@ -169,6 +169,5 @@
       -0.6933752558603747
     ],
     "cross_sign": -1.0
-  },
-  "speed_of_sound_note": "Shot 5 impact shockwave at camera placed 26.0 m from Panzer IV 12 delayed by d/343 m/s."
+  }
 }

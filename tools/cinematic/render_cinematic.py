@@ -13,7 +13,7 @@ Usage inside Blender 4.2+:
       --mode anim --start 1 --end 96 --out cinematic/renders/frames \
       --res 1280x720 --samples 16 --resume
 
-Options support 720p/1080p/1440p/4k presets (--preset), 24 or 30 fps metadata (--fps),
+Options support 720p/1080p/1440p/4k presets (--preset), 24 or 30 fps from the package,
 CPU or GPU device (--device, --gpu-backend OPTIX/CUDA), fixed samples (--samples),
 and deterministic Cycles seed (scene.cycles.seed = 42, animated_seed=False).
 """
@@ -52,7 +52,8 @@ def parse_args():
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--adaptive-threshold", type=float, default=None, help="Cycles adaptive sampling noise threshold (default: scene value)")
     ap.add_argument("--adaptive-min", type=int, default=None, help="Cycles adaptive min samples (default: scene value)")
-    ap.add_argument("--fps", type=float, default=24.0)
+    ap.add_argument("--fps", type=int, choices=(24, 30), help="Check package frame rate. Regenerate the package to change it.")
+    ap.add_argument("--fx-mode", choices=("native","two-pass","depth"),default="native")
     ap.add_argument("--device", default="CPU", help="CPU or GPU")
     ap.add_argument("--gpu-backend", default="OPTIX", help="OPTIX or CUDA when --device GPU")
     ap.add_argument("--frames", type=str, default="", help="Comma-separated Blender frame numbers for stills")
@@ -97,6 +98,8 @@ def default_still_frames(pkg) -> list:
     shots = pkg.manifest["shots"]
     by_num = {int(s["number"]): s for s in shots}
     fps = float(pkg.manifest["fps"])
+    if shots[0]["style"] == "auto":
+        return [1 + int((s["film_start"] + s["film_end"])*fps/2) for s in shots]
     frames = []
     # S1: early approach and mid road tracking
     for ft in (0.9, 2.8):
@@ -109,7 +112,7 @@ def default_still_frames(pkg) -> list:
         frames.append(int(round(ft * fps)) + 1)
     # S4: final lay, discharge flash frame, recoil peak frame, smoke cloud frame
     s4 = by_num[4]
-    f_fire = float(s4.get("fire_film_time", 289.0 / fps))
+    f_fire = float(s4.get("fire_film_time", 289.0 / 24))
     i_fire_idx = int(round(f_fire * fps))
     frames.extend([
         int(round((s4["film_start"] + 0.25) * fps)) + 1,
@@ -119,7 +122,7 @@ def default_still_frames(pkg) -> list:
     ])
     # S5: pre-impact approach, exact impact frame, fireball/fragments, smoke & wreck fire
     s5 = by_num[5]
-    f_imp = float(s5.get("impact_film_time", 369.0 / fps))
+    f_imp = float(s5.get("impact_film_time", 369.0 / 24))
     i_imp_idx = int(round(f_imp * fps))
     frames.extend([
         i_imp_idx - 3,           # shell approaching target
@@ -158,10 +161,12 @@ def main() -> int:
     scene = bpy.context.scene
     is_loaded_blend = bpy.data.filepath != ""
 
+    if args.no_vfx and args.fx_mode in ("two-pass", "depth"):
+        raise ValueError("Use --no-vfx with the default single pass")
     if not is_loaded_blend:
         from blender_scene import build_full_scene
         pkg = __import__("replay_io").ReplayPackage(args.package.resolve())
-        build_info = build_full_scene(args.package.resolve(), res_x=w, res_y=h, samples=args.samples, device=args.device.upper(), with_vfx=not args.no_vfx)
+        build_info = build_full_scene(args.package.resolve(), res_x=w, res_y=h, samples=args.samples, device=args.device.upper(), with_vfx=not args.no_vfx and args.fx_mode != "depth")
         # build_full_scene called read_factory_settings which creates a new Scene datablock:
         scene = bpy.context.scene
         print("SCENE_BUILD_STATS", json.dumps(build_info["stats"]))
@@ -175,6 +180,21 @@ def main() -> int:
         pkg_dir = Path(bpy.context.scene.get("ifc_package_dir") or args.package.resolve())
         pkg = ReplayPackage(pkg_dir)
 
+    if args.fps and args.fps != pkg.manifest["fps"]:
+        raise ValueError("Re-export at the requested fps to keep motion, FX and sound in sync")
+    args.fps = pkg.manifest["fps"]
+    if args.fx_mode == "depth":
+        if any("p_op" in o for o in scene.objects):
+            raise ValueError("Rebuild for depth mode without native particle meshes")
+        scene.view_layers[0].use_pass_z = True
+        nodes = scene.node_tree.nodes
+        output = nodes.new("CompositorNodeOutputFile")
+        output.base_path = str(out_dir / "depth")
+        output.format.file_format = "OPEN_EXR"
+        output.format.color_depth = "32"
+        output.file_slots[0].path = "z_"
+        layers = next(n for n in nodes if n.type == "R_LAYERS")
+        scene.node_tree.links.new(layers.outputs["Depth"], output.inputs[0])
     configure_device(scene, args.device, args.gpu_backend)
     scene.render.resolution_x = w
     scene.render.resolution_y = h
@@ -215,11 +235,20 @@ def main() -> int:
         end = min(end, manifest_frames)
         jobs = [(f, out_dir / f"frame_{f:04d}.png") for f in range(start, end + 1, args.frame_step)]
 
+    if not jobs or any(f < 1 or f > manifest_frames for f, _ in jobs):
+        raise ValueError("Invalid frame selection")
+    controller = None
+    if args.fx_mode == "two-pass":
+        from two_pass import TwoPassController
+        if not any("p_op" in o for o in scene.objects):
+            raise ValueError("Two-pass needs native particle objects")
+        controller = TwoPassController(scene)
     log_records = []
     t_all = time.time()
     for f, path in jobs:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if args.resume and path.exists() and path.stat().st_size > 1024:
+        depth = out_dir / "depth" / f"z_{f:04d}.exr"
+        if args.resume and path.exists() and path.stat().st_size > 1024 and (args.fx_mode != "depth" or depth.exists()):
             print(f"SKIP frame {f} (exists): {path.name}", flush=True)
             log_records.append({"frame": f, "file": str(path), "skipped": True})
             continue
@@ -228,7 +257,10 @@ def main() -> int:
         scene.camera = cam
         scene.render.filepath = str(path)
         t0 = time.time()
-        bpy.ops.render.render(write_still=True)
+        if controller:
+            controller.render_frame(f, path, out_dir / "passes", bg_samples=args.samples, fx_samples=args.samples)
+        else:
+            bpy.ops.render.render(write_still=True)
         dt = time.time() - t0
         rec = {
             "frame": int(f),
@@ -252,7 +284,7 @@ def main() -> int:
         "n_skipped": len(jobs) - len(rendered),
         "wall_seconds": round(total_dt, 2),
         "mean_seconds_per_rendered_frame": round(sum(r["seconds"] for r in rendered) / len(rendered), 3) if rendered else 0.0,
-        "settings": {"resolution": [w, h], "samples": int(args.samples), "device": args.device, "fps": args.fps},
+        "settings": {"resolution": [w, h], "samples": int(args.samples), "device": args.device, "fps": args.fps, "fx_mode":args.fx_mode},
         "frames": log_records,
     }
     log_path = args.log_json or (out_dir / f"render_log_{args.mode}.json")

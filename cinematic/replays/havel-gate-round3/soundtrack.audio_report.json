@@ -1,5 +1,5 @@
 {
-  "wav": "/tmp/Panzer-mission/cinematic/replays/havel-gate-round3/soundtrack.wav",
+  "wav": "soundtrack.wav",
   "sampleRate": 48000,
   "channels": 2,
   "durationSeconds": 24.0,
@@ -14,11 +14,11 @@
       "outcome": null,
       "step_time_emit": 4.12,
       "film_time_emit": 7.79065,
-      "distance_m": 154.79,
-      "sound_delay_s": 0.45128,
-      "film_time_arrive": 8.24193,
-      "pan": 0.5846,
-      "linear_gain": 0.12278
+      "distance_m": 170.29,
+      "sound_delay_s": 0.49646,
+      "film_time_arrive": 8.28712,
+      "pan": 0.2114,
+      "linear_gain": 0.11144
     },
     {
       "effect_index": 3,
@@ -26,11 +26,11 @@
       "outcome": null,
       "step_time_emit": 4.188400000000001,
       "film_time_emit": 8.9084,
-      "distance_m": 300.96,
-      "sound_delay_s": 0.87745,
-      "film_time_arrive": 9.78585,
-      "pan": -0.5002,
-      "linear_gain": 0.06117
+      "distance_m": 111.45,
+      "sound_delay_s": 0.32492,
+      "film_time_arrive": 9.23332,
+      "pan": 0.1909,
+      "linear_gain": 0.16959
     },
     {
       "effect_index": 5,
@@ -38,11 +38,11 @@
       "outcome": null,
       "step_time_emit": 4.188400000000001,
       "film_time_emit": 8.9084,
-      "distance_m": 368.52,
-      "sound_delay_s": 1.0744,
-      "film_time_arrive": 9.9828,
-      "pan": -0.9073,
-      "linear_gain": 0.04908
+      "distance_m": 301.19,
+      "sound_delay_s": 0.8781,
+      "film_time_arrive": 9.7865,
+      "pan": 0.6559,
+      "linear_gain": 0.06112
     },
     {
       "effect_index": 7,
@@ -50,11 +50,11 @@
       "outcome": null,
       "step_time_emit": 4.2596,
       "film_time_emit": 10.61651,
-      "distance_m": 95.18,
-      "sound_delay_s": 0.2775,
-      "film_time_arrive": 10.89401,
-      "pan": -0.3118,
-      "linear_gain": 0.19669
+      "distance_m": 141.55,
+      "sound_delay_s": 0.41268,
+      "film_time_arrive": 11.02919,
+      "pan": 0.85,
+      "linear_gain": 0.13429
     },
     {
       "effect_index": 10,
@@ -62,11 +62,11 @@
       "outcome": null,
       "step_time_emit": 4.2596,
       "film_time_emit": 10.61651,
-      "distance_m": 301.83,
-      "sound_delay_s": 0.87997,
-      "film_time_arrive": 11.05238,
-      "pan": -0.4968,
-      "linear_gain": 0.06098
+      "distance_m": 111.25,
+      "sound_delay_s": 0.32434,
+      "film_time_arrive": 10.94085,
+      "pan": 0.1812,
+      "linear_gain": 0.16988
     },
     {
       "effect_index": 12,

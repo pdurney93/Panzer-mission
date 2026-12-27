@@ -273,14 +273,10 @@ def building_tree_instances_bl(pkg: ReplayPackage) -> dict:
     for grp in pkg.manifest["instancedGroups"]:
         mats = pkg.mesh_array(grp["matrices"]).reshape(int(grp["count"]), 16)
         maps = [p["info"]["map"] for p in grp["parts"]]
-        # Identify role by map composition and counts
-        n = int(grp["count"])
-        is_tree = "bough.webp" in maps and n > 600 and n < 800
-        is_conifer = "needles.webp" in maps
-        is_shrub = "bough.webp" in maps and n > 1000
-        if not (is_tree or is_conifer or is_shrub):
+        if not {"bough.webp", "needles.webp"}.intersection(maps):
             continue
-        key = "shrubs" if is_shrub else "trees"
+        height = max(bounds[4] - bounds[1] for bounds in grp["bboxes"])
+        key = "trees" if height > .8 or "needles.webp" in maps else "shrubs"
         for row in mats:
             m = row.reshape(4, 4).T  # Three local instance matrix
             p = m[:3, 3]  # instance translation in scene coords (assuming identity batchMatrix)

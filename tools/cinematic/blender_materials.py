@@ -198,10 +198,10 @@ def build_terrain_material(road_mask_png: Path) -> object:
     g_shift = nt.nodes.new("ShaderNodeVectorMath")
     g_shift.operation = "MULTIPLY"
     nt.links.new(grass_col, g_shift.inputs[0])
-    g_shift.inputs[1].default_value = (0.58, 1.05, 0.65)
+    g_shift.inputs[1].default_value = (0.63, 0.83, 0.79)
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
     nt.links.new(g_shift.outputs["Vector"], hsv.inputs["Color"])
-    hsv.inputs["Saturation"].default_value = 1.02
+    hsv.inputs["Saturation"].default_value = 0.79
     hsv.inputs["Value"].default_value = 0.88
 
     # Macro-scale variation: 30-60 m field bands and 6-12 m moisture patches (anti-tiling).
@@ -212,7 +212,8 @@ def build_terrain_material(road_mask_png: Path) -> object:
     nt.links.new(planar_uv(nt, (0.11, 0.11), (0.4, 0.1)), noise_mid.inputs["Vector"])
     noise_mid.inputs["Detail"].default_value = 3.0
 
-    dry_tint = mix_color(nt, noise_macro.outputs["Fac"], (0.60, 0.72, 0.44), (1.24, 1.14, 0.80))
+    dry_tint = mix_color(nt, noise_macro.outputs["Fac"], (0.35, 0.53, 0.40), (1.44, 1.13, 0.79))
+    dry_tint = mix_color(nt, map_range(nt, noise_mid.outputs["Fac"], .32, .68, .0, .64), dry_tint, (0.68,0.58,0.46))
     grass_tinted = mix_color(nt, 1.0, hsv.outputs["Color"], dry_tint, blend="MULTIPLY")
     grass_gain = nt.nodes.new("ShaderNodeVectorMath")
     grass_gain.operation = "SCALE"
@@ -238,7 +239,7 @@ def build_terrain_material(road_mask_png: Path) -> object:
     # Roughness/bank exposure combines road R and roughness attribute, with organic edge noise:
     edge_jit = math_node(nt, "MULTIPLY", math_node(nt, "SUBTRACT", noise_mid.outputs["Fac"], 0.5), 0.26)
     road_raw = math_node(nt, "ADD", math_node(nt, "ADD", mr, math_node(nt, "MULTIPLY", cr, 0.10)), edge_jit)
-    road_fac = map_range(nt, road_raw, 0.30, 0.78, 0.0, 1.0)
+    road_fac = map_range(nt, road_raw, 0.10, 0.70, 0.0, 1.0)
 
     # Wetness: ruts (route.b) weighted moderately so parallel ruts do not look like chrome rails:
     wet_pocket = map_range(nt, noise_mid.outputs["Fac"], 0.52, 0.74, 0.0, 1.0)
@@ -524,6 +525,15 @@ def build_armour_material(name: str, axis: bool, base_kind: str = "axis") -> tup
     cav_gain = add(0.09, mul(math_node(nt, "POWER", math_node(nt, "MAXIMUM", cavity, 0.001), 1.3), 0.99))
     final_col = mix_color(nt, 1.0, plate, (cav_gain, cav_gain, cav_gain), blend="MULTIPLY")
 
+    # Finish stays attached to the moving part. Vary paint, worn edges
+    # and rough cast-metal highlights without using world coordinates.
+    grain = nt.nodes.new("ShaderNodeTexNoise")
+    nt.links.new(tc.outputs["Object"], grain.inputs["Vector"])
+    grain.inputs["Scale"].default_value = 49
+    grain.inputs["Detail"].default_value = 5
+    wear = map_range(nt, grain.outputs["Fac"], .28, .70, .46, 1.62)
+    final_col = mix_color(nt, 1., final_col, (wear, wear, wear), blend="MULTIPLY")
+    final_col = mix_color(nt, mul(.24, polished), final_col, (.22,.19,.155))
     # Recorded wreck charring:
     char_val = nt.nodes.new("ShaderNodeValue")
     char_val.name = "CharAmount"
@@ -542,7 +552,7 @@ def build_armour_material(name: str, axis: bool, base_kind: str = "axis") -> tup
     bump.inputs["Strength"].default_value = 0.25
     bump.inputs["Distance"].default_value = 0.005
     h_in = add(add(mul(dust_r, 0.53), mul(paint_r, 0.31)), mul(fine_r, 0.16))
-    nt.links.new(h_in, bump.inputs["Height"])
+    nt.links.new(add(h_in, mul(grain.outputs["Fac"],.86)), bump.inputs["Height"])
 
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     nt.links.new(col_charred, bsdf.inputs["Base Color"])

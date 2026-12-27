@@ -153,7 +153,10 @@ class TwoPassController:
         for o in self.non_fx_objs:
             mats = self.fx_slot_mats[o.name] if enabled else self.orig_slots[o.name]
             for sl, m in zip(o.material_slots, mats):
-                sl.material = m
+                # Most foliage meshes are linked. Reassigning every instance
+                # tags the same mesh for a dependency graph update thousands of times.
+                if sl.material != m:
+                    sl.material = m
 
     def render_frame(self, frame: int, out_png: Path, work_dir: Path, bg_samples: int = 32,
                      fx_samples: int = 24, bg_adaptive: bool = True, bg_adaptive_threshold: float = 0.035,
@@ -195,7 +198,7 @@ class TwoPassController:
             sc.cycles.adaptive_threshold = float(bg_adaptive_threshold)
             sc.cycles.adaptive_min_samples = min(8, int(bg_samples))
         sc.cycles.samples = int(bg_samples)
-        sc.cycles.use_denoising = True
+        sc.cycles.use_denoising = prev_denoise
         sc.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         sc.cycles.denoising_prefilter = "FAST"
         sc.render.image_settings.file_format = "OPEN_EXR"

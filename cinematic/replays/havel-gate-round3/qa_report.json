@@ -6,20 +6,32 @@
     "engine_state_unchanged_by_viewing": true,
     "matrix_self_consistency_lt_1mm": true,
     "step_clock_from_review_clock_exact": true,
+    "film_length_matches_fps": true,
+    "frame_times_match_fps": true,
     "step_time_strictly_monotone_within_shots": true,
     "s4_discharge_on_exact_frame_step_time": true,
     "s5_impact_on_exact_frame_step_time": true,
     "panzer12_wreck_transition_at_impact": true,
     "dim_length_within_1pct_u1": true,
+    "gun_forward_within_2pct_u1": true,
     "dim_length_within_1pct_u12": true,
+    "gun_forward_within_2pct_u12": true,
     "dim_length_within_1pct_u5": true,
-    "sherman_gun_forward_within_2pct": true,
-    "m10_gun_forward_within_2pct": true,
-    "panzer4_gun_forward_discrepancy_recorded": true,
+    "gun_forward_within_2pct_u5": true,
     "bridge_clear_width_4_26m": true,
     "sherman_bridge_margin_over_0_6m_per_side": true,
+    "camera_above_water": true,
     "camera_ground_clearance_over_0_25m": true,
     "camera_never_inside_building_lot": true,
+    "s3_subject_framed": true,
+    "s3_subject_visible": true,
+    "s3_clear_of_tree_bounds": true,
+    "s4_subject_framed": true,
+    "s4_subject_visible": true,
+    "s5_subject_framed": true,
+    "s5_subject_visible": true,
+    "s6_subject_framed": true,
+    "s6_subject_visible": true,
     "s1_m10_road_speed_plausible": true,
     "s1_s2_s3_subject_visible_all_frames": true,
     "audio_stereo_48k_duration_24s": true,
@@ -44,11 +56,9 @@
       0,
       1
     ],
-    "baseline_findings": [
-      "Imported Panzer IV H gun-forward envelope measured from imported hull rear to muzzle along bore is 6.5296 m vs SCALE.md profile 7.02 m (delta -0.4904 m, -7.0%). Existing tests/smoke.py:124 checks procedural rig pivots and tests/smoke.py:142 compares tube local max z against muzzle local z (both children of recoilSlide), so it never checks imported rear-bumper-to-muzzle reach. Left unchanged in reconstruction; reported for Phase 3 fix."
-    ],
     "vehicle_dimensions": {
       "Sherman M4A3": {
+        "aligned_frame": 1,
         "hull_mesh_local_bbox_length_m": 6.274,
         "hull_mesh_local_bbox_width_m": 2.6671,
         "hull_mesh_local_bbox_height_m": 1.9363,
@@ -60,17 +70,19 @@
         "gun_forward_delta_m": -0.0
       },
       "Panzer IV H": {
+        "aligned_frame": 97,
         "hull_mesh_local_bbox_length_m": 5.92,
         "hull_mesh_local_bbox_width_m": 3.29,
         "hull_mesh_local_bbox_height_m": 3.0412,
         "measured_chassis_width_m": 3.29,
-        "measured_gun_forward_m": 6.5296,
+        "measured_gun_forward_m": 7.02,
         "profile_nominal_length_m": 5.92,
         "profile_nominal_width_m": 2.88,
         "profile_gun_forward_m": 7.02,
-        "gun_forward_delta_m": -0.4904
+        "gun_forward_delta_m": -0.0
       },
       "M10 Wolverine": {
+        "aligned_frame": 1,
         "hull_mesh_local_bbox_length_m": 5.97,
         "hull_mesh_local_bbox_width_m": 3.05,
         "hull_mesh_local_bbox_height_m": 2.0749,
@@ -88,12 +100,15 @@
       "deck_length_m_expected": 37.33
     },
     "camera_clearances": {
-      "min_above_soil_or_deck_m": 1.229,
+      "min_above_soil_or_deck_m": 1.227,
       "min_above_water_m": 1.583,
       "frames_inside_building_lot_volume": 0
     },
     "shot_subject_motion": {
       "S1": {
+        "in_frame_fraction_16_9": 1.0,
+        "unblocked_by_terrain_or_lots_fraction": 1.0,
+        "frames_crossing_foliage_bounds": 0,
         "unit": 5,
         "median_speed_m_s": 4.65,
         "max_speed_m_s": 4.998,
@@ -101,6 +116,9 @@
         "visible_fraction": 1.0
       },
       "S2": {
+        "in_frame_fraction_16_9": 1.0,
+        "unblocked_by_terrain_or_lots_fraction": 1.0,
+        "frames_crossing_foliage_bounds": 7,
         "unit": 0,
         "median_speed_m_s": 7.222,
         "max_speed_m_s": 9.9,
@@ -108,6 +126,9 @@
         "visible_fraction": 1.0
       },
       "S3": {
+        "in_frame_fraction_16_9": 1.0,
+        "unblocked_by_terrain_or_lots_fraction": 1.0,
+        "frames_crossing_foliage_bounds": 0,
         "unit": 1,
         "median_speed_m_s": 0.0,
         "max_speed_m_s": 0.0,
@@ -115,6 +136,9 @@
         "visible_fraction": 1.0
       },
       "S4": {
+        "in_frame_fraction_16_9": 1.0,
+        "unblocked_by_terrain_or_lots_fraction": 1.0,
+        "frames_crossing_foliage_bounds": 0,
         "unit": 1,
         "median_speed_m_s": 0.0,
         "max_speed_m_s": 0.0,
@@ -122,6 +146,9 @@
         "visible_fraction": 1.0
       },
       "S5": {
+        "in_frame_fraction_16_9": 1.0,
+        "unblocked_by_terrain_or_lots_fraction": 1.0,
+        "frames_crossing_foliage_bounds": 0,
         "unit": 12,
         "median_speed_m_s": 0.0,
         "max_speed_m_s": 0.0,
@@ -129,6 +156,9 @@
         "visible_fraction": 1.0
       },
       "S6": {
+        "in_frame_fraction_16_9": 1.0,
+        "unblocked_by_terrain_or_lots_fraction": 1.0,
+        "frames_crossing_foliage_bounds": 0,
         "unit": 5,
         "median_speed_m_s": 3.413,
         "max_speed_m_s": 3.521,
@@ -140,7 +170,8 @@
       "channels": 2,
       "sample_rate": 48000,
       "duration_s": 24.0,
-      "max_delay_formula_err_s": 1.5597667638478363e-05
+      "max_delay_formula_err_s": 1.2769679300306258e-05,
+      "peak": 0.8399658203125
     }
   }
 }

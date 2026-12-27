@@ -1,8 +1,8 @@
 """Virtual cinematographer for the offline Cycles reconstruction (pure Python/NumPy).
 
 Reads the authoritative replay package (positions, rig world matrices, ground
-height grid, building lots and vegetation instances) and produces six shots
-following the brief in spec section 19, adapted to the actual recorded events.
+height grid, building lots and vegetation instances) and directs the recorded shots.
+The benchmark uses an authored edit. Other battles use the game's public shot list.
 
 Guarantees:
 - Every shot's target positions and subject states come from the exported rig.
@@ -64,6 +64,34 @@ def lerp(a: np.ndarray, b: np.ndarray, t: np.ndarray) -> np.ndarray:
     return a[None, :] + (b - a)[None, :] * np.asarray(t)[:, None]
 
 
+def vegetation_bounds(pkg):
+    """Conservative world-space boxes for foliage, including batch transform."""
+    boxes = []
+    for group in pkg.manifest["instancedGroups"]:
+        if not any(part["info"].get("map") in {"bough.webp","needles.webp"} for part in group["parts"]):
+            continue
+        batch = np.reshape(group["batchMatrix"], (4,4)).T
+        poses = batch @ pkg.mesh_array(group["matrices"]).reshape(-1,4,4).transpose(0,2,1)
+        poses = poses[np.linalg.norm(poses[:,:3,0],axis=1) > 1e-5]
+        for bounds in group["bboxes"]:
+            lo, hi = np.array(bounds).reshape(2,3)
+            center = poses[:,:3,:3] @ ((lo+hi)*.5) + poses[:,:3,3]
+            half = np.abs(poses[:,:3,:3]) @ ((hi-lo)*.5)
+            low, high = pkg.three_scene_to_bl(center-half), pkg.three_scene_to_bl(center+half)
+            boxes.append(np.stack([np.minimum(low,high),np.maximum(low,high)],axis=1))
+    return np.concatenate(boxes) if boxes else np.empty((0,2,3))
+
+
+def obstructed(boxes, eye, focus):
+    # Intersect a finite segment, stopping just before the subject.
+    delta = focus-eye
+    inv = 1 / np.where(np.abs(delta) < 1e-9,1e-9,delta)
+    a,b = (boxes[:,0]-eye)*inv, (boxes[:,1]-eye)*inv
+    near = np.maximum(np.minimum(a,b).max(axis=1),0)
+    far = np.minimum(np.maximum(a,b).min(axis=1),.96)
+    return np.count_nonzero(near < far)
+
+
 class SceneContext:
     def __init__(self, pkg: ReplayPackage) -> None:
         self.pkg = pkg
@@ -71,6 +99,7 @@ class SceneContext:
         self.grid = GroundGrid(pkg)
         self.lots = [lot_bounds_bl(pkg, l) for l in pkg.manifest["lots"]]
         self.veg = building_tree_instances_bl(pkg)
+        self.obstacles = vegetation_bounds(pkg)
         self.n = pkg.manifest["nFrames"]
         self.film_t = np.arange(self.n, dtype=np.float64) / pkg.manifest["fps"]
         self.root_bl = {}
@@ -133,31 +162,42 @@ class SceneContext:
                 return True
         return False
 
-    def trunk_occlusion(self, eye: np.ndarray, target: np.ndarray, ignore_near_target: float = 5.0) -> float:
-        """Penalty for tree trunks sitting directly on the optical ray to subject centre."""
-        pen = 0.0
-        for tx, ty, tz, s in self.veg["trees"] + self.veg["shrubs"]:
-            radius = (0.45 if (tx, ty, tz, s) in [] else 0.55) * max(0.8, min(1.4, s)) + (0.9 if abs(s) > 0 and (tx, ty) else 0)
-            # Tree canopy height ~15-22 m: treat horizontal canopy disc between z and z+14 m.
-            seg = target - eye
-            seg_xy = seg[:2]
-            l2 = float(seg_xy @ seg_xy)
-            if l2 < 1e-6:
-                continue
-            t = float(((np.array([tx, ty]) - eye[:2]) @ seg_xy) / l2)
-            if t <= 0.03 or t >= 0.96:
-                continue
-            if t * np.sqrt(l2) < ignore_near_target:
-                continue
-            closest_xy = eye[:2] + seg_xy * t
-            dxy = math.hypot(closest_xy[0] - tx, closest_xy[1] - ty)
-            z_ray = eye[2] + seg[2] * t
-            # Canopy spans z+2 m to z+20 m; trunk radius 0.45 m, canopy radius ~4 m.
-            if dxy < 0.6 and z_ray > tz + 0.5 and z_ray < tz + 18.0:
-                pen += 30.0
-            elif dxy < 3.2 * max(0.7, s) and z_ray > tz + 2.0 and z_ray < tz + 17.0:
-                pen += 3.0
-        return pen
+    def tracking(self, uid, frames, distance, height, prefer=None):
+        """Select an angle for the entire take, sampling both sides of the hull."""
+        path = self.root_bl[uid][frames]
+        lift = 1.24 if self.pkg.units_by_id[uid]["method"] != "leg" else .88
+        target = path + [0.,0.,lift]
+        if prefer is None:
+            heading = hull_forward_bl(self.pkg,self.world,uid)[frames[len(frames)//2]]
+            prefer = norm2(heading + [-heading[1]*1.5, heading[0]*1.5])
+        best = None
+        for angle in np.arange(32)*math.tau/32:
+            d = np.array([math.cos(angle),math.sin(angle)])
+            side = np.array([-d[1], d[0], 0])
+            xy = path[:,:2]+d*distance
+            z = np.array([max(self.grid.travel_z(*p),self.grid.soil_z(*p),
+                              self.grid.water_surface_z()) for p in xy])
+            eye = np.column_stack([xy,z+height])
+            score = 1.0 - np.dot(prefer,d)
+            for j in np.linspace(0,len(frames)-1,5,dtype=int):
+                point = eye[j]
+                if self.inside_building(point): score+=200
+                if not self.building_clear_ray(point,target[j]): score+=100
+                score+=abs(self.clear_terrain_ray(point,target[j])[2]-point[2])*10
+                for offset in (-1.6,0.,1.6):
+                    score+=obstructed(self.obstacles,point,target[j]+side*offset)*5
+            if best is None or score<best[0]:
+                best = (score,eye)
+        eye = best[1]
+        eye[:,2] = smooth_box_series(eye[:,2:3],6)[:,0]
+        for j in range(len(frames)):
+            eye[j,2] = max(eye[j,2],self.grid.travel_z(*eye[j,:2])+.75)
+        return eye, target
+
+    def trunk_occlusion(self, eye, target, ignore_near_target=5.0):
+        seg = target-eye
+        end = target - seg*min(.5,ignore_near_target/max(np.linalg.norm(seg),.01))
+        return float(obstructed(self.obstacles,eye,end))
 
     def pick_azimuth(
         self,
@@ -269,14 +309,16 @@ def enforce_quat_continuity(qs: np.ndarray) -> np.ndarray:
 
 def build_cinematography(pkg: ReplayPackage, out_path: Path | None = None) -> dict:
     ctx = SceneContext(pkg)
-    fps = pkg.manifest["fps"]
-    n = ctx.n
     shots_out = []
-    eye_all = np.zeros((n, 3), dtype=np.float64)
-    quat_all = np.zeros((n, 4), dtype=np.float64)
-    lens_all = np.zeros(n, dtype=np.float64)
-    focus_all = np.zeros(n, dtype=np.float64)
-    fstop_all = np.zeros(n, dtype=np.float64)
+    if pkg.manifest["shots"][0]["style"] == "auto":
+        specs_by_num = {s["number"]:s for s in pkg.manifest["shots"]}
+        for num,spec in specs_by_num.items():
+            idx = ctx.in_shot_frames(spec)
+            uid = spec["subject_unit"]
+            wide = spec["description"] in ("establish","withdraw")
+            eye, target = ctx.tracking(uid,idx,36 if wide else 17,6 if wide else 2.2)
+            shots_out.append((num,idx,eye,target,40. if wide else 47.,6.3))
+        return write_cameras(ctx, shots_out, specs_by_num, out_path)
 
     # Key geography in Blender metres:
     bridge_xy = np.array([0.0, 0.0])  # originScene is West crossing.
@@ -475,201 +517,8 @@ def build_cinematography(pkg: ReplayPackage, out_path: Path | None = None) -> di
     sh_tur3 = ctx.turret_bl[1][idx3] + np.array([0.0, 0.0, 0.35])
     s3_ground = ctx.root_bl[1][idx3]
 
-    # Choose camera distance, eye height and azimuth using ray-sampled canopy occlusion
-    # against the exact placed instances (broadleaf 722, conifer 253, shrub 1251, ferns excluded).
-    def group_instances_bl(gi):
-        grp = ctx.pkg.manifest["instancedGroups"][gi]
-        cnt = int(grp["count"])
-        bm = np.asarray(grp["batchMatrix"], dtype=np.float64).reshape(4, 4).T
-        inst = ctx.pkg.mesh_array(grp["matrices"]).reshape(cnt, 16).reshape(cnt, 4, 4).transpose(0, 2, 1)
-        mw = bm[None, :, :] @ inst
-        keep = np.linalg.norm(mw[:, :3, 0], axis=1) > 1e-4
-        mw = mw[keep]
-        sc_local = np.linalg.norm(mw[:, :3, 0], axis=1)
-        s_m = sc_local / ctx.pkg.wm  # metres per local model unit
-        xyz_bl = np.array([ctx.pkg.three_scene_to_bl(mw[j, :3, 3]) for j in range(len(mw))])
-        return xyz_bl, s_m
-
-    tree_xyz, tree_sm = group_instances_bl(1)   # 722 willow broadleaf
-    con_xyz, con_sm = group_instances_bl(2)     # 253 conifers
-    shr_xyz, shr_sm = group_instances_bl(3)     # 1251 shrubs
-    # Combine tree + conifer lists (crown radii differ slightly; store radius & crown z-fractions per item)
-    tr_xyz = np.concatenate([tree_xyz, con_xyz], axis=0)
-    tr_sm = np.concatenate([tree_sm, con_sm], axis=0)
-    tr_crown_r = 0.45 * tr_sm
-    tr_cz0, tr_cz1 = 0.28 * tr_sm, 1.42 * tr_sm
-    tr_trunk_r = np.minimum(0.55, 0.035 * tr_sm)
-    tr_tz1 = 1.05 * tr_sm
-    shr_r = 0.25 * shr_sm
-    shr_z1 = 0.48 * shr_sm
-
-    def soil_z_vec(x, y):
-        wm, ox, oz = ctx.pkg.wm, ctx.pkg.origin[0], ctx.pkg.origin[2]
-        xs = x * wm + ox
-        zs = -y * wm + oz
-        g = ctx.grid
-        u = np.clip((xs - g.gx0) / (g.gx1 - g.gx0) * (g.n - 1), 0.0, g.n - 1.001)
-        v = np.clip((zs - g.gz0) / (g.gz1 - g.gz0) * (g.n - 1), 0.0, g.n - 1.001)
-        i = np.floor(u).astype(np.int64)
-        j = np.floor(v).astype(np.int64)
-        du, dv = u - i, v - j
-        arr = g.h_soil
-        return (
-            (1 - du) * (1 - dv) * arr[j, i]
-            + du * (1 - dv) * arr[j, i + 1]
-            + (1 - du) * dv * arr[j + 1, i]
-            + du * dv * arr[j + 1, i + 1]
-        ) * (1.0 / wm)  # scene units -> metres offset from origin y (h_soil is scene y; check offset below)
-
-    # Use exact GroundGrid.scene_z_to_bl convention on scalar grid values via vectorised equivalent:
-    oy_scene = ctx.pkg.origin[1]
-    def soil_z_batch(x, y):
-        u_y = soil_z_vec(x, y)  # (h_soil - 0)/wm ; adjust by -oy_scene/wm
-        return u_y - oy_scene / ctx.pkg.wm
-
-    # Screen-space frustum ray-grid occlusion model (fixes 5-ray point sampling blind spot
-    # where off-axis trunks/branches occupied half the frame while hull-centre rays stayed clear).
-    tr_crown_r = 0.50 * tr_sm
-    tr_cz0 = 0.20 * tr_sm
-    tr_cz1 = 1.45 * tr_sm
-    tr_trunk_r = np.minimum(0.65, 0.045 * tr_sm)
-    shr_r_use = 0.28 * shr_sm
-    shr_z_use = 0.52 * shr_sm
-
-    t_depths = np.concatenate([np.linspace(1.0, 25.0, 25), np.linspace(26.5, 235.0, 70)])
-    ndc_xs = np.linspace(-0.95, 0.95, 11)
-    ndc_ys = np.linspace(-0.85, 0.85, 9)
-    lens_s3 = 240.0
-    tan_x3 = 18.0 / lens_s3
-    tan_y3 = 10.125 / lens_s3  # 36mm sensor width, 16:9 -> vertical half-extent 10.125 mm
-
-    def frustum_occlusion(eye_c, aim_pt):
-        f_v = aim_pt - eye_c
-        dist_hull = float(np.linalg.norm(f_v))
-        f_v = f_v / dist_hull
-        r_v = np.cross(f_v, np.array([0.0, 0.0, 1.0]))
-        r_v = r_v / np.linalg.norm(r_v)
-        u_v = np.cross(r_v, f_v)
-        ndc_pts = [(x, y) for y in ndc_ys for x in ndc_xs]
-        n_rays = len(ndc_pts)
-        dirs = np.zeros((n_rays, 3), dtype=np.float64)
-        for i, (x, y) in enumerate(ndc_pts):
-            v = f_v + r_v * (x * tan_x3) + u_v * (y * tan_y3)
-            dirs[i] = v / np.linalg.norm(v)
-        n_t = len(t_depths)
-        occ_near = np.zeros(n_rays, dtype=np.float64)
-        occ_pre = np.zeros(n_rays, dtype=np.float64)
-        trunk_near = np.zeros(n_rays, dtype=np.float64)
-        # Process 6 rays per chunk to keep boolean intermediates < 10 MB:
-        chunk = 6
-        for r0 in range(0, n_rays, chunk):
-            r1 = min(n_rays, r0 + chunk)
-            d_sub = dirs[r0:r1]
-            # shape (nr, nt, 3)
-            ts = t_depths[None, :, None]
-            pts = eye_c[None, None, :] + d_sub[:, None, :] * ts
-            nr, nt = pts.shape[0], pts.shape[1]
-            pf = pts.reshape(-1, 3)
-            zg = soil_z_batch(pf[:, 0], pf[:, 1])
-            h_above = pf[:, 2] - zg
-            t_mat = np.tile(t_depths[None, :], (nr, 1)).reshape(-1)
-            dxy = np.sqrt((pf[:, None, 0] - tr_xyz[None, :, 0]) ** 2 + (pf[:, None, 1] - tr_xyz[None, :, 1]) ** 2)
-            in_crown = (dxy < tr_crown_r[None, :]) & (h_above[:, None] > tr_cz0[None, :]) & (h_above[:, None] < tr_cz1[None, :])
-            in_trunk = (dxy < tr_trunk_r[None, :]) & (h_above[:, None] >= -0.2) & (h_above[:, None] < tr_tz1[None, :])
-            crown = in_crown.any(axis=1)
-            trunk = in_trunk.any(axis=1)
-            # Terrain hits (hills/banks blocking sightline):
-            terr = (h_above < -0.15)
-            # Shrubs:
-            dxy_s = np.sqrt((pf[:, None, 0] - shr_xyz[None, :, 0]) ** 2 + (pf[:, None, 1] - shr_xyz[None, :, 1]) ** 2)
-            in_shrub = (dxy_s < shr_r_use[None, :]) & (h_above[:, None] > -0.2) & (h_above[:, None] < shr_z_use[None, :])
-            shrub = in_shrub.any(axis=1)
-            block_pre_target = crown | trunk | shrub | terr
-            near_m = (t_mat < 30.0).reshape(nr, n_t)
-            pre_m = (t_mat < (dist_hull - 4.0)).reshape(nr, n_t)
-            near_c = (crown | shrub | terr).reshape(nr, n_t)
-            pre_c = block_pre_target.reshape(nr, n_t)
-            trunk_n = (trunk.reshape(nr, n_t) & near_m).any(axis=1)
-            trunk_near[r0:r1] = trunk_n.astype(np.float64)
-            occ_near[r0:r1] = np.where(near_m, near_c.astype(np.float64), 0.0).sum(axis=1) / np.maximum(near_m.sum(axis=1), 1)
-            occ_pre[r0:r1] = np.where(pre_m, pre_c.astype(np.float64), 0.0).sum(axis=1) / np.maximum(pre_m.sum(axis=1), 1)
-        xs_arr = np.array([p[0] for p in ndc_pts])
-        ys_arr = np.array([p[1] for p in ndc_pts])
-        # Turret/hull centre in NDC for this eye:
-        b3 = cam_basis_look(eye_c, aim_pt)
-        mid_ii = idx3[len(idx3) // 2]
-        # Use mid hull point:
-        hp_mid = np.array([ctx.root_bl[1][mid_ii, 0], ctx.root_bl[1][mid_ii, 1], ctx.root_bl[1][mid_ii, 2] + 1.35])
-        xt_c, yt_c = project_ndc(hp_mid, eye_c, b3, lens_s3)
-        muz_mid = np.array([ctx.muzzle_bl[1][mid_ii, 0], ctx.muzzle_bl[1][mid_ii, 1], ctx.muzzle_bl[1][mid_ii, 2]])
-        xm_c, ym_c = project_ndc(muz_mid, eye_c, b3, lens_s3)
-        hull_box = (np.abs(xs_arr - xt_c) < 0.16) & (np.abs(ys_arr - yt_c) < 0.18)
-        lower_box = (np.abs(xs_arr - xt_c) < 0.18) & (ys_arr > yt_c - 0.20) & (ys_arr < yt_c - 0.06)
-        corner_box = (np.abs(xs_arr) > 0.50) | (np.abs(ys_arr) > 0.48)
-        hull_clear = float((occ_pre[hull_box] < 0.22).mean()) if np.any(hull_box) else 0.0
-        near_cover = float(occ_near.mean())
-        near_trunk_f = float(trunk_near.mean())
-        lower_cover = float(occ_pre[lower_box].mean()) if np.any(lower_box) else 0.0
-        corner_near = float(occ_near[corner_box].mean())
-        return hull_clear, near_cover, near_trunk_f, lower_cover, corner_near, xt_c, xm_c, yt_c
-
-    best_s3 = None
-    mid_sh = sh_tur3[len(idx3) // 2]
-    mid_target = np.array([mid_sh[0], mid_sh[1], ctx.grid.soil_z(mid_sh[0], mid_sh[1]) + 1.35])
-    for k in range(48):
-        ang = 2.0 * math.pi * k / 48.0
-        d = np.array([math.cos(ang), math.sin(ang)])
-        for dist_c in (195.0, 210.0, 225.0):
-            cx = mid_target[0] + d[0] * dist_c
-            cy = mid_target[1] + d[1] * dist_c
-            g_c = ctx.grid.soil_z(cx, cy)
-            if ctx.grid.water_surface_z() > g_c + 0.3:
-                continue
-            # Reject if any tree trunk base within 12 m of eye (near-lens trunk fills telephoto frame):
-            near_tree = int((np.hypot(tr_xyz[:, 0] - cx, tr_xyz[:, 1] - cy) < 12.0).sum())
-            if near_tree > 0:
-                continue
-            for h_eye in (3.0, 4.5, 6.5):
-                eye_c = np.array([cx, cy, g_c + h_eye])
-                if ctx.inside_building(eye_c, 3.0):
-                    continue
-                g_local = [ctx.grid.soil_z(cx + 4.0 * math.cos(a), cy + 4.0 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
-                rough_c = float(np.max(g_local) - np.min(g_local))
-                if rough_c > 2.5:
-                    continue
-                hull_clear, near_cover, near_trunk_f, lower_cover, corner_near, xt3, xm3, yt3 = frustum_occlusion(eye_c, mid_target)
-                sc = (
-                    (1.0 - hull_clear) * 600.0
-                    + near_cover * 260.0
-                    + near_trunk_f * 900.0
-                    + near_tree * 40.0
-                    + rough_c * 6.0
-                    + abs(dist_c - 210.0) * 0.1
-                    + abs(xt3) * 22.0
-                )
-                if abs(xm3) > 0.88 or abs(yt3) > 0.85:
-                    sc += 150.0
-                sc += max(0.0, 0.14 - abs(xm3 - xt3)) * 150.0
-                # Partial concealment desirable on lower hull (8-25% vegetation veil), with light corner foliage:
-                sc -= min(0.25, lower_cover) * 45.0
-                if lower_cover > 0.42:
-                    sc += (lower_cover - 0.42) * 120.0
-                sc -= min(0.22, corner_near) * 35.0
-                if best_s3 is None or sc < best_s3[0]:
-                    best_s3 = (sc, eye_c, dist_c, d, (round(hull_clear, 3), round(near_cover, 3), round(near_trunk_f, 3), round(lower_cover, 3), round(corner_near, 3), round(xt3, 3), round(xm3, 3)))
-    if best_s3 is None:
-        raise RuntimeError("S3 camera search found no candidate position")
-    _sc3, eye_s3_base, dist_s3, d_s3, s3_cover_stats = best_s3
-    eye_s3_base = eye_s3_base + np.array([0.0, 0.0, 0.8])  # lift sightline slightly above mid-ground hedge top while retaining partial concealment
-    print(f"[cinematographer] S3 chosen: dist={dist_s3:.1f}m h_eye_above_soil={eye_s3_base[2] - ctx.grid.soil_z(eye_s3_base[0], eye_s3_base[1]):.2f}m eye=({eye_s3_base[0]:.1f},{eye_s3_base[1]:.1f}) stats(hull_clear,near_cov,trunk_f,low_cov,corn_near,xt,xm)={s3_cover_stats}", flush=True)
-    # Subtle slow push / handheld drift on film time (restrained 1.2 m lateral over 4 s):
-    perp_s3 = np.array([-d_s3[1], d_s3[0], 0.0])
-    eye3 = eye_s3_base[None, :] + perp_s3[None, :] * ((t3 - 0.5) * 1.4)[:, None]
-    # Micro handheld:
-    eye3[:, 2] += 0.012 * np.sin(ctx.film_t[idx3] * 1.7 + 0.4)
-    targ3 = sh_tur3.copy()
-    targ3 = smooth_box_series(targ3, radius=5)
-    shots_out.append((3, idx3, eye3, targ3, 240.0, 5.6))
+    eye3,targ3 = ctx.tracking(1,idx3,48.,3.4,n_side)
+    shots_out.append((3, idx3, eye3, targ3, 110., 7.1))
 
     # ---------- SHOT 4: Sherman 1 fires (low three-quarter angle on gun side) ----------
     s4 = specs_by_num[4]
@@ -767,87 +616,24 @@ def build_cinematography(pkg: ReplayPackage, out_path: Path | None = None) -> di
     # ---------- SHOT 6: Wide engagement aftermath, infantry & vehicles on orders ----------
     s6 = specs_by_num[6]
     idx6 = ctx.in_shot_frames(s6)
-    t6 = (ctx.film_t[idx6] - s6["film_start"]) / (s6["film_end"] - s6["film_start"])
-    m10_6 = ctx.root_bl[5][idx6]
-    inf3_6 = ctx.root_bl[3][idx6]
-    p4_6 = ctx.root_bl[12][idx6]
-    sh_6 = ctx.root_bl[1][idx6]
-    # Weighted anchor: burning Panzer IV 12 (aftermath) + M10 & Rifle Platoon 3 (recorded advance):
-    anchor6 = 0.40 * p4_6 + 0.32 * m10_6 + 0.28 * inf3_6
-    best_s6 = None
-    lens6_mm = 28.0
-    for k in range(48):
-        ang = 2.0 * math.pi * k / 48.0
-        d = np.array([math.cos(ang), math.sin(ang)])
-        for dist_c in (135.0, 155.0, 180.0):
-            cx = anchor6[len(idx6) // 2, 0] + d[0] * dist_c
-            cy = anchor6[len(idx6) // 2, 1] + d[1] * dist_c
-            gz = ctx.grid.soil_z(cx, cy)
-            for h_up in (16.0, 24.0, 32.0):
-                eye = np.array([cx, cy, max(gz + h_up, ctx.grid.water_surface_z() + h_up * 0.7)])
-                if ctx.inside_building(eye, 3.0):
-                    continue
-                # Keep near-lens trees clear of camera and view cone to subjects:
-                near_t = sum(1 for (tx, ty, _tz, _s) in ctx.veg["trees"] if math.hypot(tx - cx, ty - cy) < 22.0)
-                if near_t > 2:
-                    continue
-                sc = near_t * 15.0
-                t_aim = anchor6[len(idx6) // 2] + np.array([0.0, 0.0, 4.0])
-                eye_cl = ctx.clear_terrain_ray(eye, t_aim, margin=0.8)
-                sc += (eye_cl[2] - eye[2]) * 4.0
-                # NDC framing across shot start/mid/end for wreck, M10 and infantry:
-                miss_pen = 0.0
-                for ii_local in (len(idx6) // 6, len(idx6) // 2, (5 * len(idx6)) // 6):
-                    subj_pts = (
-                        (p4_6[ii_local] + np.array([0.0, 0.0, 6.0]), 1.0),    # wreck + smoke column (weight 1)
-                        (m10_6[ii_local] + np.array([0.0, 0.0, 1.6]), 0.8),    # M10 advance (weight 0.8)
-                        (inf3_6[ii_local] + np.array([0.0, 0.0, 1.2]), 0.8),   # infantry advance (weight 0.8)
-                    )
-                    for sp_pt, w_p in subj_pts:
-                        v = sp_pt - eye_cl
-                        dist_p = float(np.linalg.norm(v))
-                        if dist_p < 1.0:
-                            miss_pen += 100.0
-                            continue
-                        # Recompute basis for eye_cl -> t_aim at this sample:
-                        b_v = cam_basis_look(eye_cl, t_aim)
-                        xn, yn = project_ndc(sp_pt, eye_cl, b_v, lens6_mm)
-                        if abs(xn) > 0.86 or abs(yn) > 0.80:
-                            miss_pen += 90.0 * w_p
-                        else:
-                            miss_pen += (abs(xn) * 8.0 + abs(yn) * 8.0) * w_p
-                        # Sightline clearance from vegetation trunks & terrain:
-                        if not ctx.building_clear_ray(eye_cl, sp_pt):
-                            miss_pen += 35.0 * w_p
-                        sc += ctx.trunk_occlusion(eye_cl, sp_pt, ignore_near_target=4.0) * 0.9 * w_p
-                        eye_s_cl = ctx.clear_terrain_ray(eye_cl, sp_pt, margin=0.5)
-                        sc += max(0.0, eye_s_cl[2] - eye_cl[2]) * 12.0
-                sc += miss_pen
-                # Gentle preference for south-west observer looking north-east across sector:
-                to_eye = norm2(np.array([cx - t_aim[0], cy - t_aim[1]]))
-                sc += 10.0 * (1.0 - float(np.dot(to_eye, np.array([-0.45, -0.89]))))
-                item = (sc, eye_cl, d)
-                if best_s6 is None or item[0] < best_s6[0]:
-                    best_s6 = item
-    if best_s6 is None:
-        raise RuntimeError("S6 camera search found no candidate")
-    _sc6, eye_s6_base, d_s6 = best_s6
-    perp6 = np.array([-d_s6[1], d_s6[0], 0.0])
-    eye6 = eye_s6_base[None, :] + perp6[None, :] * ((t6 - 0.5) * 4.0)[:, None]
-    for i in range(len(idx6)):
-        gz = ctx.grid.soil_z(eye6[i, 0], eye6[i, 1])
-        eye6[i, 2] = max(eye6[i, 2], gz + 12.0)
-    # Aim at weighted centroid of the three tracked elements so framing follows the advance:
-    targ6 = 0.40 * p4_6 + 0.32 * m10_6 + 0.28 * inf3_6
-    targ6 = targ6 + np.array([0.0, 0.0, 4.0])
-    targ6 = smooth_box_series(targ6, radius=8)
-    shots_out.append((6, idx6, eye6, targ6, lens6_mm, 8.0))
+    eye6,targ6 = ctx.tracking(5,idx6,33.,4.5)
+    shots_out.append((6, idx6, eye6, targ6, 43., 8.))
 
-    # Assemble per-frame tracks with restrained handheld/blast shake on film time.
+    axis = dict(sherman_pos_m=s_pos.tolist(),panzer_pos_m=p_pos.tolist(),
+                engagement_distance_m=axis_len,preferred_normal_xy=n_side.tolist(),cross_sign=cross_sign)
+    return write_cameras(ctx, shots_out, specs_by_num, out_path, axis)
+
+
+def write_cameras(ctx, shots_out, specs_by_num, out_path, axis=None):
+    pkg = ctx.pkg
     meta_shots = []
-    f_fire = float(s4.get("fire_film_time", 289.0 / 24.0))
-    f_imp = float(s5.get("impact_film_time", 369.0 / 24.0))
-    impact_cam_dist = float(np.linalg.norm(eye5[0] - p_pos))
+    fps = pkg.manifest["fps"]
+    n = ctx.n
+    eye_all = np.zeros((n, 3), dtype=np.float64)
+    quat_all = np.zeros((n, 4), dtype=np.float64)
+    lens_all = np.zeros(n, dtype=np.float64)
+    focus_all = np.zeros(n, dtype=np.float64)
+    fstop_all = np.zeros(n, dtype=np.float64)
 
     for num, idxs, eye, targ, lens, fstop in shots_out:
         fps_arr = ctx.film_t[idxs]
@@ -860,9 +646,9 @@ def build_cinematography(pkg: ReplayPackage, out_path: Path | None = None) -> di
             0.008 * np.sin(t * 1.63 + phase * 0.7),
         ])
         # Blast shockwave shake arrives at camera after d / 343 seconds (speed of sound).
-        if num in (4, 5):
-            ref_f = f_fire if num == 4 else f_imp
-            ref_p = ctx.muzzle_bl[1][idxs].mean(axis=0) if num == 4 else p_pos
+        if axis and num in (4, 5):
+            ref_f = specs_by_num[num]["fire_film_time" if num==4 else "impact_film_time"]
+            ref_p = ctx.muzzle_bl[1][idxs].mean(axis=0) if num == 4 else np.array(axis["panzer_pos_m"])
             age_sound = t - (ref_f + float(np.linalg.norm(eye[0] - ref_p)) / 343.0)
             active = age_sound >= 0
             shake_amp = np.where(active, 0.0035 * np.exp(-np.maximum(age_sound, 0.0) * 8.0), 0.0)
@@ -917,14 +703,7 @@ def build_cinematography(pkg: ReplayPackage, out_path: Path | None = None) -> di
         "lens_sensor_width_mm": 36.0,
         "shot_boundaries_frame": [[m["frame_start"], m["frame_end"]] for m in meta_shots],
         "shots": meta_shots,
-        "engagement_screen_axis": {
-            "sherman_pos_m": s_pos.tolist(),
-            "panzer_pos_m": p_pos.tolist(),
-            "engagement_distance_m": axis_len,
-            "preferred_normal_xy": n_side.tolist(),
-            "cross_sign": cross_sign,
-        },
-        "speed_of_sound_note": f"Shot 5 impact shockwave at camera placed {impact_cam_dist:.1f} m from Panzer IV 12 delayed by d/343 m/s.",
+        "engagement_screen_axis": axis,
     }
 
     if out_path is not None:
