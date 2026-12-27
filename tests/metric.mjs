@@ -171,3 +171,17 @@ test("pivot sweeps corners beyond the initial and final hulls",()=>{
   assert.ok(pivotHits(hull,Math.PI/2,post));
   assert.equal(pivotHits(hull,-Math.PI/2,post),false);
 });
+
+test("Observed contacts cannot be tracked across reports by private IDs",()=>{
+  const units=[{id:2,side:0},{id:87654,side:1}];
+  const clip={kind:"turn-review",initialUnits:units,finalUnits:units,events:[
+    {type:"move",unitId:87654,path:["0,0","1,0"],observed:true,post:{x:99,z:99}},
+    {type:"strike",unitId:87654,sourceVisible:true,from:"1,0",targetId:2,to:"0,0"},
+    {type:"strike",observerId:2,offmap:"he",to:"1,0"},
+    {type:"strike",observerId:87654,offmap:"he",to:"secret"},
+  ]};
+  const result=playerRecord(clip);
+  assert.equal(result.events.length,3);
+  assert.equal(result.events[2].offmap,"he");
+  assert.doesNotMatch(JSON.stringify(result),/87654|secret|99/);
+});

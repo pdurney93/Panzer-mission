@@ -1,5 +1,6 @@
 // A self-contained map recorder. Only allowlisted fields reach the document.
 // Neither the local 3D camera nor its private roster is needed for playback.
+import { distanceAt } from "./simulation/motion.js";
 import { playerRecord } from "./simulation/review.js";
 
 export function mapReview(clip,tiles,radius) {
@@ -23,10 +24,10 @@ small{color:#bfc7bc}#turn{margin-right:auto}
 <footer><button id=play>Play</button><input id=seek type=range min=0 value=0 step=.01 aria-label="Elapsed seconds">
 <output></output><select aria-label="Speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option></select></footer>
 <p><small>Player view · Positions between reports are approximate. Contacts disappear when observation ends.</small></p></main>
-<script>(${playMap.toString()})(${payload})</script>`;
+<script>(${playMap.toString()})(${payload},${distanceAt.toString()})</script>`;
 }
 
-function playMap({record,terrain,radius}) {
+function playMap({record,terrain,radius},positionAt) {
   const $=s=>document.querySelector(s), canvas=$("canvas"), ctx=canvas.getContext("2d");
   const play=$("#play"),seek=$("#seek"),clock=$("output");
   $("#turn").textContent="Turn "+record.round+"  /  Field record";
@@ -70,7 +71,7 @@ function playMap({record,terrain,radius}) {
       if(dt<0)continue;
       const actor=units.get(e.unitId);
       if(e.path?.length>1){
-        const f=Math.min(1,dt/(e.moveSeconds||5))*(e.path.length-1);
+        const f=positionAt(dt,e.moveSeconds||5,e.ramp)*(e.path.length-1);
         const i=Math.min(Math.floor(f),e.path.length-2);
         const a=i===0&&actor?actor.p:tile(e.path[i]);
         const b=tile(e.path[i+1],i===e.path.length-2?e.post:null);
@@ -82,9 +83,9 @@ function playMap({record,terrain,radius}) {
         const target=units.get(e.targetId);
         if(target&&dt>=(e.flight||0))target.strength-=e.casualties||0;
         if(dt>(e.flight||0)+.9)continue;
-        const p=tile(e.to);
-        ctx.strokeStyle="#ffe18b";ctx.lineWidth=4;ctx.beginPath();
-        if(e.from){ctx.moveTo(...tile(e.from));ctx.lineTo(...p)}
+        const p=tile(e.to,e.targetPost);
+        ctx.strokeStyle=e.offmap==="smoke"?"#dedfdd":"#ffe18b";ctx.lineWidth=4;ctx.beginPath();
+        if(e.from){ctx.moveTo(...tile(e.from,e.post));ctx.lineTo(...p)}
         if(dt>=(e.flight||0)){ctx.moveTo(p[0]+22,p[1]);ctx.arc(...p,22,0,2*Math.PI)}
         ctx.stroke();
       }

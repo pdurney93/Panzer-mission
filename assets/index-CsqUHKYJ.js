@@ -64868,7 +64868,8 @@ function o8(n, e) {
           type: "move",
           unitId: o.unitId,
           path: [...l], post:o.post,
-          ...(o.shift ? {shift:o.shift} : {}),
+          ...(o.shift ? {shift:o.shift,ramp:motion(Math.abs(o.shift),o.shift<0?2.2:3.5,1.6).ramp}
+            : o.moveSeconds ? {ramp:march(metricSpacing,e.find(u=>u.id===o.unitId)).ramp} : {}),
           ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds} : {}),
           ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
           ...(o.simTime !== void 0 ? { simTime: o.simTime } : {}),
@@ -64884,7 +64885,7 @@ function o8(n, e) {
             path: [...h], post:h.at(-1)===l.at(-1)?o.post:undefined,
             observed: !0,
             ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
-            ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds} : {}),
+            ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds*(h.length-1)/(l.length-1)} : {}),
             simTime: (o.simTime ?? 0) + d * (o.moveSeconds ?? Wu),
           });
         }
@@ -64911,12 +64912,11 @@ function GT(n, e) {
   const t = n.turnMode === "wego",
     i = t ? o8(n.events, n.initialUnits) : iA(n.events, n.initialUnits),
     r = (g, v) => g.find((b) => b.id === v)?.strength ?? 0;
-  let o = 0,
-    l = 0;
+  let l = 0;
   for (const g of n.initialUnits) {
     const v = r(n.finalUnits, g.id),
       b = Math.max(0, g.strength - v);
-    g.side === 0 ? (l += b) : (o += b);
+    if (g.side === 0) l += b;
   }
   const u = new Set(n.objectiveMeta.filter((g) => g.major).map((g) => g.id)),
     h = u.size,
@@ -64932,7 +64932,7 @@ function GT(n, e) {
     title: t
       ? `Turn ${n.round} WEGO battle replay`
       : `Turn ${n.round} field review`,
-    subtitle: `${o} enemy / ${l} own strength lost · ${p}/${h} major sectors held`,
+    subtitle: `${l} own strength lost · ${p}/${h} major sectors held`,
     attackerId: d?.unitId ?? n.initialUnits[0]?.id ?? 0,
     defenderId: d?.targetId ?? n.initialUnits[1]?.id ?? 0,
     createdAt: Date.now(),

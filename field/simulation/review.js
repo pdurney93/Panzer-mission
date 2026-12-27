@@ -17,13 +17,17 @@ export function playerRecord(clip) {
       case "move":
       case "retreat":
         if (source || (e.type === 'move' && e.observed === true))
-          events.push({...row, unitId:e.unitId, path:[...e.path],post:source?offset(e.post):undefined,moveSeconds:e.moveSeconds});
+          events.push({...row, ...(source?{unitId:e.unitId,post:offset(e.post)}:{}),
+            path:[...e.path],moveSeconds:e.moveSeconds, ramp:e.ramp});
         break;
       case "strike":
-        if (!source && !target) break;
+        const support = own.has(e.observerId) && ["smoke","he"].includes(e.offmap);
+        if (!source && !target && !support) break;
+        if (support) row.offmap=e.offmap;
         if (source || e.sourceVisible === true)
-          Object.assign(row, {unitId:e.unitId, from:e.from, flight:e.flight});
-        if (target) Object.assign(row, {targetId:e.targetId, casualties:e.casualties});
+          Object.assign(row, { ...(source ? {unitId:e.unitId,post:offset(e.post)} : {}),
+            from:e.from, flight:e.flight});
+        if (target) Object.assign(row, {targetId:e.targetId, targetPost:offset(e.targetPost), casualties:e.casualties});
         events.push({...row, to:e.to});
         break;
       case "capture":
