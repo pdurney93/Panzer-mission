@@ -149,3 +149,22 @@ python tools/cinematic/browser_movie.py --scenario elbe-crossing --turn 2 --styl
 ```
 
 The frame rate here is the encoded rate. A software renderer may take several seconds per image. For a matched comparison use the same arguments with `--quality high --style natural` and fresh work and output paths.
+
+### Record campaign orders
+
+From the source checkout, use the Standard campaign fixtures from
+`tests/campaign_play.py`. For example, to record the third Western Shield mission:
+
+```sh
+python tools/cinematic/browser_movie.py --campaign-orders --scenario spree-heights \
+  --turn 4 --start 30 --end 42 --width 1280 --height 720 --fps 24 \
+  --work captures/spree-heights --out captures/spree-heights.mp4
+```
+
+The recorder resolves the earlier missions first, checks victories, routes
+and turn numbers, saves the actual planning screen as `orders.png`, then
+samples the turn review at 1×. This uses High graphics and the same sight
+option as the fixtures (crew sight off). Add `--style acrylic` for the
+painted finish. The order history digest is part of the resume check.
+Fixture orders were selected by trying branches of offline saves. Footage
+from these runs demonstrates automated play, including carried units.

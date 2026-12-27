@@ -39,6 +39,25 @@ class FrameCache(unittest.TestCase):
             with self.assertRaises(ValueError):
                 movie.checkpoint(args)
 
+    def test_campaign_history(self):
+        folder=movie.REPO_ROOT/"tests"/"campaign_orders"
+        plan=movie.recorded_orders("spree-heights",2,folder)
+        self.assertEqual(plan["campaign"],"western-shield")
+        self.assertEqual([len(m["turns"]) for m in plan["missions"]],[12,12,2])
+        for name,turn in [("unknown",1),("spree-heights",0),("havel-gate",13)]:
+            with self.assertRaises(ValueError):
+                movie.recorded_orders(name,turn,folder)
+        with TemporaryDirectory() as tmp, patch.object(movie,"REPO_ROOT",Path(tmp)):
+            args=SimpleNamespace(work=Path(tmp)/"frames",resume=False,
+                scenario="spree-heights",turn=2,start=0,end=60,fps=24,width=1280,
+                height=720,quality="high",orders=plan)
+            movie.checkpoint(args)
+            args.resume=True
+            movie.checkpoint(args)
+            plan["missions"][0]["turns"].pop()
+            with self.assertRaises(ValueError):
+                movie.checkpoint(args)
+
     def test_partial_frames_are_rejected(self):
         with TemporaryDirectory() as tmp:
             path=Path(tmp)/"00004.jpg"
