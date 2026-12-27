@@ -1,27 +1,77 @@
 """Browser smoke checks. Run with Python Playwright and Chromium installed."""
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
+import mimetypes
+import os
 from pathlib import Path
 import shutil
-from threading import Thread
+from urllib.parse import unquote, urlsplit
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+ORIGIN = "http://ifc.local/"
 MISSIONS = (
     "havel-gate", "elbe-crossing", "spree-heights",
     "seelow-counterstroke", "spremberg-relief", "teltow-stand",
+    "wolfheze-landing", "arnhem-bridge", "oosterbeek-perimeter", "driel-linkup",
+    "omaha-draws", "carpiquet-airfield", "villers-bocage", "goodwood-bourguebus", "mont-ormel-pocket",
+    "arnhem-ss-counterstroke", "oosterbeek-reduction", "best-corridor",
 )
+MIME_TYPES = {
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".css": "text/css",
+    ".html": "text/html",
+    ".ttf": "font/ttf",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".png": "image/png",
+    ".webm": "video/webm",
+    ".bin": "application/octet-stream",
+    ".txt": "text/plain",
+    ".md": "text/plain",
+}
 
 
 class LocalHandler(SimpleHTTPRequestHandler):
+    """Kept for callers importing LocalHandler; new main() serves from disk without an HTTP server."""
+
     def log_message(self, *args):
         pass
 
 
+def chromium_args():
+    """ANGLE/EGL works on CPU-only Mesa hosts and hardware GPUs; override with IFC_CHROMIUM_ARGS if needed."""
+    override = os.environ.get("IFC_CHROMIUM_ARGS")
+    if override:
+        return override.split()
+    return ["--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"]
+
+
+def disk_origin(page, root=ROOT, origin=ORIGIN):
+    """Serve repo files from disk on one origin without a local HTTP server or route.fetch()."""
+    base = Path(root).resolve()
+    origin_base = origin.rstrip("/") + "/"
+
+    def serve(route):
+        url = route.request.url
+        if not url.startswith(origin_base):
+            route.abort()
+            return
+        rel = unquote(urlsplit(url).path).lstrip("/") or "index.html"
+        target = (base / rel).resolve()
+        if not str(target).startswith(str(base) + "/") or not target.is_file():
+            route.fulfill(status=404, body=b"not found", content_type="text/plain")
+            return
+        ctype = MIME_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        route.fulfill(status=200, body=target.read_bytes(), content_type=ctype)
+
+    page.route("**/*", serve)
+
+
 def manual_clock(route):
-    """Step the render loop explicitly so tests work on GPU-less machines."""
-    code = route.fetch().text()
+    """Step the render loop explicitly so tests work on GPU-less machines (reads bundle from local disk)."""
+    code = (ROOT / "assets/index-CsqUHKYJ.js").read_text(encoding="utf-8")
     assert code.count("this.loop.start(),") == 1
     code = code.replace("this.loop.start(),", "(window.game = this),")
     route.fulfill(status=200, body=code, content_type="text/javascript")
@@ -39,6 +89,7 @@ def exercise(page, url):
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     ev = page.evaluate
     ev("window.dbg = __IRON_DEBUG__; window.v = game.view")
+    ev("if (game.software) dbg.setQualityMode('high')")
 
     def check(expression):
         if not ev(expression):
@@ -97,6 +148,7 @@ def exercise(page, url):
     print("PASS ",bridge_count,"bridges, approach lanes and building plots",flush=True)
     ev("game.returnToTitle()")
     page.locator(".home nav button").filter(has_text="Single missions").click()
+    ev("game.selectSkirmishMission('wolfheze-landing')")
     page.locator('[data-testid="title-turn-sequential"]').click()
     page.locator('[data-testid="start-game"]').click()
     check("game.activeTurnMode==='sequential'")
@@ -235,19 +287,18 @@ def check_landscape(ev):
 
 
 def main():
-    handler = partial(LocalHandler, directory=str(ROOT))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=shutil.which("chromium"),
-            args=["--enable-unsafe-swiftshader"],
+            args=chromium_args(),
+            timeout=60000,
         )
         try:
             page = browser.new_page(viewport={"width": 1280, "height": 720})
-            exercise(page, f"http://127.0.0.1:{server.server_port}/")
+            disk_origin(page)
+            exercise(page, ORIGIN)
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == "__main__":
