@@ -22,3 +22,9 @@ Browser Desktop High, Havel Gate, standard difficulty, metric crew sight, turn t
 
 ![Before scout fittings](Scout-before.jpg)
 ![After scout fittings](Scout-after.jpg)
+
+## Elbe visual styles
+
+![Acrylic left, Natural right](Elbe-styles.jpg)
+
+Desktop High, 1280 × 720, metric crew sight, Elbe Crossing on Standard, second turn. Each pair uses the same camera and timestamp, changing only the finish shader. The left column uses Acrylic and the right column uses Natural. Rows are at 8, 16, 24 and 32 seconds. The sheet uses reduced copies of actual game output.

@@ -139,3 +139,13 @@ python tools/cinematic/check_download.py Havel-Gate.mp4
 ```
 
 This copies just the movie into an isolated temporary directory, plays it through a loopback HTTP server, seeks near the end and saves it using a direct download link. It checks the download URL and compares SHA-256 digests. This verifies the local file and browser workflow. It cannot verify an external hosting service or the eventual recipient's permissions.
+
+### Acrylic export
+
+Use the same real-time illustration shader as the desktop Visual style option. This activates High quality and checks that the shader ran. Natural is the default. The checkpoint prevents mixing the two styles.
+
+```sh
+python tools/cinematic/browser_movie.py --scenario elbe-crossing --turn 2 --style acrylic --width 1920 --height 1080 --fps 30 --start 0 --end 60 --work elbe-frames --out Elbe.mp4
+```
+
+The frame rate here is the encoded rate. A software renderer may take several seconds per image. For a matched comparison use the same arguments with `--quality high --style natural` and fresh work and output paths.

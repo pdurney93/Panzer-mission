@@ -29,6 +29,9 @@ def checkpoint(args):
                 fingerprint.update(file.relative_to(REPO_ROOT).as_posix().encode())
                 fingerprint.update(hashlib.sha256(file.read_bytes()).digest())
     spec={k:getattr(args,k) for k in ("scenario","turn","start","end","fps","width","height","quality")}
+    # Pre-style checkpoints always used the natural finish.
+    if getattr(args,"style","natural")!="natural":
+        spec["style"]=args.style
     spec["game"]=fingerprint.hexdigest()
     if args.resume:
         if not path.exists() or json.loads(path.read_text())!=spec:
@@ -53,11 +56,12 @@ def render(page, url, args):
     page.route("**/assets/index-*.js", manual_clock)
     page.goto(url + "?metricGeometry=1")
     page.wait_for_function("window.__IRON_DEBUG__!=null", timeout=240000)
-    duration = page.evaluate("""async ([scenario,turn,width,height,quality])=>{
+    duration = page.evaluate("""async ([scenario,turn,width,height,quality,style])=>{
       const dbg=__IRON_DEBUG__, v=game.view;
       game.crewSight=true;
       if(quality!=="auto")dbg.setQualityMode(quality);
       dbg.startMission(scenario,"standard");
+      v.acrylic=style==="acrylic";
       await Promise.all(v.battlefieldTextures.map(t=>t.userData.pending?.decode?.()));
       for(let i=0;i<turn;i++){
         dbg.autoPlotWegoPlayer();
@@ -67,7 +71,7 @@ def render(page, url, args):
       dbg.watchTurnReview();
       v.resize(width,height);
       return v.cinema.film.duration;
-    }""", [args.scenario,args.turn,args.width,args.height,args.quality])
+    }""", [args.scenario,args.turn,args.width,args.height,args.quality,args.style])
     if args.end > duration:
         raise ValueError(f"Review ends at {duration}")
     frames = round((args.end - args.start)*args.fps)
@@ -78,6 +82,8 @@ def render(page, url, args):
         data = page.evaluate("""t=>{
           game.view.updateCinema(t);
           game.view.render();
+          if(game.view.acrylic && !game.view.finish?.uniforms.acrylic.value)
+            throw Error("Acrylic finish unavailable on this device");
           return game.canvas.toDataURL("image/jpeg",.97).split(",")[1];
         }""", args.start+i/args.fps)
         part=path.with_suffix(".part")
@@ -110,10 +116,15 @@ def main():
     parser.add_argument("--width", type=int, default=960)
     parser.add_argument("--height", type=int, default=540)
     parser.add_argument("--quality", default="auto",choices=["low","high","auto"])
+    parser.add_argument("--style", default="natural", choices=["natural","acrylic"])
     parser.add_argument("--resume",action="store_true",help="Validate existing frames and fill gaps")
     parser.add_argument("--work", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
+    if args.style=="acrylic":
+        if args.quality=="low":
+            parser.error("Acrylic needs the desktop High renderer")
+        args.quality="high"
     if args.turn < 1 or not 0 <= args.start < args.end or (args.end-args.start)*args.fps < 1:
         parser.error("Choose a positive turn and a valid frame range")
     if args.width<=0 or args.height<=0 or args.width%2 or args.height%2:

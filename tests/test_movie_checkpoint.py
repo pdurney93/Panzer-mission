@@ -26,6 +26,11 @@ class FrameCache(unittest.TestCase):
                 movie.checkpoint(args)
             args.resume=True
             movie.checkpoint(args)
+            args.style="acrylic"
+            with self.assertRaises(ValueError):
+                movie.checkpoint(args)
+            args.style="natural"
+            movie.checkpoint(args)
             args.start=1
             with self.assertRaises(ValueError):
                 movie.checkpoint(args)
