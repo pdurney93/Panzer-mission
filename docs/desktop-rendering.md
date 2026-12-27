@@ -70,3 +70,13 @@ See the [Havel and Elbe stills](render-tests/README.md). On the software Vulkan 
 ## Visible tracks
 
 The converter writes a first-contact map for tyre and belt marks. It uses only consecutive samples of visible, moving vehicles and skips gaps, wrecks and jumps. The RG channels store the first sample number and B selects the amount of disturbance. Native ground and grass shaders read the same sample number when seeking in either direction. This is cosmetic soil shading with grass compression. It does not change the simulation heightfield. Reconvert older captures to enable it.
+
+### Verified still capture
+
+Use a fresh directory and a display with Vulkan. The watchdog records dimensions, requested indices, verified files and exit status in capture.json.
+
+```sh
+python tools/cinematic/capture_godot.py "$CACHE" cinematic/renders/verified 1 192 384 --size 960x540
+```
+
+Exit 0 means every PNG passed format, size, integrity and decode checks and the engine exited normally. Exit 3 means every image passed but the process did not exit within the grace period. Exit 2 indicates an incomplete capture, engine error or rendering timeout. Defaults allow 300 seconds between images and 30 seconds for shutdown. Use `--idle` and `--grace` for slower hardware. Only the child renderer is stopped on timeout. Review the images for scene correctness separately.

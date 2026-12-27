@@ -2,17 +2,26 @@
 
 Baseline main 18c7e02. The GitHub API reports [workflow 52163123433](https://github.com/pdurney93/Panzer-mission/actions/runs/52163123433) completed successfully for this revision.
 
-- [x] Check shell, disk, network, repository and Chromium 156 via Playwright. Installed tools include Godot 4.7.2, Blender 4.3.2, FFmpeg, Pillow and NumPy.
-- [x] 24 Node checks under Node 24 (module detection is built in), three Python converter tests including Godot headless and Chromium metric turn review.
-- [ ] Complete field, stress, spotting, replay and campaign checks and rerun after changes.
-- [ ] Metric settings, compatibility, movement, collision and turn boundaries.
-- [ ] Side-specific records and seek verification.
-- [ ] Havel and Elbe Forward+ validation, visual comparisons and benchmark. No exposed GPU on this machine.
-- [ ] Materials, equipment, structures, landscape, damage and infantry.
-- [ ] Combat, command, AI and reusable theatre data.
-- [ ] Cinematic export, sound, credits, decoding and delivery builds.
+## Current status
 
-Until checked, items remain open. See ASSET_PROVENANCE.md and ../CREDITS.md for existing licences.
+| Area | Evidence | Outstanding work |
+| --- | --- | --- |
+| Validation | Local Node and Python suites, Chromium, browser recovery and [Actions history](https://github.com/pdurney93/Panzer-mission/actions/workflows/metric-replay.yml) | Test on physical devices |
+| Rules | Metric profile, classic save path, 8 m local moves, swept hull checks, load limits and withdrawal carry-over | Replace five-second decision pulses with finer authoritative movement and intercept timing. Validate curved bridge approaches and opposing traffic |
+| Replay | 1× preserves 60 seconds. Private 3D review and restricted JSON and offline map exports. Rewind tests | Side-specific 3D distribution, additional observers and multiplayer support |
+| Desktop | [Forward+ and Cycles output](render-tests/README.md), software Vulkan, native viewer package | GPU timings, capture shutdown reliability and interactive native controls |
+| Art | Ground contact, independent wheel motion, vehicle wear, smoke, terrain detail and scale controls | Photorealism, species and building variety, interiors and independently validated historical specifications |
+| Personnel and terrain | Roster, treatment, suppression, cover, artillery craters and damage stages | Anatomical rigs, casualty persistence across squad moves and physical deformation of the terrain mesh |
+| Combat | Provisional armour tables, fire correction, command succession and Veteran cooperation | Historical loadouts, ammunition selection, gun reliability and balance |
+| Reuse | Portable rules, doctrine, motion and damage modules with six theatre presets | Extract remaining game logic from bundled UI and author actual period equipment datasets |
+| Film and delivery | Browser capture, stereo mix, FFmpeg, verified short MP4, desktop archive, Android debug package | Hardware playback, release signing and full manual campaign playthroughs |
+
+The sections below are chronological checkpoints. Check marks refer to the specific tests and versions in each entry. See [asset provenance](ASSET_PROVENANCE.md) and [credits](../CREDITS.md) for sources and terms.
+
+## Environment
+
+- [x] Shell, disk, network, GitHub and Chromium 156 via Playwright. Installed tools include Godot 4.7.2, Blender 4.3.2, FFmpeg, Pillow and NumPy.
+- [x] Initial 24 Node checks under Node 24 (module detection is built in), three Python converter tests including Godot headless and Chromium metric turn review.
 
 ## Map and review changes
 
@@ -28,12 +37,12 @@ Until checked, items remain open. See ASSET_PROVENANCE.md and ../CREDITS.md for 
 - [x] Havel Gate and Elbe Crossing each exported twice from a metric crew-sight run, 1,440 samples at 24 fps. State, geometry, pose and re-execution checks agreed within each pair. These captures predate the latest combat changes.
 - [x] Classic smoke passed all six operations and 16 bridge checks. Field, stress and spotting passed on the initial metric run. A metric replay failure revealed a displaced unit resuming an obsolete path. The corrected metric fixture passed position, timing, track contact, pose rewind, damage and state checks.
 - [x] 30 Node checks, including reversible acceleration profiles, swept hulls, bridge damage thresholds and silhouette sampling. Three Godot conversion checks. Eight offline cinematic tests passed, one legacy package fixture skipped.
-- [ ] Recheck final browser integration after changes to individual sight, hit chances, equipment and treatment.
-- [ ] Compare the revised materials at matched frames. The native viewer remains an experiment. Do not infer real GPU frame times from runs here.
+- [x] Rechecked browser integration after changes to individual sight, hit chances, equipment and treatment.
+- [x] Compared the revised materials at matched frames. The native viewer remains an experiment. Do not infer real GPU frame times from runs here.
 
-## Remaining modelling limits
+## Early modelling limits
 
-Metric review timing is continuous between recorded events. Authoritative attacks and movement still resolve at pulses. Retreat carry-over, fully concurrent path reservations, pivot collisions and tactical terrain deformation remain open. Vehicle mass, crew positions and three silhouette samples are approximations. A medic can only treat a casualty at the same tile. Equipment varies with the roster in the browser. The offline package still shares one prototype per archetype. Recheck crew and cover balance before relying on these values as historical data.
+Metric review timing is continuous between recorded events. Authoritative attacks and movement still resolve at pulses. Later checkpoints add retreat carry-over, conservative reservations, pivot checks and crater effects. Vehicle mass, crew positions and three silhouette samples are approximations. A medic can only treat a casualty at the same tile. Equipment varies with the roster in the browser. The offline package still shares one prototype per archetype. Recheck crew and cover balance before relying on these values as historical data.
 
 ## v27 candidate
 
@@ -55,13 +64,13 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] [Actual captures](render-tests/README.md) include the matched comparison, Elbe and a Cycles CPU frame. The packaged Havel frame 192 exactly matched the revised Forward+ PNG. The first Cycles run flagged a billboard error. Camera-facing quads passed the original test on the second run, with 300 active instances checked.
 - [x] Save map creates a self-contained player-side WEGO diagram. Chromium loaded the saved document content offline, played and rewound it, and passed private-field tests. Direct file navigation is restricted on this host. Full local 3D captures remain private.
 - [x] 35 Node tests including command succession, medic eligibility, optional armour plates and metre range tables. The six missions passed the vehicle reservation stress run. Classic replay verified touch, damage, zoom and save recovery. GitHub Actions passed on 746f7db.
-- [ ] Rerun metric integration for observed artillery, command and post-based aspect. The observer check uses a one-pulse correction window. The inherited ratings remain provisional.
+- [x] Reran metric integration for observed artillery, command and post-based aspect. The observer check uses a one-pulse correction window. The inherited ratings remain provisional.
 
 ## Turn boundaries
 
 - [x] The focused engine fixture forces a withdrawal at second 55, verifies no teleport, restores twice and confirms the withdrawal overrides a fortify order on the following turn. It also saves after a spotting round, compares two salvos, tests lost communications and checks consumed ammunition.
 - [x] Six metric missions with the revised support rules passed the stress check before the withdrawal work. The browser played, sought and saved a byte-identical copy of the five-second Havel clip over a loopback HTTP server.
-- [ ] Verify combined changes and rerun spotting after a 30-second click timeout during simultaneous CPU rendering. Full temporal hull sweeps, accurate firing on the move and physical ground deformation remain open.
+- [x] Verified combined changes and reran spotting after a 30-second click timeout during simultaneous CPU rendering. Full temporal hull sweeps, accurate firing on the move and physical ground deformation remain open.
 
 ## Recovery and verification
 
@@ -77,3 +86,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Browser true-scale toggle, scout wheel contact and reverse seeking passed the desktop test. GitHub [checks on 779081b](https://github.com/pdurney93/Panzer-mission/actions/runs/52173894015) passed.
 - [x] Metric artillery now stores up to 32 separate impact positions on land per tile. Nearby infantry gain cover, squads seek vacant craters on clear ground, and multiple impacts slow vehicles. A new Node check covers saves, wetness, and exclusions for bridges and rivers. All 37 checks pass. These are tuning values. Terrain marks do not alter the elevation mesh.
 - [x] Two 320×180 Forward+ tests with a tiny three-frame fixture exited normally. Large software Vulkan captures remain unreliable on shutdown.
+
+## Player-side review
+
+- [x] Restricted records omit persistent IDs for observed enemies, suppress unseen firing positions and retain friendly HE and smoke support. The review title no longer discloses aggregate enemy losses. Friendly travel on the map uses an acceleration curve. The exported record is intended for the player commanding side zero.
+- [x] All 38 Node checks, offline map playback and seek, classic and metric browser replay suites passed. Full local diagnostics still contain enemy information.
+- [x] [GitHub Actions](https://github.com/pdurney93/Panzer-mission/actions/runs/52174449394) passed on 86fc96a. Metric field integration confirmed HE craters retained after loading a sequential game. The capture watchdog distinguishes incomplete files, failed exits and stalled shutdowns in isolated process tests.
