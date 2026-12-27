@@ -22,6 +22,14 @@ if __name__ == "__main__":
         ev("""()=>{
           const engine=game.createEngineForMission(simAPI.as("havel-gate"),"standard");
           window.copy=()=>simAPI.Ir.fromSaved(structuredClone(engine.state));
+          const core=simAPI.ky(engine.state);
+          [core[1],core[2]]=[core[2],core[1]];
+          const swapped=game.createEngineForMission(simAPI.as("havel-gate"),"standard",core);
+          const infantry=swapped.getUnit(1), sherman=swapped.getUnit(2);
+          if(infantry.crew || infantry.magazine || !infantry.team ||
+             sherman.team || sherman.line || sherman.crew?.length!==5 ||
+             sherman.magazine?.ap+sherman.magazine?.he!==sherman.ammo)
+            throw Error("Deployment retained personnel from the previous platform");
         }""")
         ev("""()=>{
           const e=copy(),actor=e.getUnit(2),from=actor.q+","+actor.r;

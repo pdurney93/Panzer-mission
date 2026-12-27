@@ -20,7 +20,7 @@ def expose_engine(route):
       window.game={createEngineForMission:c8.prototype.createEngineForMission,
         turnMode:prefs.turnMode,combatModel:prefs.combatModel,crewSight:!!prefs.crewSight,
         fieldRules:prefs.fieldRules!==false};
-      window.simAPI={as,U2,Ir};
+      window.simAPI={as,U2,Ir,bs,ky,HT,ut};
     """
     route.fulfill(status=200, body=source, content_type="text/javascript")
 

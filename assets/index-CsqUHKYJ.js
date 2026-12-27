@@ -17545,6 +17545,11 @@ function E2(n, e, t, i, r, o, l) {
 }
 function wS(n, e) {
   const t = Vy[e] ?? Vy.sherman;
+  // Campaign cores may replace the scenario designer's default platform.
+  // Rebuild derived positions, people and ammunition for the incoming type.
+  if(n.archetype!==t.key) {
+    for (const field of ["crew","magazine","team","line","post"]) delete n[field];
+  }
   return (
     (n.archetype = t.key),
     (n.cls = t.cls),

@@ -131,3 +131,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] The natural Havel Gate full-minute export, from the earlier ecf41c8 game snapshot, passed 1,440 frames at 24 fps with stereo sound. Both the master and a smaller 720p version passed Chromium seek and download, and Film Lab import and byte-identical save checks.
 - [x] Film Lab now accepts local files above 128 MiB for playback and saving. Processing retains its size limit. OpenCV contrib 5.1.0.95 advertised the API but failed to load the bundled model. Capability detection now checks the model itself. Version 4.14.0.94 passed all six Film Lab tests. The browser consent test used a stand-in service without spending credits.
 - [x] [GitHub workflow 52178323571](https://github.com/pdurney93/Panzer-mission/actions/runs/52178323571) passed the native armour revision.
+
+## Campaign combat
+
+- [x] Western Shield completed on Standard with three actual Minor Victories. The order-only test executed all 37 turns through browser WEGO, checked paths, imported the next mission's core and verified campaign records after a reload. Candidate orders were selected offline by trying branches from saves. This is a regression test for attainable outcomes, not a blind player or a balance rating.
+- [x] Campaign deployment now clears incompatible crew, infantry lines, placement and ammunition when a core replaces a different platform. The boundary test swapped a Sherman and rifle squad and verified both rosters.
