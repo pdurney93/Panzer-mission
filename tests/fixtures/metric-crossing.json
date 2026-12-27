@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Havel Gate metric crossing experiment",
+  "area": 4000,
+  "bridge": {"id": "crossing", "x": 0, "z": 0, "yaw": 0, "length": 37.33, "width": 4.26, "deckY": 3, "undersideY": 2},
+  "vehicles": [{"id": "sherman", "width": 2.667, "length": 6.274}, {"id": "pershing", "width": 3.51, "length": 6.337}],
+  "events": [{"id": "move", "at": 5, "end": 20}, {"id": "shot", "at": 6}, {"id": "impact", "at": 6.35}]
+}

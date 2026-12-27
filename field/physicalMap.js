@@ -71,7 +71,9 @@ export class PhysicalMap {
     const [length, width, , deck] = profiles[u.archetype] ?? [
       4.5, 2.1, 4.5, 1.6,
     ];
-    const scale = worldMetre * this.ops.metres;
+    // Existing scenarios retain their original footprint. The experimental
+    // metric profile expresses vehicle dimensions directly in metres.
+    const scale = this.ops.rules.metricGeometry === 1 ? 1 : worldMetre * this.ops.metres;
     return {
       x,
       z,

@@ -56,6 +56,20 @@ def exercise(page, url):
       if(!target.suppression) throw Error("Hex boundary stopped blast");
     }""")
     print("PASS  Direct hit, collapse, wreck shielding and cross-hex blast",flush=True)
+    ev("""()=>{
+      const legacy=copy(), metric=copy();
+      metric.state.field.rules.metricGeometry=1;
+      metric.rebuildIndex();
+      const a=legacy.getUnit(1),b=metric.getUnit(1);
+      const old=legacy.ops.map.body(a), now=metric.ops.map.body(b);
+      if(Math.abs(now.halfLength*2-6.274)>.001 || old.halfLength<=now.halfLength)
+        throw Error('Metric vehicle footprint or legacy compatibility');
+      const restored=metric.constructor.fromSaved(structuredClone(metric.state));
+      if(restored.state.field.rules.metricGeometry!==1 ||
+         restored.ops.map.body(restored.getUnit(1)).halfLength!==now.halfLength)
+        throw Error('Metric profile lost on restore');
+    }""")
+    print("PASS  Metric hull dimensions and legacy save compatibility",flush=True)
     def click(key):
         xy = ev("key=>dbg.screenPosition(key)", key)
         page.mouse.click(xy["x"], xy["y"])
