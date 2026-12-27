@@ -1,0 +1,69 @@
+{
+  "baseBlobSha1": "193df99241f2e1eac1cfb543dab5d162d8e9dbd2",
+  "baseSizeBytes": 2187106,
+  "outputBlobSha1": "a64859995ed379a5e671fee058b670226accd7e1",
+  "outputSha256": "41c03b3480ce840af4873acb93472e8afef1a50885ee733e5995c14a65cb926c",
+  "outputSizeBytes": 2188675,
+  "replacements": [
+    {
+      "label": "bundle-import-campaigns1944",
+      "old": "import { displayBudget, outdoorLight, paintProbe } from \"../field/daylight.js\";\n",
+      "new": "import { displayBudget, outdoorLight, paintProbe } from \"../field/daylight.js\";\nimport { EXTRA_SCENARIOS_1944, EXTRA_CAMPAIGNS_1944 } from \"../field/campaigns1944/index.js\";\n"
+    },
+    {
+      "label": "ed-clearRoads",
+      "old": "  for (const [[d, m], [g, v]] of t.roads)\n    TD(i, r, { col: d, row: m }, { col: g, row: v });\n  for (const d of i) d.height = bS(d.type, d.bridge);",
+      "new": "  for (const [[d, m], [g, v]] of t.roads)\n    TD(i, r, { col: d, row: m }, { col: g, row: v });\n  if (t.clearRoads)\n    for (const [d, m] of t.clearRoads) {\n      const g = Ei(d, m), v = r.get(lt(g.q, g.r));\n      if (v && v.type !== \"river\") v.road = !1;\n    }\n  for (const d of i) d.height = bS(d.type, d.bridge);"
+    },
+    {
+      "label": "q1-spread",
+      "old": "  q1 = [KB, ZB, QB, JB, e8, t8],",
+      "new": "  q1 = [KB, ZB, QB, JB, e8, t8, ...EXTRA_SCENARIOS_1944.map(Ec)],"
+    },
+    {
+      "label": "vc-spread",
+      "old": "      missionIds: [\"seelow-counterstroke\", \"spremberg-relief\", \"teltow-stand\"],\n    },\n  ],",
+      "new": "      missionIds: [\"seelow-counterstroke\", \"spremberg-relief\", \"teltow-stand\"],\n    },\n    ...EXTRA_CAMPAIGNS_1944,\n  ],"
+    },
+    {
+      "label": "d8-labels",
+      "old": "  \"teltow-stand\": \"Teltow Canal\",\n};",
+      "new": "  \"teltow-stand\": \"Teltow Canal\",\n  \"wolfheze-landing\": \"Wolfheze\",\n  \"arnhem-bridge\": \"Arnhem Bridge\",\n  \"oosterbeek-perimeter\": \"Oosterbeek\",\n  \"driel-linkup\": \"Driel Link-up\",\n  \"omaha-draws\": \"Omaha Draws\",\n  \"carpiquet-airfield\": \"Carpiquet\",\n  \"villers-bocage\": \"Villers\",\n  \"goodwood-bourguebus\": \"Goodwood\",\n  \"mont-ormel-pocket\": \"Mont Ormel\",\n  \"arnhem-ss-counterstroke\": \"Arnhem SS\",\n  \"oosterbeek-reduction\": \"Reduce Pocket\",\n  \"best-corridor\": \"Best Canal\",\n};"
+    },
+    {
+      "label": "title-kicker",
+      "old": "\" Western Front · April 1945\",",
+      "new": "\" Western Front · June 1944 – April 1945\","
+    },
+    {
+      "label": "title-deck",
+      "old": "\"Six operations across two linked campaigns. Every survivor, route, and veteran carries forward.\"",
+      "new": "`${q1.length} operations across ${vc.length} linked campaigns — Normandy, Arnhem and 1945. Every survivor and veteran carries forward.`"
+    },
+    {
+      "label": "campaign-force-label",
+      "old": "children:\n                                                      re.faction === \"allies\"\n                                                        ? \"US task force\"\n                                                        : \"German korps\",",
+      "new": "children:\n                                                      re.forceLabel ??\n                                                      (re.faction === \"allies\"\n                                                        ? \"US task force\"\n                                                        : \"German korps\"),"
+    },
+    {
+      "label": "timeline-columns",
+      "old": "                                          className: \"mission-timeline\",\n                                          role: \"group\",",
+      "new": "                                          className: \"mission-timeline\",\n                                          style: {\n                                            gridTemplateColumns:\n                                              R.missionIds.length === 4\n                                                ? \"repeat(2, minmax(0, 1fr))\"\n                                                : \"repeat(3, minmax(0, 1fr))\",\n                                          },\n                                          role: \"group\","
+    },
+    {
+      "label": "skirmish-label",
+      "old": "\"Single mission · all six maps unlocked\"",
+      "new": "`Single mission · all ${q1.length} maps unlocked`"
+    },
+    {
+      "label": "task-force-count",
+      "old": "                            M.jsx(\"b\", { children: \"10\" }),\n                            M.jsx(\"span\", { children: \"Task force units\" }),",
+      "new": "                            M.jsx(\"b\", {\n                              children: String(\n                                W.mapSpec.units.filter((u) => u.side === 0).length,\n                              ).padStart(2, \"0\"),\n                            }),\n                            M.jsx(\"span\", { children: \"Task force units\" }),"
+    },
+    {
+      "label": "campaign-count",
+      "old": "                            M.jsx(\"b\", { children: \"02\" }),\n                            M.jsxs(\"span\", {\n                              children: [\"Campaigns · \", q1.length, \" maps\"],",
+      "new": "                            M.jsx(\"b\", {\n                              children: String(vc.length).padStart(2, \"0\"),\n                            }),\n                            M.jsxs(\"span\", {\n                              children: [\"Campaigns · \", q1.length, \" maps\"],"
+    }
+  ]
+}
