@@ -89,6 +89,16 @@ export function openOrders(g) {
       .map((m) => m.role + (m.status === "fit" ? "" : " (" + m.status + ")"));
     add("p", specialists.join(" · "));
   }
+  if (o.rules.metricGeometry && !t.bridge && g.isWegoInteractive()) {
+    add("strong", "Adjust position within sector");
+    const row = add("div", "");
+    for (const metres of [-8,8]) {
+      const back = u.method === "leg" ? "Back" : "Reverse";
+      button((metres<0 ? back : "Advance")+" 8 m", () => {
+        if (g.plotShift(u.id,metres).ok) close();
+      }, !o.shiftPost(u,metres,true) || e.wegoMoveBudget(u)<1, row);
+    }
+  }
   add("strong", "Off-map battery");
   add(
     "p",

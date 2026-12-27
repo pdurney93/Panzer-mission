@@ -85,9 +85,14 @@ def main():
         finally:
             browser.close()
             server.shutdown()
+    encode(args, frames)
+
+
+def encode(args, frames):
     subprocess.run(["ffmpeg","-v","error","-n","-framerate",str(args.fps),
         "-i",str(args.work/"%05d.jpg"),"-ss",str(args.start),"-f","f32le","-ar","24000",
         "-ac","1","-i",str(args.work/"review.f32"),"-t",str(frames/args.fps),
+        "-vf","scale=in_range=full:out_range=tv,format=yuv420p","-color_range","tv",
         "-c:v","libx264","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",
         "-c:a","aac","-ac","2","-ar","48000","-metadata",
         "comment=Adapted armour by Joanthan To (Toshueyi), CC BY 4.0. https://github.com/pdurney93/Panzer-mission/blob/main/CREDITS.md",

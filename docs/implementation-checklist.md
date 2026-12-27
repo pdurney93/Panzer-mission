@@ -34,3 +34,11 @@ Until checked, items remain open. See ASSET_PROVENANCE.md and ../CREDITS.md for 
 ## Remaining modelling limits
 
 Metric review timing is continuous between recorded events. Authoritative attacks and movement still resolve at pulses. Retreat carry-over, fully concurrent path reservations, pivot collisions and tactical terrain deformation remain open. Vehicle mass, crew positions and three silhouette samples are approximations. A medic can only treat a casualty at the same tile. Equipment varies with the roster in the browser. The offline package still shares one prototype per archetype. Recheck crew and cover balance before relying on these values as historical data.
+
+## v27 candidate
+
+- [x] A local advance or reverse keeps the original hex and facing. The browser test chose a Sherman, saved the order, resumed it, moved 8 m, checked negative belt travel and repeated the mid-move pose after seeking.
+- [x] The revised metric stress run replayed all six missions from saves on every round. Western Shield operations ended in victory, defeat and victory. Iron Ring ended in defeat, defeat and victory. These are automated scenarios, not a player balance study.
+- [x] Classic and metric smoke each reached all six maps and 16 bridges. The GitHub replay workflow succeeded on fbb0e45.
+- [x] The v27 Android debug APK passed signature and alignment verification with API 35. Its local development signing key differs from other installations. Keep previous saves backed up before changing installations.
+- [x] The browser movie passed a complete FFmpeg decode and probe of 120 frames, 24 fps, 960×540, H.264 yuv420p and 48 kHz stereo AAC. An earlier full-range JPEG conversion failed the pixel format check. The corrected encoder converts to TV range before encoding.

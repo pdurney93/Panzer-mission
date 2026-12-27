@@ -1,8 +1,16 @@
-# Iron Front Command · v26
+# Iron Front Command · v27
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Metric operations in v27
+
+New installations use 4,000 m² hexes and a 60-second WEGO review. Use **Pause → Preferences → Map scale** to return to Classic. Existing classic campaigns keep their original selection unless you change it. Each profile has its own saves. Save before switching.
+
+In a metric WEGO battle, open **Fire support** to see the field orders panel. Use **Advance 8 m** or **Reverse 8 m** to adjust your position without leaving the sector. The move replaces any earlier order for that unit. Bridges and obstructions can prevent a local move. Replay speed is independent of simulation time.
+
+The [implementation log](docs/implementation-checklist.md) tracks limitations and validation. The [native viewer](docs/desktop-rendering.md) remains experimental. See [offline rendering](docs/CINEMATIC_OFFLINE.md) for the browser MP4 and Blender commands.
 
 ## Desktop rendering and physics in v26
 
@@ -11,7 +19,7 @@ Open **Pause → Preferences → Graphics quality**. Hardware-accelerated deskto
 - Clear skies and reflected light use the same cloud panorama. Ground cameras use distance haze, contact shadows and selective focus. Nearby grass bends toward the blade tips and conifers have additional branches. These changes follow the camera on every map.
 - Desktop High uses a 3072-pixel shadow map and requests 4× multisampling up to 2.4 million rendered pixels. Above that it uses the image filter alone. High-DPI scaling is capped at 2× and approximately 8.3 million pixels unless the window itself is larger. Mobile High uses smaller buffers and the original sky.
 - With **Field rules**, check the attack forecast for distance, flight time or a warning about visible obstructions. Direct fire can hit slopes, standing buildings, angled vehicles, friendly troops and wrecks. Destroying a building lowers the obstruction. Shells follow the recorded arc to the point of contact in review. A blast can reach across a hex boundary and intervening cover reduces its effect. Wet climbs cost wheels more, and steep grades can stop movement.
-- The game uses compressed terrain, approximate collision shapes and preset weapon speeds. It still resolves armour and casualties with game rules. Visual settings have no effect on the simulation. Older field-rule saves use the updated physics for future turns.
+- Classic mode uses compressed terrain, approximate collision shapes and preset weapon speeds. It still resolves armour and casualties with game rules. Visual settings have no effect on the simulation. Older field-rule saves use the updated physics for future turns.
 - Run `node --test tests/desktop.mjs tests/simulation.mjs` to check rendering budgets and the reusable simulation. Run `python3 tests/desktop.py` with Chromium and Playwright to check the style switch, shell timing and rewind. See [credits](CREDITS.md) for the bundled sky and spatial index.
 
 ## Field rules in v25
@@ -44,7 +52,7 @@ With Field rules disabled these effects are visual. The map keeps recent WEGO tr
 
 The Sherman, Panzer IV, Panther and Pershing keep their imported hulls, turrets, guns and wheels across zoom levels. The planning map still enlarges units for readability. Detailed gun crews stay visible during play. Showing the full vehicles on wide maps may cost more GPU time.
 
-At 1× the review measures movement along each path. A 35 m crossing takes about 5.4 seconds for a tank, 3.9 for a scout car or 10 for infantry. Simultaneous moves share the slowest timing. Reviews can be longer or shorter than the simulated minute. Camera cuts, tactical view, event sounds and MP4 capture follow the same clock.
+In Classic mode at 1× the review measures movement along each path. A 35 m crossing takes about 5.4 seconds for a tank, 3.9 for a scout car or 10 for infantry. Simultaneous moves share the slowest timing. Reviews can be longer or shorter than the simulated minute. Camera cuts, tactical view, event sounds and MP4 capture follow the same clock.
 
 ## Crew spotting and cinematic tests in v21
 
@@ -158,7 +166,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v26.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v27.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -198,7 +206,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v26.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v27.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

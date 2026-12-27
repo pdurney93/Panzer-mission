@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'desktop/**'
+      - 'field/**'
+      - 'assets/index-*.js'
+      - 'tests/metric*'
       - 'tools/cinematic/export_godot.py'
       - 'tests/test_godot_export.py'
       - '.github/workflows/metric-replay.yml'
@@ -40,3 +43,4 @@ jobs:
           source .venv/bin/activate
           playwright install chromium
           python tests/metric_review.py
+          python tests/metric_orders.py

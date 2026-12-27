@@ -19736,6 +19736,12 @@ class Ir {
         m = this.wegoMoveBudget(d);
       if (m <= 0) continue;
       const g = lt(d.q, d.r);
+      if (p.shift != null) {
+        if (p.destination===g && this.ops?.shiftPost(d,p.shift,true))
+          o.set(d.id,{unit:d,path:[g,g],index:1,carry:0,perPulse:1,reactionShots:0,
+            shift:p.shift, seconds:motion(8,p.shift<0 ? 2.2 : 3.5,1.6).duration});
+        continue;
+      }
       let v =
         p.path && p.path.length >= 2 && p.path[0] === g
           ? [...p.path]
@@ -19860,7 +19866,7 @@ class Ir {
               U.halted = !0;
               continue;
             }
-            if (this.inEnemyZoc(O, O.q, O.r)) {
+            if (!U.shift && this.inEnemyZoc(O, O.q, O.r)) {
               U.halted = !0;
               continue;
             }
@@ -19887,8 +19893,8 @@ class Ir {
               U.halted = !0;
               continue;
             }
-            const L = this.movementCost(O, P);
-            if (metricMap && d - (U.readyAt ?? 0) < march(metricSpacing * 1.3,O).duration) continue;
+            const L = U.shift ? 1 : this.movementCost(O, P);
+            if (metricMap && d - (U.readyAt ?? 0) < (U.seconds ?? march(metricSpacing * 1.3,O).duration)) continue;
             U.carry + 1e-6 < L ||
               A.push({ plan: U, fromKey: lt(O.q, O.r), tile: P, cost: L });
           }
@@ -19921,6 +19927,8 @@ class Ir {
               continue;
             }
             if (metricMap && (U.path[U.index-1] !== lt(P.q,P.r) || R >= 20)) continue;
+            const local = U.shift && this.ops.shiftPost(P,U.shift);
+            if (U.shift && !local) continue;
             if (this.ops && !this.ops.clearRoute(P,this.ops.tile(P),O,true)) continue;
             const W = lt(P.q, P.r);
             if (
@@ -19928,10 +19936,10 @@ class Ir {
               D.set(L, P.id),
               (P.q = O.q),
               (P.r = O.r),
-              (P.facing = tp({ q: Tg(W).q, r: Tg(W).r }, { q: O.q, r: O.r })),
+              (P.facing = local ? P.facing : tp({ q: Tg(W).q, r: Tg(W).r }, { q: O.q, r: O.r })),
               (P.movementLeft = Math.max(0, P.movementLeft - R)),
               (P.movedThisTurn = !0),
-              (P.entrenchment = Ot[O.type].baseEntrenchment), this.ops?.enter(P,O),
+              (P.entrenchment = Ot[O.type].baseEntrenchment), this.ops?.enter(P,O), local && (P.post=local),
               (U.readyAt = d),
               (U.carry = Math.max(0, U.carry - R)),
               (U.index += 1),
@@ -20004,7 +20012,8 @@ class Ir {
             path: T, post:A?.unit.post,
             ...(A?.unit.side === 1 ? { observedSegments: U } : {}),
             pulse: p,
-            ...(metricMap ? {moveSeconds:march(metricSpacing,A?.unit).duration,
+            ...(A?.shift ? {shift:A.shift,moveSeconds:A.seconds,simTime:d-A.seconds}
+              : metricMap ? {moveSeconds:march(metricSpacing,A?.unit).duration,
               simTime:d-march(metricSpacing,A?.unit).duration} : {simTime:d}),
           });
         }
@@ -50932,7 +50941,7 @@ class k1 {
       t.map((l) => [
         l.unitId,
         l.kind,
-        l.destination,
+        l.destination, l.shift,
         l.targetId,
         e.getUnit(l.unitId)?.q,
         e.getUnit(l.unitId)?.r,
@@ -51014,6 +51023,12 @@ class k1 {
             if (!S) continue;
             const E = Wt(S.q, S.r);
             _.push(new B(E.x, S.height + 0.24, E.z));
+          }
+          if (l.shift && _.length===2) {
+            const post=e.ops?.shiftPost(u,l.shift,true);
+            if (!post) continue;
+            atPost(_[0],u.post);
+            atPost(_[1],post);
           }
           if (_.length >= 2) {
             const w = new hE(_, !1, "centripetal"),
@@ -52760,8 +52775,8 @@ class k1 {
             h.type === "retreat"
               ? Math.min(0.75, Math.max(0.45, p.duration))
               : p.duration;
-        const {duration, ramp} = metricMap
-          ? march(d.total/worldMetre,e.initialUnits.find(u=>u.id===h.unitId)) : {duration:b};
+        const {duration, ramp} = h.shift ? motion(Math.abs(h.shift),h.shift<0 ? 2.2 : 3.5,1.6)
+          : metricMap ? march(d.total/worldMetre,e.initialUnits.find(u=>u.id===h.unitId)) : {duration:b};
         posts.set(h.unitId,h.post);
         l.push({
           kind: h.type,
@@ -53554,6 +53569,11 @@ class k1 {
             Math.min(1, (e - v.start) / Math.max(0.001, v.duration)),
           ),
           _ = my(v.path, v.lengths, v.total, v.ramp ? distanceAt(e-v.start,v.duration,v.ramp) : b, p);
+        if (v.event?.shift < 0) {
+          _.yaw += Math.PI;
+          _.pitch *= -1;
+          _.distance *= -1;
+        }
         if ((v.total > 0.05 && (d = _.yaw), (m += _.distance), b < 1)) {
           const w = ss(0, 0.07, b) * (1 - ss(0.93, 1, b));
           g = { pitch: _.pitch, speedEnv: w, distance: _.distance };
@@ -64794,6 +64814,7 @@ function o8(n, e) {
           type: "move",
           unitId: o.unitId,
           path: [...l], post:o.post,
+          ...(o.shift ? {shift:o.shift} : {}),
           ...(o.moveSeconds != null ? {moveSeconds:o.moveSeconds} : {}),
           ...(o.pulse !== void 0 ? { pulse: o.pulse } : {}),
           ...(o.simTime !== void 0 ? { simTime: o.simTime } : {}),
@@ -65892,7 +65913,18 @@ class c8 {
     const t = e ? this.engine.getTile(e) : void 0;
     return t ? `${String.fromCharCode(65 + (t.col % 26))}${t.row + 1}` : "?";
   }
+  plotShift(id,metres) {
+    const u=this.engine.getUnit(id);
+    if (!this.isWegoInteractive() || !u || u.side!==0 || this.engine.wegoMoveBudget(u)<1 ||
+        !this.engine.ops?.shiftPost(u,metres,true)) return {ok:false};
+    const tile=lt(u.q,u.r);
+    this.wegoOrders.set(id,{kind:"move",unitId:id,destination:tile,path:[tile,tile],shift:metres});
+    this.lockedTargetId=null;
+    this.refreshView();
+    return {ok:true};
+  }
   describeWegoOrder(e) {
+    if (e.shift) return e.shift<0 ? "Back 8 m" : "Advance 8 m";
     if (e.kind === "move") {
       const t =
         e.targetId !== void 0 ? this.engine.getUnit(e.targetId) : void 0;

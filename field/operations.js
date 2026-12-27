@@ -105,6 +105,25 @@ export class Operations {
   limit(t) {
     return protection(t, this.api.base[t.type].maxEntrenchment);
   }
+  // A short local order uses the actual post and keeps the hull facing.
+  shiftPost(u, metres, planning=false) {
+    if (!this.rules.metricGeometry || !u?.post || ![-8,8].includes(metres) ||
+        u.strength<=0 || u.immobilized || this.tile(u)?.bridge) return null;
+    const yaw=this.api.yaw(u), a=this.map.point(u,u.post,0);
+    const post={tile:key(u), x:u.post.x+Math.sin(yaw)*metres/this.metres,
+      z:u.post.z+Math.cos(yaw)*metres/this.metres};
+    const b=this.map.point(u,post,0);
+    if (Math.hypot(post.x,post.z)*this.metres>27 || Math.abs(b.y-a.y)>2.5) return null;
+    const [length,width]=u.method==="leg" ? [2,4] : profiles[u.archetype] ?? [4.5,2.1];
+    const obstacles=this.map.buildings.between(a,b,5).filter(w=>!(w.tile?.damage>=3));
+    for (const v of this.e.state.units) {
+      if (v.id===u.id || !v.post || (v.strength<=0 && (v.method==="leg" || !this.tile(v)?.wrecks))) continue;
+      if (planning && v.side!==u.side && !this.e.canSideSeeUnit(u.side,v)) continue;
+      const body=this.map.body(v);
+      obstacles.push(body.radius ? {...body,halfWidth:body.radius,halfLength:body.radius} : body);
+    }
+    return obstacles.some(w=>sweptHull(a,b,width,length,w)) ? null : post;
+  }
   supports(u, t) {
     if (!t.bridge || !this.rules.metricGeometry || u.method === "leg") return true;
     if (u.amphibious && t.damage >= 4) return true;
