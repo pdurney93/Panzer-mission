@@ -107,3 +107,13 @@ These are package tests, including the WAV, distinct from the five-second movie 
 The 24 fps default Havel run reproduced state SHA-256 `8cc0f60c300f6eb5ba623e0d780ae9156d344aa54bf3c43e728b8e853e2a2337`. The Elbe crew-spotting run captured 12 observation snapshots. Both tests had matching pairs of independent runs. To exercise the destructive state mutation test in memory, run `IFC_REPLAY=cinematic/replays/havel-gate-round3 python3 tests/test_cinematic.py` after building the package. It checks that a one-frame-early wreck and a missing movie both fail verification.
 
 The five-second preview used the firing and impact cameras from the original 24 fps package. Their positions, orientations, focus, aperture, lens, step times and animation tracks matched the updated package throughout frames 277–396. The meadow distribution also depends on other shots, so regenerating from v21 can change the surroundings. The updated M10 was tested separately. Two repeated renders from the same scene on the same CPU differed by one level in 16 pixels on frame 290 and 28 on frame 291, each out of 230,400 pixels. This is a test of two frames only.
+
+## Browser MP4 excerpt
+
+For the player camera and live effects, the browser exporter renders a fixed-clock excerpt of a metric crew-sight review, checks the battle state afterwards and muxes the matching section of the in-game audio. Choose a new work directory and movie filename. The output retains the rendered view and omits the interface. This path needs Chromium, Python Playwright, NumPy, FFmpeg and ffprobe.
+
+```sh
+EGL_PLATFORM=surfaceless python tools/cinematic/browser_movie.py \
+  --scenario havel-gate --turn 2 --start 18 --end 23 --fps 24 \
+  --work cinematic/renders/havel-web --out cinematic/renders/havel-web.mp4
+```

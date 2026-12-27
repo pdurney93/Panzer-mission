@@ -21,7 +21,7 @@ class Capture:
         self.B4 = R.T.copy()
         self.unit_pivot_flat = {(7, 0): 0}
         self.tracks = {"visible": np.array([[1], [0], [1]]),
-                       "wreck": np.array([[0], [0], [1]]),
+                       "wreck": np.array([[0], [1], [1]]),
                        "step_time": np.array([0., .04, .08]), "unit_ids": np.array([7])}
         md = {"pos": np.array([[0., 0., 0.], [1., 0., 0.], [0., 0., 1.]]),
               "idx": np.array([0, 2, 1]), "uv": np.zeros((3, 2)), "nor": None}
@@ -89,7 +89,8 @@ class TestReplay(unittest.TestCase):
             np.testing.assert_array_equal(read(data["meshes"][0]["idx"], "<i4"), [1, 2, 0])
             part = data["moving"][0]
             np.testing.assert_array_equal(read(part["visible"], "u1"), [1, 0, 1])
-            np.testing.assert_array_equal(read(part["poses"]).reshape(3, 12)[:, 9], [0, 1, 2])
+            np.testing.assert_array_equal(read(part["poses"]).reshape(3, 12)[:, 9], [0, 0, 2])
+            np.testing.assert_array_equal(read(part["wreck"], "u1"), [0, 0, 1])
             if shutil.which("godot"):
                 check = subprocess.run(["godot", "--headless", "--path", str(ROOT / "desktop"),
                     "--quit-after", "12", "--", str(cache), "--benchmark"],

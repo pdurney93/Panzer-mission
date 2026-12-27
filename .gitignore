@@ -22,3 +22,5 @@ cinematic/renders/
 /cinematic/replays/*/simulation_record.json
 /cinematic/replays/*/*.wav
 /cinematic/replays/*-cache/
+/cinematic/replays/*/cinematography.json
+/cinematic/replays/*/*.audio_report.json

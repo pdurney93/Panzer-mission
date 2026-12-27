@@ -8,6 +8,9 @@ var textures := {}
 var meshes: Array[ArrayMesh] = []
 var tracks := []
 var flashes := []
+var smoke := []
+var sound: AudioStreamPlayer
+var economy := false
 var times: PackedFloat32Array
 var camera: Camera3D
 var cameras: PackedFloat32Array
@@ -42,6 +45,15 @@ func _ready():
         get_tree().quit(2)
         return
     manifest = parsed
+    economy = args.has("--performance")
+    if economy:
+        get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+        RenderingServer.directional_shadow_atlas_set_size(1536, true)
+    sound = AudioStreamPlayer.new()
+    add_child(sound)
+    var wav := folder.path_join("soundtrack.wav")
+    if not benchmark and not args.has("--capture") and FileAccess.file_exists(wav):
+        sound.stream = AudioStreamWAV.load_from_file(wav)
     camera = Camera3D.new()
     status = Label.new()
     setup_light()
@@ -60,6 +72,15 @@ func _ready():
         light.visible = false
         add_child(light)
         flashes.append(light)
+        var plume := Sprite3D.new()
+        if FileAccess.file_exists(folder.path_join("plume.webp")):
+            plume.texture = texture_for("plume.webp", Color.TRANSPARENT)
+            plume.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+            plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            plume.shaded = false
+        plume.visible = false
+        add_child(plume)
+        smoke.append(plume)
     for desc in manifest.meshes:
         meshes.append(make_mesh(desc))
     wreck_material.albedo_color = Color("302e28")
@@ -69,6 +90,12 @@ func _ready():
         var size := int(poses.size()/12)
         var node = make_batch(int(batch.mesh), size)
         apply_pose(node, poses, 0, size)
+        var tex: String = manifest.meshes[int(batch.mesh)].get("texture","")
+        if tex in ["sward.webp","fern.webp"]:
+            node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            node.visibility_range_end = 105.0 if economy else 180.0
+            node.visibility_range_end_margin = 16.0
+            node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
     for part in manifest.moving:
         var nodes := []
         for id in part.meshes:
@@ -126,11 +153,13 @@ func capture():
 func setup_light():
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-34,-48,0)
-    sun.light_color = Color("ffe6ca")
-    sun.light_energy = 1.65
+    sun.light_color = Color("fff2df")
+    sun.light_energy = 1.35
     sun.light_angular_distance = 0.7
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 280.0
+    sun.directional_shadow_max_distance = 85.0 if economy else 280.0
+    if economy:
+        sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     add_child(sun)
     var world := WorldEnvironment.new()
     var env := Environment.new()
@@ -138,10 +167,10 @@ func setup_light():
     env.sky = Sky.new()
     env.sky.sky_material = ProceduralSkyMaterial.new()
     env.tonemap_mode = Environment.TONE_MAPPER_ACES
-    env.ssao_enabled = true
+    env.ssao_enabled = not economy
     env.ssao_radius = 1.1
     env.fog_enabled = true
-    env.fog_density = 0.0007
+    env.fog_density = 0.00095
     env.fog_light_color = Color("c4ced1")
     world.environment = env
     add_child(world)
@@ -176,8 +205,21 @@ func material_for(d: Dictionary) -> Material:
         for key in ["meadow_normal","rut_normal"]:
             terrain.set_shader_parameter(key,texture_for(manifest.textures.get(key,""),Color(0.5,0.5,1.0)))
         return terrain
-    var mat := StandardMaterial3D.new()
     var info: Dictionary = d.info if d.info is Dictionary else {}
+    if info.get("hasPatina",false) and d.has("color") and FileAccess.file_exists(folder.path_join("rusty_metal_05_diff.jpg")):
+        var armour := ShaderMaterial.new()
+        armour.shader = preload("res://patina.gdshader")
+        armour.set_shader_parameter("oxide",texture_for("rusty_metal_05_diff.jpg",Color.GRAY))
+        armour.set_shader_parameter("clay",texture_for(manifest.textures.get("mud",""),Color("796450")))
+        return armour
+    var mat := StandardMaterial3D.new()
+    if d.get("texture","") in ["fern.webp","bough.webp","needles.webp","sward.webp"]:
+        var plant := ShaderMaterial.new()
+        plant.shader = preload("res://foliage.gdshader")
+        plant.set_shader_parameter("leaves",texture_for(d.texture,Color.WHITE))
+        plant.set_shader_parameter("grass",d.texture == "sward.webp")
+        plant.set_shader_parameter("cutoff",float(info.get("alphaTest",0.4)))
+        return plant
     mat.vertex_color_use_as_albedo = d.has("color")
     mat.albedo_color = Color.from_string(str(info.get("color","ffffff")),Color.WHITE)
     mat.roughness = float(info.get("roughness",0.84))
@@ -185,7 +227,13 @@ func material_for(d: Dictionary) -> Material:
     if d.has("texture"):
         mat.albedo_texture = texture_for(d.texture,Color.WHITE)
         mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-    if info.get("alphaTest",0.0) or d.get("texture","") in ["fern.webp","bough.webp","needles.webp","sward.webp"]:
+    if d.has("normal") and not economy and d.role == "prop":
+        mat.normal_enabled = true
+        mat.normal_texture = texture_for(d.normal,Color(0.5,0.5,1))
+        mat.normal_scale = 0.65
+    if info.get("doubleSide",false):
+        mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    if info.get("alphaTest",0.0):
         mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
         mat.alpha_scissor_threshold = maxf(0.33,float(info.get("alphaTest",0.0)))
         mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -264,6 +312,17 @@ func show_frame(f: int):
         flashes[k].visible = age >= -0.0001 and age < 1.0
         if flashes[k].visible:
             flashes[k].light_energy = fx.energy * pow(1.0-age,2)
+        var puff: Sprite3D = smoke[k]
+        var elapsed: float = times[frame] - fx.at
+        var impact: bool = fx.get("kind","") == "explosion"
+        var life := 5.2 if impact else 2.6
+        puff.visible = puff.texture != null and elapsed >= 0 and elapsed < life
+        if puff.visible:
+            var phase := elapsed / life
+            var diameter := (6.8 if impact else 3.2) * sqrt(phase + 0.04)
+            puff.pixel_size = diameter / puff.texture.get_width()
+            puff.position = flashes[k].position + Vector3(0.65*elapsed, diameter*0.36, -0.16*elapsed)
+            puff.modulate = Color(0.52,0.48,0.41,0.82*(1.0-phase)) if impact else Color(0.82,0.8,0.72,0.52*(1.0-phase))
     for track in tracks:
         for node in track.nodes:
             node.visible = track.shown[frame] != 0
@@ -293,6 +352,11 @@ func _unhandled_key_input(event):
             get_tree().quit()
 
 func _process(delta):
+    if sound and sound.stream:
+        if not playing or rate != 2:
+            sound.stop()
+        elif not sound.playing or absf(sound.get_playback_position()-seconds) > 0.2:
+            sound.play(seconds)
     if manifest.is_empty() or not playing:
         return
     if benchmark:

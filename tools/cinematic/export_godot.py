@@ -55,12 +55,24 @@ def visible(tracks, col, label):
     return mask
 
 
+def cells(points, size=80):
+    """Group by horizontal grid so a distant instance cannot pin a whole forest."""
+    keys = np.floor(points[:, [0, 2]] / size).astype(np.int32)
+    order = np.lexsort((keys[:, 1], keys[:, 0]))
+    split = np.flatnonzero(np.any(np.diff(keys[order], axis=0), axis=1)) + 1
+    return np.split(order, split)
+
+
 def export(pkg, folder):
     m, tr = pkg.manifest, pkg.tracks
     count = int(m["nFrames"])
     folder.mkdir(parents=True, exist_ok=False)
     data = {"version": 1, "frames": count, "fps": m["fps"], "meshes": [],
             "static": [], "moving": [], "textures": {}}
+    for name in ("plume.webp", "rusty_metal_05_diff.jpg"):
+        shutil.copyfile(FIELD / name, folder / name)
+    if (pkg.path / "soundtrack.wav").is_file():
+        shutil.copyfile(pkg.path / "soundtrack.wav", folder / "soundtrack.wav")
     shutil.copyfile(ROOT / "CREDITS.md", folder / "CREDITS.md")
     shutil.copyfile(pkg.path / m["roadMaskFile"], folder / "roads.png")
     for key, choices in {"grass": ["leafy_grass_diff.jpg", "grass_ground_diff.jpg", "aerial_grass_rock_diff.jpg"],
@@ -83,28 +95,46 @@ def export(pkg, folder):
 
         cache = {}
 
-        def mesh(md, info, role="prop"):
+        def mesh(md, info, role="prop", transform=None):
             info = info if isinstance(info, dict) else {}
-            key = (id(md), role)
+            key = (id(md), role, json.dumps(info, sort_keys=True))
             if key in cache:
                 return cache[key]
             pos = pkg.mesh_array(md["pos"])
             tri = pkg.mesh_array(md["idx"]).reshape(-1, 3)
-            if len(tri) == 0 or tri.max() >= len(pos):
+            if len(tri) == 0 or tri.min() < 0 or tri.max() >= len(pos):
                 raise ValueError("Invalid mesh index")
             nor = pkg.mesh_array(md["nor"])
             uv = pkg.mesh_array(md["uv"]).copy()
             uv[:, 1] = 1 - uv[:, 1]
-            item = {"role": role, "pos": put(pos), "uv": put(uv),
-                    "nor": put(normals(pos, tri) if nor is None else nor),
-                    "idx": put(tri[:, ::-1], "<i4"), "info": info}
+            arrays = {"pos": pos, "uv": uv, "nor": normals(pos, tri) if nor is None else nor}
             color = pkg.mesh_array(md.get("col"))
             if color is not None and info.get("vertexColors"):
-                item["color"] = put(np.column_stack([color, np.ones(len(pos))]))
+                arrays["color"] = np.column_stack([color, np.ones(len(pos))])
+            item = {"role": role, "info": info}
             name = info.get("map") or ""
             if isinstance(name, str) and name and Path(name).name == name and (FIELD / name).is_file():
                 shutil.copyfile(FIELD / name, folder / name)
                 item["texture"] = name
+            normal = info.get("normalMap")
+            if isinstance(normal, str) and Path(normal).name == normal and (FIELD / normal).is_file():
+                shutil.copyfile(FIELD / normal, folder / normal)
+                item["normal"] = normal
+            if role in ("terrain", "water") and len(tri) >= 100000:
+                # Frustum-cull cells independently. Preserve normals at seams
+                # by computing them on the complete surface before splitting.
+                points = pos[tri[:, 0]] @ transform[:3, :3].T + transform[:3, 3]
+                indices = []
+                for group in cells(points):
+                    vertices, inverse = np.unique(tri[group], return_inverse=True)
+                    chunk = {**item, "idx": put(inverse.reshape(-1,3)[:,::-1], "<i4")}
+                    for attr, values in arrays.items():
+                        chunk[attr] = put(values[vertices])
+                    indices.append(len(data["meshes"]))
+                    data["meshes"].append(chunk)
+                return indices
+            item.update({attr: put(values) for attr, values in arrays.items()})
+            item["idx"] = put(tri[:, ::-1], "<i4")
             cache[key] = len(data["meshes"])
             data["meshes"].append(item)
             return cache[key]
@@ -112,17 +142,21 @@ def export(pkg, folder):
         root = R @ pkg.C
         for st in m["statics"]:
             transform = root @ np.array(st["worldMatrix"]).reshape(4, 4).T
-            data["static"].append({"mesh": mesh(st["mesh"], st["material"] or {}, st["role"]),
-                                   "instances": put(rows(transform))})
+            indices = mesh(st["mesh"], st["material"], st["role"], transform)
+            placement = put(rows(transform))
+            for index in indices if isinstance(indices,list) else [indices]:
+                data["static"].append({"mesh": index, "instances": placement})
         for group in m["instancedGroups"]:
             batch = root @ np.array(group["batchMatrix"]).reshape(4, 4).T
             mats = batch @ pkg.mesh_array(group["matrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
             mats = mats[np.linalg.norm(mats[:, :3, 0], axis=1) > 1e-4]
             if not len(mats):
                 continue
-            ref = put(rows(mats))
-            for part in group["parts"]:
-                data["static"].append({"mesh": mesh(part["mesh"], part["info"]), "instances": ref})
+            parts = [mesh(part["mesh"], part["info"]) for part in group["parts"]]
+            for indices in cells(mats[:, :3, 3]):
+                ref = put(rows(mats[indices]))
+                for part in parts:
+                    data["static"].append({"mesh": part, "instances": ref})
 
         with np.load(pkg.path / "cinematography.npz") as cine:
             camera = R @ matrices(cine["eye"], cine["quat"])
@@ -145,7 +179,7 @@ def export(pkg, folder):
                                   for s in visible_shots):
                 continue
             point = root @ np.array([*fx["from"], 1.0])
-            data["flashes"].append({"pos": point[:3].tolist(), "at": fx["time"],
+            data["flashes"].append({"kind": fx["kind"], "pos": point[:3].tolist(), "at": fx["time"],
                                     "length": 0.064 if muzzle else 0.139,
                                     "energy": 2 if fx.get("small") else 10 if muzzle else 18})
         world = pkg.world_pivot_matrices()
@@ -169,9 +203,12 @@ def export(pkg, folder):
                     poses = base[:, None] @ local @ pkg.B4
                 else:
                     poses = (base @ pkg.B4)[:, None]
+                # Do not write hidden transforms or wreck transitions to the
+                # playback file, even for parts visible in a later shot.
+                poses[~mask] = np.eye(4)
                 data["moving"].append({"unit": uid, "label": label, "meshes": ids,
                                        "poses": put(rows(poses)), "count": poses.shape[1],
-                                       "visible": put(mask, "u1"), "wreck": put(tr["wreck"][:, col], "u1")})
+                                       "visible": put(mask, "u1"), "wreck": put(tr["wreck"][:, col] * mask, "u1")})
     (folder / "replay.json").write_text(json.dumps(data, allow_nan=False), encoding="utf-8")
 
 

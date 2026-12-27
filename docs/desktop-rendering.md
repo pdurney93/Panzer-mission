@@ -54,3 +54,11 @@ godot --path desktop --rendering-driver vulkan --resolution 1280x720 -- "$CACHE"
 ```
 
 This writes frame_000001.png, frame_000048.png and frame_000096.png. The cache is a private local diagnostic. Headless Godot has no framebuffer for this command.
+
+## Native material and cache update
+
+Generate the optional 48 kHz spatial track with `render_audio.py` before running `export_godot.py`. The converter includes soundtrack.wav when present. Playback is audible at 1×. Stepping, nonstandard speeds, capture and benchmarking are silent. The viewer reconstructs transient smoke from recorded visible flashes using the bundled plume texture and absolute event time. The cache does not include all offline depth effects.
+
+The converter now splits large ground surfaces and vegetation into 80 m cells for frustum culling. It writes identity transforms and zero wreck flags for hidden frames. The source diagnostic package still contains private state. Treat both assets as trusted input. An optional `--performance` after the cache path turns off MSAA and SSAO, reduces the shadow range and limits ground cover distance. The full preset is the default. Shader changes reuse credited Poly Haven maps and the existing plume asset.
+
+Jolt can help with presentation-only rigid body debris in a future client. Replay cameras, casualty state, impact positions and gameplay collisions remain deterministic simulation outputs. No new physics runtime is required.
