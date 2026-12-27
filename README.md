@@ -158,3 +158,22 @@ Run `python3 tests/touch.py` after building. The test serves files from the APK 
 - [tests/smoke.py](tests/smoke.py) runs repeatable browser checks. For development, install Python Playwright and its Chromium browser, then run `python3 tests/smoke.py`. These dependencies are optional for players.
 
 See [full play instructions](HOW-TO-RUN.txt) and [credits and notices](CREDITS.md).
+
+## Offline cinematic reconstruction (Phases 1–2, experimental / paused)
+
+Additive research and tooling; game runtime, simulation and Android sources are unchanged.
+
+- Phase 1 technical audit: [docs/architecture-audit-v20.md](docs/architecture-audit-v20.md)
+- Phases 3–9 roadmap (incl. remaining §18 hardware benchmark): [docs/roadmap-phases-3-9.md](docs/roadmap-phases-3-9.md)
+- Offline Blender/Cycles reconstruction status, commands, licences and limitations: [docs/CINEMATIC_OFFLINE.md](docs/CINEMATIC_OFFLINE.md)
+- Asset provenance and generative-AI scope disclosure: [docs/ASSET_PROVENANCE.md](docs/ASSET_PROVENANCE.md)
+
+Note on repository contents: GitHub carries all `tools/cinematic/` Python/JS scripts, the Phase 1–2 documents under `docs/`,
+`CREDITS.md`, `licenses/CC-BY-4.0.txt`, `cinematic/assets/PROVENANCE.json`, and the small metadata/QA reports
+`cinematography.json`, `qa_report.json` and `soundtrack.audio_report.json` in `cinematic/replays/havel-gate-round3/`.
+Large generated replay buffers and large package JSONs (`manifest.json`, `simulation_record.json`, `shot_plan.json`,
+`*.bin.gz`, `*.npz`, `road_mask.png`, `soundtrack.wav`) plus downloaded CC0 textures/HDRIs under `cinematic/assets/` are not
+stored on GitHub here; they are regenerated locally by `tools/cinematic/export_replay.py`, `cinematographer.py`,
+`render_audio.py`, `fetch_cc0_assets.py` and `make_derived_maps.py`, and are all included together with full history in the
+self-contained offline `Panzer-mission` git bundle produced alongside this work. The final reconstruction MP4 is not yet
+rendered (work paused during render-cost optimisation; see `docs/CINEMATIC_OFFLINE.md`).

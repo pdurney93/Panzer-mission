@@ -7,3 +7,6 @@ android/out/
 *.jks
 *.keystore
 *.p12
+*.blend
+*.blend1
+cinematic/renders/

@@ -79,3 +79,33 @@ The MP4 writer is [mp4-muxer 5.2.2](https://github.com/Vanilagy/mp4-muxer) by Va
 The desktop package contains the unchanged [FSRCNN ×2 model](https://github.com/Saafke/FSRCNN_Tensorflow/blob/master/models/FSRCNN_x2.pb) from Saafke’s FSRCNN TensorFlow project under [Apache 2.0](licenses/FSRCNN.txt). The model runs in OpenCV. The Android package does not include the model. Wan weights and third-party API access are separate.
 
 For shared replay footage, credit the tank models and link this file. The game uses adaptations of Joanthan To’s models under CC BY 4.0. AI edits may change the depicted vehicles.
+
+
+## Offline Blender/Cycles reconstruction and additional CC0 materials (Phase 2 additions)
+
+The offline cinematic pipeline (`tools/cinematic/`, `cinematic/`) renders recorded WEGO replay data outside
+the game runtime in Blender Cycles. It is **not** packaged into the Android APK (`android/build.sh` packages
+only `index.html`, `assets/`, `field/`, `media/`, `licenses/` and this `CREDITS.md`).
+
+- **Adapted vehicle geometry in renders**: Phase 2 renders and videos show the adapted Sherman and Panzer IV
+  `.bin` meshes derived from Joanthan To (Toshueyi)'s CC BY 4.0 Sketchfab works linked under *Close-up armour
+  in v18* above. They remain subject to CC BY 4.0 for the adapted geometry and carry the attribution,
+  modification notices and licence link given above (reproduced in `docs/ASSET_PROVENANCE.md`; any MP4
+  exported from these renders must also carry this attribution alongside the video). M10, M8 and infantry
+  geometry is the project's own procedural geometry.
+- **Additional Poly Haven CC0 textures and HDRIs** stored in `cinematic/assets/` (fetched offline-reproducibly
+  by `tools/cinematic/fetch_cc0_assets.py` from <https://polyhaven.com/license>):
+  - HDRIs (2K `.hdr`, unmodified): [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) by **Greg Zaal**; [Kloofendal Misty Morning (Pure Sky)](https://polyhaven.com/a/kloofendal_misty_morning_puresky) by **Greg Zaal**.
+  - Diffuse 2K JPEGs and 1K derived normal/ARM maps: `brown_mud_02` (Rob Tuytel), `clay_roof_tiles_02` (Amal Kumar), `dirt_aerial_02` (Rob Tuytel), `forest_ground_04` (Rob Tuytel and Rico Cilliers), `grass_ground` (Charlotte Baglioni), `grass_path_2` (Rob Tuytel), `leafy_grass` (Charlotte Baglioni), `medieval_red_brick` (Rob Tuytel), `old_stone_wall_02` (Charlotte Baglioni), `rough_plaster_brick_02` (Rob Tuytel), `rusty_metal_05` (Amal Kumar), `weathered_brown_planks` (Dimitrios Savva and Rico Cilliers). The `_1k.jpg` normal and ARM files are Lanczos downsampled 2048→1024 copies (JPEG quality 92, 4:4:4) of Poly Haven's native maps for Cycles CPU memory budget; full per-file hashes and upstream hashes are in `cinematic/assets/PROVENANCE.json`.
+- **Library licence clarification**: Mediabunny 1.66.8 (bundled in the prebuilt game script) is distributed
+  under the **Mozilla Public License 2.0** (`licenses/Mediabunny-LICENSE.txt`), unmodified. Three.js, React,
+  React Router and mp4-muxer are MIT; Lucide is ISC (see `licenses/Lucide.txt`); Anton and Noto Sans Condensed
+  are SIL Open Font License; FSRCNN (desktop `film_lab/` only) is Apache 2.0.
+- **Offline CC BY 4.0 licence text**: `licenses/CC-BY-4.0.txt` is added so the full legal terms of CC BY 4.0
+  travel offline inside desktop folders and the Android APK `licenses/` folder.
+- **No generative-AI media in Phase 2 renders**: no generative-AI image, video or audio models, AI frame
+  interpolation, upscalers or cloud generation services are used in the offline Cycles stills, MP4 or WAV
+  soundtrack. Pre-existing menu art (`media/havel.png`, OpenAI ImageGen, noted at the top of this file) and
+  optional Film Lab FSRCNN/Wan tools are not used by the offline Cycles pipeline. Pipeline scripts were
+  written with coding-assistant help as conventional deterministic code (no model weights). Full provenance
+  details: `docs/ASSET_PROVENANCE.md`; offline verification: `python3 tools/cinematic/verify_provenance.py`.
