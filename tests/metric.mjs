@@ -219,3 +219,20 @@ test('shell holes displace the ground, merge and rewind exactly',()=>{
   update([]);assert.deepEqual(ys,original);
   update([hit]);assert.deepEqual(ys,initial);
 });
+
+test("accelerating vehicles share a crossing only at separate times",()=>{
+  const north=[{x:0,z:-30},{x:0,z:30}];
+  const east=[{x:-30,z:0},{x:30,z:0}];
+  const book=[];
+  assert.ok(reserveLeg(book,1,north,3,6,0,12,2));
+  assert.equal(reserveLeg(book,2,east,3,6,0,12,2),false);
+  assert.equal(reserveLeg(book,2,east,3,6,1.4,13.4,2),false);
+  assert.equal(book.length,1);
+  assert.ok(reserveLeg(book,2,east,3,6,2,14,2));
+  assert.equal(reserveLeg(book,3,north.toReversed(),3,6,0,12,2),false);
+  const route=[{x:-30,z:-30},{x:-30,z:0},{x:30,z:0}];
+  const other=[];
+  assert.ok(reserveLeg(other,1,north,3,6,0,12,2));
+  assert.ok(reserveLeg(other,2,route,3,6,0,18,2));
+  assert.throws(()=>reserveLeg([],3,east,3,6,0,12,7),RangeError);
+});

@@ -18389,7 +18389,7 @@ class Ir {
             ? { timeoutDefeatSummary: i.timeoutDefeatSummary }
             : {}),
         }),
-      i?.fieldRules && (this.state.field = newField(i.ruleProfile, metricMap ? {...i.fieldOverrides, area:4000, metricGeometry:1} : i.fieldOverrides)),
+      i?.fieldRules && (this.state.field = newField(i.ruleProfile, metricMap ? {...i.fieldOverrides, area:4000, metricGeometry:1, ...(i.timedTraffic ? {timedTraffic:true} : {})} : i.fieldOverrides)),
       i?.combatModel === "classic" && (this.state.combatModel = "classic"),
       i?.turnMode === "wego" && (this.state.turnMode = "wego"),
       i?.crewSight && i.turnMode === "wego" && i.combatModel !== "classic" &&
@@ -19979,7 +19979,7 @@ class Ir {
               U.travel=local ? motion(Math.abs(U.shift),U.shift<0?2.2:3.5,1.6)
                 : march(this.ops.travelDistance(P,O),P);
               if (d-U.travel.duration<(U.readyAt??0)) continue;
-              const window = {book:trafficBook,start:d-U.travel.duration,end:d};
+              const window = {book:trafficBook,start:d-U.travel.duration,end:d,ramp:this.ops.rules.timedTraffic ? U.travel.ramp : undefined};
               if (local ? !this.ops.reserveShift(P,local,window)
                         : !this.ops.clearRoute(P,this.ops.tile(P),O,true,window)) continue;
             }
@@ -55084,6 +55084,7 @@ function PL() {
       combatModel: t.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: t.turnMode === "sequential" ? "sequential" : "wego",
       crewSight: t.crewSight === true,
+      timedTraffic: t.timedTraffic === true,
       fieldRules: t.fieldRules !== false,
     };
   } catch {
@@ -64985,6 +64986,7 @@ class c8 {
       (this.combatModel = i.combatModel),
       (this.turnMode = i.turnMode),
       (this.crewSight = !!i.crewSight),
+      (this.timedTraffic = i.timedTraffic === true),
       (this.fieldRules = i.fieldRules !== false),
       (this.campaignProgress = xy()),
       (this.selectedCampaignMission = by(
@@ -65348,6 +65350,7 @@ class c8 {
       combatModel: this.combatModel,
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      timedTraffic: this.timedTraffic,
       fieldRules: this.fieldRules,
     });
     return (r8(r.state, i ?? ky(r.state), t), r.refreshAfterDeployment(), r);
@@ -65790,6 +65793,7 @@ class c8 {
       combatModel: this.combatModel,
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      timedTraffic: this.timedTraffic,
       fieldRules: this.fieldRules,
     });
   }
@@ -66755,6 +66759,7 @@ class c8 {
         this.engine.state.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      timedTraffic: this.timedTraffic,
       fieldRules: this.fieldRules,
       activeTurnMode: this.activeTurnMode,
       wegoOrders: [...this.wegoOrders.values()]
@@ -68852,6 +68857,14 @@ function f8() {
                                 onChange:event=>{d.fieldRules=event.target.checked; d.persistSettings(); d.refreshView();}
                               })," Field rules · shared hexes, damage and off-map fire"]
                             }),
+                            metricMap && t.fieldRules && t.turnMode==="wego" &&
+                              M.jsxs("label", {
+                                className:"crew-sight-option",
+                                children:[M.jsx("input", {
+                                  type:"checkbox",checked:t.timedTraffic,"data-testid":"timed-traffic",
+                                  onChange:event=>{d.timedTraffic=event.target.checked; d.persistSettings(); d.refreshView();}
+                                }),"Timed crossings · share clear lanes between vehicles (beta)"]
+                              }),
                             t.turnMode === "wego" && t.combatModel === "hybrid" &&
                               M.jsxs("label", {
                                 className: "crew-sight-option",

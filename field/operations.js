@@ -191,7 +191,12 @@ export class Operations {
       if (v.strength > 0 ? !executing : !this.tile(v)?.wrecks) continue;
       traffic.push(this.map.body(v));
     }
-    const metres = points.map(p => ({x:p.x*this.metres,z:p.z*this.metres}));
+    const metres = points.map((p,i) => {
+      const terrain=points.length>2 || (i===0?from:to).bridge;
+      const original=route?.length>2 ? route[i] : i===0 ? start : end;
+      const y=terrain ? this.ground.travel(original.x,original.z) : (i===0?from:to).height;
+      return {x:p.x*this.metres,z:p.z*this.metres,y:y*this.metres};
+    });
     for (const t of [from,to]) {
       if (!t.bridge || t.damage>=4) continue;
       const rails=this.rails.get(t.key);
@@ -203,12 +208,12 @@ export class Operations {
       if (walls.some(w => !(w.tile?.damage >= 3) && sweptHull(a,b,width,length,w)) ||
           traffic.some(v => sweptHull(a,b,width,length,v))) return false;
     }
-    return !window || reserveLeg(window.book,u.id,metres,width,length,window.start,window.end);
+    return !window || reserveLeg(window.book,u.id,metres,width,length,window.start,window.end,window.ramp);
   }
   reserveShift(u,post,window) {
     if (u.method==="leg") return true;
     const [length,width] = profiles[u.archetype] ?? [4.5,2.1];
-    return reserveLeg(window.book,u.id,[this.map.point(u),this.map.point(u,post)],width,length,window.start,window.end);
+    return reserveLeg(window.book,u.id,[this.map.point(u),this.map.point(u,post)],width,length,window.start,window.end,window.ramp);
   }
   canEnter(u, t, planning = false) {
     if (!this.supports(u,t)) return false;

@@ -157,3 +157,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] Added the [desktop browser benchmark](desktop-rendering.md#browser-frame-pacing). A functional test on Havel Gate completed the command and review passes at High with a verified 1920×1080 drawing buffer and unchanged game state. Chromium needed the software mode launch flags in this environment. Mesa llvmpipe used one CPU thread alongside two other offline renders. The three-frame warm medians were 8750 ms for command and 7050 ms for review. The short overloaded smoke run only verifies the tool. No GPU or sustained frame-rate result is available.
 - [x] [GitHub run 52185283699](https://github.com/pdurney93/Panzer-mission/actions/runs/52185283699) passed the ammunition selector revision.
+
+## Time-dependent vehicle clearance
+
+- [x] Added optional Timed crossings for metric WEGO. All 44 Node checks passed, including opposing vehicles, staggered traffic, near misses, concurrent crossings and curved approaches. Chromium verified the setup checkbox, save/restore and reverse playback for an eight-metre move taking 5.011 s.
+- [x] With the option enabled, six Standard operations ran to completion with identical outcomes after repeating every turn from a save. Two were victories for the automated player. Alternative arrivals changed the second Elbe turn, so the earlier order fixtures are pinned to the default whole-corridor rule. Both default campaign histories passed all 71 turns again. See [movement assumptions](metric-prototype.md#timed-crossings-beta).

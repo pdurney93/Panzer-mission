@@ -12,6 +12,11 @@ def exercise(page, url):
     page.route("**/assets/index-*.js", manual_clock)
     page.goto(url)
     page.wait_for_function("window.__IRON_DEBUG__!=null", timeout=180000)
+    page.locator(".home nav button").filter(has_text="Campaigns").click(timeout=90000)
+    traffic=page.get_by_test_id("timed-traffic")
+    assert not traffic.is_checked()
+    traffic.check()
+    assert page.evaluate("game.timedTraffic")
     print(page.evaluate("""()=>{
       const dbg=__IRON_DEBUG__;
       dbg.startMission("havel-gate","standard");
@@ -25,6 +30,7 @@ def exercise(page, url):
       if(vehicle.post!==post)throw Error("Planning moved actor");
       game.returnToTitle();
       if(!game.continueGame() || game.wegoOrders.get(id)?.shift!==-8) throw Error("Order not restored");
+      if(!game.engine.ops.rules.timedTraffic) throw Error("Timing mode lost on load");
       if(!dbg.executeWego(true).ok)throw Error("Execution failed");
       const actor=game.engine.getUnit(id), end=game.engine.ops.map.point(actor);
       if(actor.q!==q || actor.r!==r || actor.facing!==facing ||

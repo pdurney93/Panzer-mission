@@ -61,14 +61,58 @@ export function corridor(a,b,width,length) {
   return {x:(a.x+b.x)/2,z:(a.z+b.z)/2,yaw:Math.atan2(dx,dz),
     halfWidth:width/2,halfLength:(length+Math.hypot(dx,dz))/2};
 }
-export function reserveLeg(book,id,points,width,length,start,end) {
+// Each straight piece traverses a subrange of the whole leg's speed
+// profile. No stop or second acceleration is introduced at a bend.
+function timedSegments(points, start, end, ramp) {
+  const lengths = points.slice(1).map((b,i) => {
+    const a=points[i];
+    return Math.hypot(b.x-a.x,b.z-a.z,(b.y??0)-(a.y??0));
+  });
+  const total=lengths.reduce((a,b)=>a+b,0), duration=end-start;
+  if (!total || !(ramp>=0 && ramp<=duration/2+1e-8)) throw RangeError("Invalid speed profile");
+  let offset=0;
+  return lengths.map((length,i)=>{
+    const a=points[i], b=points[i+1], lo=offset/total;
+    offset+=length;
+    const hi=offset/total;
+    return {a,b,lo,hi,totalStart:start,duration,ramp,
+      start:start+timeAt(lo,duration,ramp),end:start+timeAt(hi,duration,ramp)};
+  });
+}
+function pointAt(segment,t) {
+  const {a,b,lo,hi,totalStart,duration,ramp}=segment;
+  const u=distanceAt(t-totalStart,duration,ramp);
+  const f=Math.max(0,Math.min(1,(u-lo)/(hi-lo)));
+  return {x:a.x+f*(b.x-a.x),z:a.z+f*(b.z-a.z)};
+}
+
+// Disjoint swept rectangles prove clearance for the complete time interval.
+// Bisect only ambiguous intervals. Retain a conservative stop at 5 ms,
+// corresponding to at most 4.5 cm of travel for a 9 m/s scout.
+function conflict(s,r,width,length,lo,hi) {
+  const a=pointAt(s,lo), b=pointAt(s,hi);
+  const blocker=corridor(pointAt(r.segment,lo),pointAt(r.segment,hi),2*r.halfWidth,r.length);
+  if(!sweptHull(a,b,width,length,blocker))return false;
+  if(hi-lo<=.005)return true;
+  const mid=(lo+hi)/2;
+  return conflict(s,r,width,length,lo,mid) || conflict(s,r,width,length,mid,hi);
+}
+export function reserveLeg(book,id,points,width,length,start,end,ramp) {
   if (!(start<end) || points.length<2) throw RangeError("Invalid leg");
+  const pieces=ramp===undefined ? null : timedSegments(points,start,end,ramp);
   const pending=[];
   for (let i=1;i<points.length;i++) {
-    const a=points[i-1], b=points[i];
-    if (book.some(r=>r.id!==id && start<r.end && end>r.start &&
-        sweptHull(a,b,width,length,r))) return false;
-    pending.push({...corridor(a,b,width,length),start,end,id});
+    const a=points[i-1], b=points[i], segment=pieces?.[i-1];
+    if(segment && segment.hi===segment.lo)continue;
+    for(const r of book) {
+      if(r.id===id || start>=r.end || end<=r.start || !sweptHull(a,b,width,length,r))continue;
+      // Legacy reservations have no speed profile. Keep the full corridor.
+      if(!segment || !r.segment)return false;
+      const lo=Math.max(segment.start,r.segment.start);
+      const hi=Math.min(segment.end,r.segment.end);
+      if(lo<hi && conflict(segment,r,width,length,lo,hi))return false;
+    }
+    pending.push({...corridor(a,b,width,length),start,end,id,length,segment});
   }
   book.push(...pending);
   return true;

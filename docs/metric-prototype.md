@@ -34,3 +34,22 @@ In the replay list, **Save map** writes a standalone HTML file for a WEGO turn. 
 ## Observed fire
 
 Metric WEGO HE calls expend one round of the salvo on ranging. Observation at impact and continued sight and communications one pulse later allow corrected dispersion for the rest. A lost link gives wider scatter. The total ammunition charge remains one mission. Sequential fire and smoke retain their previous schedules.
+
+### Timed crossings (beta)
+
+Select **Timed crossings** in metric WEGO setup with field rules enabled.
+The setting applies to new operations and is stored in the battle's rules.
+The default retains whole-route reservations to preserve existing order histories.
+Vehicles still check buildings, bridge rails, wrecks and other parked vehicles.
+For overlapping moving paths, the optional rule compares the swept rectangles
+only over the time shared by each pair of segments. It bisects ambiguous
+intervals until the hulls separate or the interval reaches five milliseconds.
+An unresolved interval blocks the move. The clock uses distance along the
+route and the same acceleration ramp as the unit's order.
+
+Use `IFC_TIMED=1 IFC_METRIC=1 python tests/field_stress.py` for all six
+missions. Orders generated with one mode can be illegal in the other.
+Arrivals, fire decisions and movement priority are still resolved in pulses.
+The calculation assumes heading along each straight segment. A parking
+position can still block an entire approach and mid-leg turns between moving
+hulls are approximate. The rule does not simulate individual soldier collisions.
