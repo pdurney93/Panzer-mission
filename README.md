@@ -96,7 +96,7 @@ The Android app can record and save MP4 on WebViews with WebCodecs H.264 support
 
 Execute a WEGO turn, then open **Turn review → Cinematic view**. Choose **Pause → Preferences → Graphics → High** for the lighting and focus effects shown here. The game renders each shot locally from your orders and the turn log. It needs no video service, tokens or network connection.
 
-The camera travels alongside a moving squad or tank near crew height. On a visible exchange it follows the gun, cuts to the receiving end just before impact and holds on impacts. A missed shot kicks up earth. A penetrating hit can scatter sparks and debris, and a destroyed vehicle leaves a rising column of smoke. The new sound mix places the report, debris and track noise on the replay clock.
+The camera travels alongside a moving squad or tank near crew height. On a visible exchange it follows the gun, cuts to the receiving end just before impact and holds for the aftermath. A missed shot kicks up earth. A penetrating hit can scatter sparks and debris, and a destroyed vehicle leaves a rising column of smoke. The new sound mix places the report, debris and track noise on the replay clock.
 
 In a squad close-up the game animates thighs, lower legs and boots separately. When a shell lands near a stationary squad, the men duck and recover at different times. The anti-tank gun crew kneel behind the shield. These reactions are visual and have no effect on suppression or cover.
 
@@ -192,7 +192,7 @@ Performance graphics are the default on touch-first devices. Switch to High in P
 ## Play offline on desktop
 
 1. Extract the full folder. Install Python 3 if needed.
-2. On Windows, double-click **start-local.bat**. On macOS or Linux, run **python3 start-local.py** from the game directory.
+2. On Windows, double-click **start-local.bat**. On macOS or Linux, run `python3 start-local.py` from the game directory.
 3. Use the local address printed by the launcher in a WebGL2 browser. Leave the launcher running. No package installation or internet access is required to play once Python and the browser are available.
 
 Saves use browser storage. To keep using an existing save, use the same browser profile, hostname and port. If v10 is running on port 8765, stop its launcher before starting this edition.
