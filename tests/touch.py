@@ -6,10 +6,11 @@ from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
+from smoke import chromium_args
 
-APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v26.apk"
+APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v27.apk"
 HOME = "https://appassets.androidplatform.net/"
-UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/26"
+UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/27"
 
 
 def exercise(page, apk):
@@ -147,7 +148,7 @@ def exercise(page, apk):
 if __name__ == "__main__":
     with ZipFile(APK) as apk, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
-                                     args=["--enable-unsafe-swiftshader"])
+                                     args=chromium_args(), timeout=60000)
         try:
             exercise(browser.new_page(is_mobile=True, has_touch=True, user_agent=UA,
                                       viewport=dict(width=892, height=412)), apk)

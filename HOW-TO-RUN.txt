@@ -1,9 +1,9 @@
-IRON FRONT COMMAND    /    V26    /    OFFLINE EDITION
+IRON FRONT COMMAND    /    V27    /    OFFLINE EDITION
 =======================================================
 
 ANDROID
 -------
-Open Iron-Front-Command-v26.apk to install on Android 9 or newer with a current
+Open Iron-Front-Command-v27.apk to install on Android 9 or newer with a current
 Android System WebView and WebGL2. Play in landscape. No server is required.
 Drag to pan and pinch to zoom. Tap a unit, then a highlighted hex or enemy.
 Tap the unit name at the bottom for more orders, or the eye to inspect.
@@ -41,9 +41,16 @@ In Desktop High, choose Visual style to switch between Natural and Acrylic.
 Both modes generate the terrain and structures locally for every map.
 Mobile starts in Performance. High is available in Preferences.
 
-PLAYING V26
+PLAYING V27
 -----------
 Choose Campaigns or Single missions, select a difficulty and pick a turn system.
+Five campaigns (18 scenarios): the original two three-mission campaigns plus Market
+Garden: Arnhem (4 missions, 14-22 turns), Normandy: Overlord to Falaise (5 missions,
+16-24 turns) and German Counterstroke (3 axis missions, 16-22 turns). All 12 new
+battles exceed 12 turns and also work with Field rules on or off. New scenarios
+reuse the 13 existing unit types (PaK 40 / M8 stand-ins for airborne AT and recon).
+Saves remain version 1, so existing v20-v26 saves and campaign progress still load.
+Single missions unlocks all 18 maps individually.
 In WEGO, plot orders and press Enter to execute both sides together. In
 Sequential PG, issue individual actions and end your side's turn with Enter.
 
