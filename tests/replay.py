@@ -23,7 +23,7 @@ def run(page, url, output, work):
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.set_default_timeout(120000)
     page.route("**/assets/index-*.js", manual_clock)
-    page.goto(url)
+    page.goto(url + "?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
     page.wait_for_function("window.__IRON_DEBUG__!=null")
     ev = page.evaluate
     ev("""async () => {

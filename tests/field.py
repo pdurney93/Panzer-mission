@@ -3,6 +3,7 @@ from smoke import LocalHandler, ROOT, manual_clock
 from functools import partial
 from http.server import ThreadingHTTPServer
 from threading import Thread
+import os
 import shutil
 from playwright.sync_api import sync_playwright
 
@@ -13,7 +14,7 @@ def exercise(page, url):
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.route("**/assets/index-*.js", manual_clock)
     page.set_default_timeout(120000)
-    page.goto(url)
+    page.goto(url + "?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
     page.wait_for_function("window.__IRON_DEBUG__!=null")
     ev = page.evaluate
     ev("""()=>{
@@ -62,7 +63,7 @@ def exercise(page, url):
       metric.rebuildIndex();
       const a=legacy.getUnit(1),b=metric.getUnit(1);
       const old=legacy.ops.map.body(a), now=metric.ops.map.body(b);
-      if(Math.abs(now.halfLength*2-6.274)>.001 || old.halfLength<=now.halfLength)
+      if(Math.abs(now.halfLength*2-6.274)>.001 || (legacy.state.field.rules.metricGeometry===1 ? old.halfLength!==now.halfLength : old.halfLength<=now.halfLength))
         throw Error('Metric vehicle footprint or legacy compatibility');
       const restored=metric.constructor.fromSaved(structuredClone(metric.state));
       if(restored.state.field.rules.metricGeometry!==1 ||

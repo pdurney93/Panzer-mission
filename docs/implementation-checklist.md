@@ -13,3 +13,11 @@ Baseline main 18c7e02. The GitHub API reports [workflow 52163123433](https://git
 - [ ] Cinematic export, sound, credits, decoding and delivery builds.
 
 Until checked, items remain open. See ASSET_PROVENANCE.md and ../CREDITS.md for existing licences.
+
+## Map and review changes
+
+- [x] Profile preference with classic save detection and explicit capture overrides.
+- [x] Friendly log export and regression checks for private fields. Full playable side-specific clips remain open.
+- [x] Classic field integration, stress (all six missions), replay and spotting passed. 26 Node checks passed.
+- [x] CC0 preparation and verification of 38 provenance records and 24 derived maps. No licence changes.
+- [x] Android 35 debug build, signature and alignment checks. Device testing remains open.

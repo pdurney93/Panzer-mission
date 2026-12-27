@@ -36,7 +36,7 @@ def exercise(page, url):
             if m.type == "error" or "GL_INVALID" in m.text else None)
     page.set_default_timeout(120000)
     page.route("**/assets/index-*.js", manual_clock)
-    page.goto(url + ("?metricGeometry=1" if os.getenv("IFC_METRIC") == "1" else ""))
+    page.goto(url + ("?metricGeometry=1" if os.getenv("IFC_METRIC") == "1" else "?metricGeometry=0"))
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     ev = page.evaluate
     ev("window.dbg = __IRON_DEBUG__; window.v = game.view")

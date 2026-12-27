@@ -1,3 +1,5 @@
+import { metricProfile, switchProfile } from "../field/profile.js";
+import { playerRecord } from "../field/simulation/review.js";
 import { displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
 import { penetration, aimFactor } from "../field/simulation/physics.js";
 import { fieldMesh, sandbags } from "../field/defences.js";
@@ -17041,8 +17043,8 @@ class xD {
     (this.musicOsc?.stop(), (this.musicOsc = null));
   }
 }
-// The experimental profile uses the same physical scale in plan and elevation.
-const metricMap = new URLSearchParams(location.search).get("metricGeometry") === "1";
+// Resolve before creating terrain, save slots or the renderer.
+const metricMap = metricProfile(location.search, {getItem:key => localStorage.getItem(key)});
 const metricSpacing = Math.sqrt(8000 / Math.sqrt(3));
 const marchSpeed = u => u?.method === "leg" ? 3.5 : u?.cls === "recon" ? 9 : 6.5;
 const Fn = metricMap ? metricSpacing * worldMetre / Math.sqrt(3) : 1.22,
@@ -67270,7 +67272,7 @@ class c8 {
       getCampaignSession: () =>
         this.campaignSession ? structuredClone(this.campaignSession) : null,
       getLastTurnReview: () =>
-        this.lastTurnReview ? structuredClone(this.lastTurnReview) : null,
+        this.lastTurnReview ? playerRecord(this.lastTurnReview) : null,
       watchTurnReview: () => this.watchLastTurnReview(),
       recordTurnReview: (t = 1) => this.recordLastTurnReview(t),
       setAutoTurnReview: (t) => this.setAutoTurnReviewForTesting(t),
@@ -70117,6 +70119,18 @@ function f8() {
                             ],
                           }),
                           M.jsxs("button", {
+                            "data-testid": "geometry-profile",
+                            onClick: () => {
+                              if (confirm("Switch map scale and reload? Each scale keeps separate saves. Unsaved orders will be lost."))
+                                switchProfile(!metricMap);
+                            },
+                            children: [
+                              M.jsx(gg, { size: 15 }),
+                              M.jsx("span", { children: "Map scale" }),
+                              M.jsx("b", { children: metricMap ? "Metric · 68 m" : "Classic" }),
+                            ],
+                          }),
+                          M.jsxs("button", {
                             onClick: () => d.toggleQuality(),
                             children: [
                               M.jsx(gg, { size: 15 }),
@@ -70538,7 +70552,7 @@ function f8() {
                                   children: [
                                     "Runtime ",
                                     t.lastTurnReview.duration.toFixed(1),
-                                    "s · fog-filtered record",
+                                    "s · local review",
                                   ],
                                 }),
                               ],
@@ -70549,6 +70563,18 @@ function f8() {
                                   onClick: () =>
                                     d.watchClip(t.lastTurnReview.id),
                                   children: [M.jsx(Ar, { size: 14 }), " Watch"],
+                                }),
+                                M.jsx("button", {
+                                  title: "Save your side’s turn log without enemy snapshots",
+                                  onClick: () => {
+                                    const record = playerRecord(d.lastTurnReview);
+                                    const link = document.createElement("a");
+                                    link.download = "turn-" + record.round + "-player.json";
+                                    link.href = URL.createObjectURL(new Blob([JSON.stringify(record)], {type:"application/json"}));
+                                    link.click();
+                                    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                                  },
+                                  children: "Save log",
                                 }),
                                 t.canRecordVideo &&
                                   M.jsxs("button", {

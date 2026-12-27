@@ -86,3 +86,31 @@ test('physical replay clock preserves a minute and protects nested snapshots',()
   assert.ok(Object.isFrozen(record.events[0].path[0]));
   assert.throws(()=>{record.events[0].path[0].x=2});
 });
+
+import { metricProfile } from '../field/profile.js';
+import { playerRecord } from '../field/simulation/review.js';
+
+test('Fresh profiles use metric, classic saves stay accessible and overrides win', () => {
+  const slots = new Map(), storage = { getItem:k=>slots.get(k) };
+  assert.equal(metricProfile('',storage),true);
+  slots.set('iron-front.campaign.v1','{}');
+  assert.equal(metricProfile('',storage),false);
+  slots.set('iron-front.geometry.v1','1');
+  assert.equal(metricProfile('',storage),true);
+  assert.equal(metricProfile('?metricGeometry=0',storage),false);
+  assert.equal(metricProfile('?metricGeometry=1',storage),true);
+});
+
+test('Player export excludes enemy snapshots, diagnostic fields and unobserved movement', () => {
+  const units = [{id:2,side:0,q:1,r:2,secret:'private'}, {id:99,side:1,q:19,r:20}];
+  const clip = {kind:'turn-review',initialUnits:units,finalUnits:units,events:[
+    {type:'move',unitId:99,path:['hidden','hidden']},
+    {type:'strike',unitId:99,sourceVisible:false,targetId:2,from:'hidden',observerId:99,to:'1,2',ammoAfter:30},
+    {type:'move',unitId:2,path:['1,2','1,3'],post:{secret:'private'}}
+  ]};
+  const record = playerRecord(clip);
+  assert.doesNotMatch(JSON.stringify(record),/99|hidden|private|ammoAfter/);
+  assert.equal(record.events.length,2);
+  record.events[1].path.pop();
+  assert.equal(clip.events[2].path.length,2);
+});

@@ -1,6 +1,7 @@
 """Run both sides through all six operations and replay each turn from a save."""
 from functools import partial
 from http.server import ThreadingHTTPServer
+import os
 import shutil
 from threading import Thread
 
@@ -53,7 +54,7 @@ if __name__ == "__main__":
         ])
         page = browser.new_page(viewport={"width": 1280, "height": 720})
         page.route("**/assets/index-*.js", expose_engine)
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.goto(f"http://127.0.0.1:{server.server_port}/?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
         page.wait_for_function("window.simAPI && window.game", timeout=120000)
         for mission in MISSIONS:
             result = page.evaluate(SIMULATE, mission)

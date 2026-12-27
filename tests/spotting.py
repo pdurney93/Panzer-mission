@@ -3,6 +3,7 @@ from smoke import ROOT, LocalHandler, manual_clock
 from functools import partial
 from http.server import ThreadingHTTPServer
 from threading import Thread
+import os
 import shutil
 from playwright.sync_api import sync_playwright
 
@@ -10,7 +11,7 @@ from playwright.sync_api import sync_playwright
 def exercise(page, url):
     page.on("pageerror", lambda e: print(e))
     page.route("**/assets/index-*.js", manual_clock)
-    page.goto(url)
+    page.goto(url + "?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     page.locator(".home nav button").filter(has_text="Single missions").click()
     option = page.get_by_test_id("crew-sight")

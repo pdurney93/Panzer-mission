@@ -435,8 +435,7 @@ def main() -> int:
 
     js_source = (TOOLS_DIR / "browser_export.js").read_text(encoding="utf-8")
     server, url = start_server(REPO_ROOT, args.work_dir)
-    if args.metric:
-        url += "?metricGeometry=1"
+    url += f"?metricGeometry={int(args.metric)}"
     passes = []
     try:
         with sync_playwright() as pw:
