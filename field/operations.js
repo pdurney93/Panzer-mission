@@ -263,9 +263,11 @@ export class Operations {
     u.stress = Math.max(0, u.stress - (u.leader ? 2 : 1));
     if (
       !u.movedThisTurn &&
-      u.team?.some((m) => m.role === "medic" && m.status === "fit")
+      u.team?.some((m) => ["medic","bearer"].includes(m.role) && m.status === "fit")
     ) {
-      const patient = u.team.find((m) => m.status === "wounded");
+      // Casualties stay where they fell, even if their section withdraws.
+      const patient = u.team.find((m) => m.status === "wounded" &&
+        (!m.dropped || m.dropped === key(u)));
       if (patient) {
         patient.status = "treated";
         u.stress = Math.max(0, u.stress - 1);

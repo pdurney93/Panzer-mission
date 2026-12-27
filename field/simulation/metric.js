@@ -56,3 +56,20 @@ export function turnRecord(events, duration = 60) {
 export function eventsAt(record, seconds) {
   return record.events.filter(e => e.at <= Math.max(0, Math.min(record.duration, seconds)));
 }
+
+// World-space eye positions from local (right, forward) seats. The host
+// supplies only occupied seats. Positive yaw turns the forward axis toward X.
+export function eyePoints(origin, yaw, seats) {
+  const s=Math.sin(yaw), c=Math.cos(yaw);
+  return seats.map(({x,z,height})=>({
+    x:origin.x+x*c+z*s, z:origin.z+z*c-x*s, y:origin.y+height,
+  }));
+}
+
+export function silhouette(origin, height, clear) {
+  const samples=[.27,.6,.9].map(f=>({...origin,y:origin.y+height*f}));
+  const visible=samples.map(clear);
+  const count=visible.filter(Boolean).length;
+  return {fraction:count/3, hullDown:visible[2] && !visible[0],
+    aim:visible[1] ? samples[1] : visible[2] ? samples[2] : visible[0] ? samples[0] : null};
+}

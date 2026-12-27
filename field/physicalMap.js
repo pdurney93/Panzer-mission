@@ -1,6 +1,7 @@
 // Adapter from Iron Front's compressed map to the portable metre-space solver.
 // Ground height and object height follow the mesh scale. Horizontal positions
 // and distances follow scenario area. Neither depends on detail level or zoom.
+import { eyePoints, silhouette } from "./simulation/metric.js";
 import { houseSizes } from "./landscape.js";
 import { profiles, worldMetre } from "./scale.js";
 import { SurfaceIndex, flight, sweep } from "./simulation/physics.js";
@@ -59,6 +60,34 @@ export class PhysicalMap {
   sight(from, to) {
     const a = this.point(from);
     const b = this.point(to, to.post, to.method === "leg" ? 1.3 : to.method ? 1.9 : 2.1);
+    if (!this.ops?.rules?.metricGeometry || !to.method || !from.method)
+      return this.clearRay(a,b);
+    const target = to.method === "leg" ? b : this.point(to,to.post,this.body(to).top-this.body(to).base-.17);
+    return this.observers(from).some(eye => this.clearRay(eye,target) || this.clearRay(eye,b));
+  }
+  observers(unit) {
+    const origin = this.point(unit,unit.post,0);
+    const yaw = this.ops.api.yaw(unit);
+    if (unit.team && unit.line) {
+      const seats=unit.line.flatMap((seat,i) => unit.team[i]?.status === "fit"
+        ? [{...seat,height:unit.sheltered || unit.suppression >= 5 ? 1.08 : 1.55}] : []);
+      const eyes=eyePoints(origin,yaw,seats);
+      for(const eye of eyes) eye.y+=this.height(eye.x,eye.z)-origin.y;
+      return eyes;
+    }
+    if (unit.method === "leg") return [this.point(unit)];
+    const deck=profiles[unit.archetype]?.[3] ?? 1.6;
+    const seats=[{x:.35,z:.18,height:deck+.54},{x:-.42,z:1.16,height:deck-.28}];
+    if (unit.parts?.includes("crew")) seats.shift();
+    return eyePoints(origin,yaw,seats);
+  }
+  exposure(shooter,target) {
+    if (!this.ops.rules.metricGeometry || target.method === "leg") return null;
+    const a=this.point(shooter), body=this.body(target);
+    return silhouette({x:body.x,z:body.z,y:body.base},body.top-body.base,
+      b=>this.clearRay(a,b));
+  }
+  clearRay(a,b) {
     // Wall heights change during a turn. Only reuse terrain samples, and
     // only for identical endpoints on the same immutable ground mesh.
     if (sweep(a,b,0,this.walls(a,b)).kind !== undefined) return false;
@@ -103,7 +132,7 @@ export class PhysicalMap {
   trace(shooter, target, preview = false) {
     const { e, rules } = this.ops;
     const a = this.point(shooter),
-      b = this.point(target);
+      b = this.exposure(shooter,target)?.aim ?? this.point(target);
     const objects = this.walls(a, b);
     for (const u of e.state.units) {
       if (u.id === shooter.id || u.id === target.id) continue;

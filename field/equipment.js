@@ -454,7 +454,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     tag(p, 0, HIDE);
     return { knee, ankle };
   }
-  function infantry(p, c, axis, i, head, right, left) {
+  function infantry(p, c, axis, i, head, right, left, role) {
     const fabric = axis
         ? [0x646d62, 0x595f51, 0x626657, 0x697062]
         : [0x887655, 0x786849, 0x827455, 0x706047],
@@ -567,15 +567,33 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     p.box(web, 0.014, 0.069, 0.017, 0.08, 0.036, -0.067);
     along(p, 0x6b492f, [-0.07, 0.019, -0.107], [-0.064, 0.162, -0.115], 0.008);
     parcel(p, 0x494732, -0.067, 0.055, -0.111, 0.058, 0.067, 0.024, 0.008);
-    if (i === 0)
+    // Load-bearing gear follows the saved roster, independent of uniform colour.
+    if (role === "leader") {
+      for (const sign of sides) {
+        p.cyl(0x34342c,0.012,0.015,0.047,sign*0.014,0.116,0.093,0.16);
+        along(p,0x413928,[sign*0.045,0.21,0.078],[sign*0.015,0.13,0.094],0.002);
+      }
+    } else if (role === "medic" || role === "bearer") {
+      parcel(p,0x827352,-0.092,0.067,0.012,0.048,0.083,0.106,0.009);
+      p.box(0xa79465,0.052,0.019,0.11,-0.092,0.098,0.012);
+      along(p,0x746344,[0.054,0.198,0.093],[-0.09,0.08,0.064],0.006);
+    } else if (role === "assistant" || role === "gunner") {
+      parcel(p,0x54553b,-0.09,0.055,0.01,0.045,0.076,0.107,0.005);
+      for (const z of [-0.024,0.044])
+        p.box(0x363a2b,0.047,0.08,0.009,-0.09,0.055,z);
+    }
+    if (role === "radio") {
+      parcel(p,0x4b503a,0,0.143,-0.143,0.124,0.159,0.048,0.008);
+      p.cyl(0x242620,0.01,0.01,0.014,0.038,0.229,-0.141);
       along(
         p,
         0x393c33,
-        [-0.056, 0.174, -0.068],
-        [-0.052, 0.454, -0.096],
+        [-0.046, 0.218, -0.141],
+        [-0.052, 0.492, -0.153],
         0.003,
         0.0015,
       );
+    }
     tag(p, 0, CANVAS);
     arm(
       right,

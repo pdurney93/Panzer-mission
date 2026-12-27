@@ -142,3 +142,15 @@ test('Damaged bridges restrict heavy vehicles and lateral clearance', () => {
   assert.equal(canCross({damage:2},{width:2,tonnes:9}),true);
   assert.equal(canCross({}, {...tank,offset:.4}),false);
 });
+
+import { eyePoints, silhouette } from '../field/simulation/metric.js';
+test('Crew eyes rotate with the vehicle and a crest hides the lower hull',()=>{
+  const p={x:5,z:3,y:0};
+  const [eye]=eyePoints(p,Math.PI/2,[{x:1,z:2,height:2.25}]);
+  assert.ok(Math.abs(eye.x-7)<1e-8 && Math.abs(eye.z-2)<1e-8);
+  const target=silhouette(p,2,a=>a.y>1.4);
+  assert.equal(target.hullDown,true);
+  assert.equal(target.fraction,1/3);
+  assert.equal(target.aim.y,1.8);
+  assert.equal(silhouette(p,2,()=>false).aim,null);
+});

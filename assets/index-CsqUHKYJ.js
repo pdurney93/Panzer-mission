@@ -18017,7 +18017,7 @@ function SS(n) {
     n.cls === "tank" || n.cls === "antiTank" ? 3 : n.cls === "recon" ? 2 : 1,
   );
 }
-function uo(n, e, t, i, r, o = !1) {
+function uo(n, e, t, i, r, o = !1, exposure = 1) {
   const l = Ot[t],
     u = ut(n, e),
     h = r || n.cls === "artillery",
@@ -18054,7 +18054,7 @@ function uo(n, e, t, i, r, o = !1) {
       v === "flank" ? (Ee += 0.03) : v === "rear" ? (Ee += 0.06) : (Ee -= 0.02),
       e.immobilized && (Ee += 0.08),
       (Ee *= aimFactor(u,n.scatter,p?1.6:1.25) * g * (n.parts?.includes("turret") ? .55 : 1)),
-      (P = er(Ee, 0.06, 0.95)));
+      (P = er(Ee, 0.06, 0.95) * exposure));
   }
   let L = 0,
     V = 0,
@@ -18853,7 +18853,7 @@ class Ir {
             !this.lineClear(v, e)
           )
             return null;
-          const _ = uo(v, e, this.getTileAt(e.q, e.r).type, u, !1, !0);
+          const _ = this.fireEstimate(v, e, this.getTileAt(e.q, e.r).type, u, !1, !0);
           if (_.pHit < 0.22) return null;
           const w =
             _.expectedCasualties * 2 +
@@ -19188,12 +19188,17 @@ class Ir {
       reason: o ?? void 0,
     };
   }
+  fireEstimate(shooter,target,terrain,weather,support,opportunity=false) {
+    const fraction = support || shooter.cls === "artillery" ? 1 :
+      this.ops?.map.exposure(shooter,target)?.fraction ?? 1;
+    return uo(shooter,target,terrain,weather,support,opportunity,fraction);
+  }
   getHybridForecast(e, t, i) {
     const r = i ? [] : this.getSupportUnits(t, e),
       o = ki[this.state.weather ?? "clear"].artilleryFactor,
       l = this.getTileAt(t.q, t.r),
       u = this.getTileAt(e.q, e.r),
-      h = uo(e, t, l.type, o, !1),
+      h = this.fireEstimate(e, t, l.type, o, !1),
       p = ut(e, t),
       d =
         p <= this.getAttackRange(t) &&
@@ -19203,12 +19208,12 @@ class Ir {
     let m = 0,
       g = !1;
     if (d) {
-      const U = uo(t, e, u.type, o, !1);
+      const U = this.fireEstimate(t, e, u.type, o, !1);
       ((g = t.suppression + h.expectedSuppression >= 7 || Gt(t) === "shaken"),
         (m = U.expectedCasualties * 0.9 * (g ? 0.5 : 1)));
     }
     let v = 0;
-    for (const U of r) v += uo(U, e, u.type, o, !0).expectedCasualties;
+    for (const U of r) v += this.fireEstimate(U, e, u.type, o, !0).expectedCasualties;
     const b = Rn(h.expectedCasualties, 0, Math.max(0, t.strength)),
       _ = Rn(m + v, 0, Math.max(0, e.strength)),
       w = (U) => [
@@ -19367,7 +19372,7 @@ class Ir {
     const p = e.side === 0 || this.canSideSeeUnit(0, e),
       d = this.getTileAt(t.q, t.r),
       m = ki[this.state.weather ?? "clear"].artilleryFactor,
-      g = uo(e, t, d.type, m, i, o?.opportunity === !0),
+      g = this.fireEstimate(e, t, d.type, m, i, o?.opportunity === !0),
       v = _u(this.state),
       b = _u(this.state),
       _ = _u(this.state),
@@ -19693,7 +19698,7 @@ class Ir {
     for (const o of i) {
       if (!this.canWegoFireAt(e, o)) continue;
       const l = this.getTileAt(o.q, o.r),
-        u = this.isHybrid ? uo(e, o, l.type, t, !1) : null,
+        u = this.isHybrid ? this.fireEstimate(e, o, l.type, t, !1) : null,
         h = u
           ? u.expectedCasualties * 2 + u.expectedSuppression * 0.28
           : this.expectedDamage(e, o).expected,
@@ -20038,7 +20043,7 @@ class Ir {
           if (O) {
             const R = this.getTileAt(O.target.q, O.target.r),
               P = this.isHybrid
-                ? uo(
+                ? this.fireEstimate(
                     E,
                     O.target,
                     R.type,
@@ -49865,14 +49870,15 @@ function $M(n, e) {
     }
   );
 }
-function xL(n, e, templates, count) {
+function xL(n, e, templates, count, team) {
   const t = Tc(n), i = new xt(), r = new xt();
   r.position.y = 0.012;
   i.add(r);
   const o = [], l = [];
   for (const [h,p,d] of formation.slice(0,count)) {
     const variant=o.length===0 ? 0 : 1+(o.length-1)%4;
-    const key=n+variant;
+    const role=team?.[o.length]?.role ?? (variant===0 ? "radio" : "rifle");
+    const key=n+":"+variant+":"+role;
     if (templates.has(key)) {
       const man=figure(templates.get(key).clone(),h,p,d);
       r.add(man.group);
@@ -49920,7 +49926,7 @@ function xL(n, e, templates, count) {
     ((b.position.y = _), m.add(b));
     const w = new Bi();
     const head=new Bi(), right=new Bi(), left=new Bi();
-    field.infantry(w,t,n==="axis",variant,head,right,left);
+    field.infantry(w,t,n==="axis",variant,head,right,left,role);
     w.buildInto(b,e);
     for (const [parts,x,y,z] of [[head,.016,.22,.073],[right,.078,.179,.032],[left,-.075,.181,.034]]) {
       const joint=parts.buildInto(b,e);
@@ -49989,7 +49995,7 @@ function bL(n, e, t, templates) {
       return $M(e, t);
     default:
       return n.cls === "infantry"
-        ? xL(e, t, templates, n.maxStrength)
+        ? xL(e, t, templates, n.maxStrength,n.team)
         : n.cls === "antiTank"
           ? $M(e, t)
           : n.cls === "recon"
@@ -53547,7 +53553,7 @@ class k1 {
             0,
             Math.min(1, (e - v.start) / Math.max(0.001, v.duration)),
           ),
-          _ = my(v.path, v.lengths, v.total, b, p);
+          _ = my(v.path, v.lengths, v.total, v.ramp ? distanceAt(e-v.start,v.duration,v.ramp) : b, p);
         if ((v.total > 0.05 && (d = _.yaw), (m += _.distance), b < 1)) {
           const w = ss(0, 0.07, b) * (1 - ss(0.93, 1, b));
           g = { pitch: _.pitch, speedEnv: w, distance: _.distance };

@@ -21,3 +21,16 @@ Until checked, items remain open. See ASSET_PROVENANCE.md and ../CREDITS.md for 
 - [x] Classic field integration, stress (all six missions), replay and spotting passed. 26 Node checks passed.
 - [x] CC0 preparation and verification of 38 provenance records and 24 derived maps. No licence changes.
 - [x] Android 35 debug build, signature and alignment checks. Device testing remains open.
+
+## Integration checkpoint
+
+- [x] Headless viewer and actual Forward+ startup on Mesa llvmpipe, Vulkan 1.4.305. Havel first pass rendered at 960×540. This is a software correctness run.
+- [x] Havel Gate and Elbe Crossing each exported twice from a metric crew-sight run, 1,440 samples at 24 fps. State, geometry, pose and re-execution checks agreed within each pair. These captures predate the latest combat changes.
+- [x] Classic smoke passed all six operations and 16 bridge checks. Field, stress and spotting passed on the initial metric run. A metric replay failure revealed a displaced unit resuming an obsolete path. The corrected metric fixture passed position, timing, track contact, pose rewind, damage and state checks.
+- [x] 30 Node checks, including reversible acceleration profiles, swept hulls, bridge damage thresholds and silhouette sampling. Three Godot conversion checks. Eight offline cinematic tests passed, one legacy package fixture skipped.
+- [ ] Recheck final browser integration after changes to individual sight, hit chances, equipment and treatment.
+- [ ] Compare the revised materials at matched frames. The native viewer remains an experiment. Do not infer real GPU frame times from runs here.
+
+## Remaining modelling limits
+
+Metric review timing is continuous between recorded events. Authoritative attacks and movement still resolve at pulses. Retreat carry-over, fully concurrent path reservations, pivot collisions and tactical terrain deformation remain open. Vehicle mass, crew positions and three silhouette samples are approximations. A medic can only treat a casualty at the same tile. Equipment varies with the roster in the browser. The offline package still shares one prototype per archetype. Recheck crew and cover balance before relying on these values as historical data.

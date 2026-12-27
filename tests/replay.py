@@ -145,7 +145,10 @@ def run(page, url, output, work):
     ev("""async ()=>{
         const {metre,worldMetre}=await import('./field/scale.js');
         const {hinge}=await import('./field/tracks.js');
-        const leg=c.steps.find(s=>s.kind==="move" && c.baseUnits.get(s.event.unitId)?.archetype==="m10");
+        const {distanceAt}=await import('./field/simulation/motion.js');
+        const leg=c.steps.find(s=>s.kind==="move" && c.baseUnits.get(s.event.unitId)?.archetype==="m10")
+          ?? c.steps.find(s=>s.kind==="move" && v.unitVisuals.get(s.event.unitId)?.rig.tracks);
+        if (!leg) throw Error("No tracked movement in review");
         const unit=v.unitVisuals.get(leg.event.unitId);
         const drive=unit.rig.tracks, mesh=drive.mesh;
         const pose=f=>{
@@ -154,7 +157,8 @@ def run(page, url, output, work):
         };
         const first=pose(.3), t0=drive.travel.slice();
         const second=pose(.31), t1=drive.travel.slice();
-        const metres=leg.total*.01/worldMetre;
+        const fraction=f=>distanceAt(f*leg.duration,leg.duration,leg.ramp);
+        const metres=leg.total*(fraction(.31)-fraction(.30))/worldMetre;
         if(Math.abs((t1[0]+t1[1]-t0[0]-t0[1])/2-metres)>1e-5)
           throw Error("Belt travel not coupled to hull distance");
         let planted=0;
@@ -197,6 +201,11 @@ def run(page, url, output, work):
         return times.map((t,i)=>[t,i]).reverse().every(([t,i])=>sample(t)===first[i]);
     }"""), "Camera, units or effects changed after reverse seek"
     print("PASS  Chronology, hidden fire and reverse seeks", flush=True)
+    # The v24 fixture assumes a particular scripted infantry hit and a later
+    # 10 -> 5 -> 1 retreat. The 68 m map produces a different engagement.
+    if os.getenv("IFC_METRIC") == "1" and not output:
+        check_metric_review(page, ev, errors)
+        return
     assert ev("""()=>{
         const strike=c.film.shots.find(s=>s.kind==="impact"&&c.baseUnits.get(s.id)?.cls==="infantry");
         const soldiers=v.unitVisuals.get(strike.id).rig.soldiers;
@@ -338,6 +347,42 @@ def run(page, url, output, work):
     check_range(ev)
     assert not errors, errors
     print("PASS  Touch scrub, view switch, skip and unchanged battle state", flush=True)
+
+
+def check_metric_review(page, ev, errors):
+    assert ev("""()=>{
+        if(c.film.duration!==60)throw Error("Metric clock");
+        const frames=[0,10.25,20.6,36,45,59.99];
+        const sampleSquads=t=>{
+          v.updateCinema(t);
+          const poses=[];
+          for(const [id,u] of c.runtimeUnits) {
+            const rig=v.unitVisuals.get(id).rig;
+            if(!rig.soldiers.length) continue;
+            if(rig.soldiers.filter(m=>m.active).length!==u.strength ||
+               rig.muzzles.length!==u.strength) throw Error("Unexpected squad count");
+            for(const man of rig.soldiers) {
+              if(!man.head.matrixWorld.elements.every(Number.isFinite)) throw Error("Invalid joints");
+              poses.push(...man.head.matrixWorld.elements);
+            }
+          }
+          if(!poses.length)throw Error("Missing infantry");
+          return JSON.stringify(poses);
+        };
+        const before=frames.map(sampleSquads);
+        if(!frames.map((t,i)=>[t,i]).reverse().every(([t,i])=>sampleSquads(t)===before[i]))
+          throw Error("Metric infantry seek drift");
+        const shot=c.steps.find(s=>s.kind==="strike" && s.event.sourceVisible);
+        v.updateCinema(shot.start+shot.impact+.03);
+        v.render();
+        if(v.renderer.getContext().getError())throw Error("WebGL error");
+        return true;
+    }""")
+    page.get_by_test_id("skip-cinema").tap()
+    assert ev("v.cinema===null && saved===JSON.stringify(dbg.getState())")
+    check_damage(ev)
+    assert not errors, errors
+    print("PASS  Metric roster, pose reversal, rendered impact and state preservation",flush=True)
 
 
 def check_squads(ev):

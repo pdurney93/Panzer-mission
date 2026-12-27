@@ -193,6 +193,18 @@ export function squadRoster(view) {
         const age=c && hit===current?.[i] ? seconds-secondsAt(c.reviewClock,hit.at)
           : !c && hit.clock==="live" ? time-hit.at : Infinity;
         collapse(man,i,hit,age,view,scale,inverse,orient);
+        // A fallen casualty remains at the recorded impact. Only the wounded
+        // breathe or shift an arm. Never animate a dead or missing soldier.
+        const state = c && i >= initial ? c.baseUnits.get(id)?.team?.[i]?.status
+          : c ? c.clip.finalUnits?.find(u=>u.id===id)?.team?.[i]?.status
+          : unit.team?.[i]?.status;
+        if (state === "wounded" || state === "treated") {
+          const amount = ease((age-1.25)/0.5)*(state === "treated" ? 0.4 : 1);
+          const breath = Math.sin(seconds*2.2+i*1.37);
+          man.upper.position.y += amount*(0.003+0.002*breath);
+          man.head.rotation.x -= amount*(0.09+0.04*breath);
+          man.leftArm.rotation.z += amount*(0.25+0.09*breath);
+        }
       }
     });
     rig.muzzles=rig.soldiers.filter(m=>m.active).map(m=>m.muzzle);
