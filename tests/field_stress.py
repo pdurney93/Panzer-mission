@@ -25,9 +25,9 @@ def expose_engine(route):
     route.fulfill(status=200, body=source, content_type="text/javascript")
 
 
-SIMULATE = """id=>{
+SIMULATE = """([id,difficulty])=>{
     const {as,U2,Ir}=simAPI;
-    const e=game.createEngineForMission(as(id),"standard");
+    const e=game.createEngineForMission(as(id),difficulty);
     let turns=0,hits=0,stacks=0;
     while(e.state.status==="active" && turns<20) {
       const phase=e.state.round;
@@ -67,7 +67,7 @@ if __name__ == "__main__":
         page.goto(f"http://127.0.0.1:{server.server_port}/?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
         page.wait_for_function("window.simAPI && window.game", timeout=120000)
         for mission in MISSIONS:
-            result = page.evaluate(SIMULATE, mission)
+            result = page.evaluate(SIMULATE, [mission,os.getenv("IFC_DIFFICULTY","standard")])
             assert result["status"] != "active", (mission, result)
             print(mission, result, flush=True)
         browser.close()

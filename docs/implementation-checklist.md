@@ -62,3 +62,12 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] The focused engine fixture forces a withdrawal at second 55, verifies no teleport, restores twice and confirms the withdrawal overrides a fortify order on the following turn. It also saves after a spotting round, compares two salvos, tests lost communications and checks consumed ammunition.
 - [x] Six metric missions with the revised support rules passed the stress check before the withdrawal work. The browser played, sought and saved a byte-identical copy of the five-second Havel clip over a loopback HTTP server.
 - [ ] Verify combined changes and rerun spotting after a 30-second click timeout during simultaneous CPU rendering. Full temporal hull sweeps, accurate firing on the move and physical ground deformation remain open.
+
+## Recovery and verification
+
+- [x] GitHub Actions replay checks passed at 3a13bba and 0bcf18f. An earlier run caught an incompatible string evaluation in the map browser test. It now observes the clock without weakening the document security policy. [Build run](https://github.com/pdurney93/Panzer-mission/actions/runs/52169932275) packaged desktop and Android. Each CI debug build uses an ephemeral key.
+- [x] Fresh local metric field, spotting, turn boundaries, reverse orders, replay, desktop controls, both smoke suites and all 16 bridge approaches passed. The isolated [spotting job](https://github.com/pdurney93/Panzer-mission/actions/runs/52170142788) also passed.
+- [x] Combined 17-second Havel film with seven seconds of planning screens and ten seconds of recorded review. FFmpeg confirmed 408 frames at 24 fps, 960 × 540 yuv420p, 48 kHz stereo AAC. Chromium played, sought and saved matching bytes. The review uses events from turn 2 between seconds 17 and 27, before the latest withdrawal adjustment.
+- [x] Native terrain marks and smoke atlas correction. Both caches loaded headlessly. Godot 4.7.2 captured the corrected smoke at Havel frame 384. Capture shutdown is unreliable under software Vulkan. Do not use these timings to size a GPU.
+- [x] Resume restored a missing Desktop High 720p sample exactly and reproduced the original sound mix. The exporter has two checkpoint integrity tests.
+- [x] All 36 Node checks. Veteran planning changes passed six stress operations with matching reloads. Five defeats and one victory for the automated player call for further balance tests.

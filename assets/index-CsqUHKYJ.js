@@ -1,3 +1,4 @@
+import { combinedArms, planSequence, formation as orderFormation, engagementPriority, positionValue, needsRally } from "../field/simulation/doctrine.js";
 import { armour as RD, penetrationBands as PD } from "../field/data/armour.js";
 import { plateResistance, rangeRating } from "../field/simulation/armour.js";
 import { motion, distanceAt } from "../field/simulation/motion.js";
@@ -18163,12 +18164,17 @@ function firingDistance(unit) {
 }
 function U2(n, e) {
   if (n.state.status !== "active") return [];
+  const coordinated = metricMap && n.ops && n.state.difficulty === "veteran";
+  const doctrine = {...combinedArms,...n.ops?.rules?.doctrine};
   const t = [],
     i = new Set(),
     r = n.getVisibleEnemyUnits(e),
     o = n.state.difficulty === "veteran" ? 1.2 : 0.8,
     l = [...n.getAliveUnits(e)].sort((u, h) => u.id - h.id);
-  for (const u of l) {
+  if (coordinated) r.sort((a,b)=>a.id-b.id);
+  for (const u of coordinated ? planSequence(l) : l) {
+    if (u.withdrawal) continue;
+    const group = coordinated ? orderFormation(l,t,key=>n.getTile(key)) : null;
     const h = lt(u.q, u.r),
       p = Gt(u),
       d = u.immobilized || p === "broken" || u.movementLeft <= 0;
@@ -18178,10 +18184,20 @@ function U2(n, e) {
       const E = Eg(n, u, S, u.q, u.r);
       if (E <= 0) continue;
       const T =
-        E +
+        E + (group ? engagementPriority(S.id,group,doctrine) : 0) +
         (n.getObjectiveByPosition(S.q, S.r)?.major ? 1.2 : 0) -
         ut(u, S) * 0.15;
       T > g && ((g = T), (m = S));
+    }
+    if(group && !d && needsRally(u) && u.method!=="leg" && n.inEnemyZoc(u,u.q,u.r)) {
+      const back=n.ops.shiftPost(u,-8,true);
+      if(back && r.length) {
+        const dist=post=>Math.min(...r.map(enemy=>postRange({...u,post},enemy)));
+        if(dist(back)>dist(u.post)+1) {
+          t.push({unitId:u.id,kind:"move",destination:h,path:[h,h],shift:-8});
+          continue;
+        }
+      }
     }
     if (u.cls === "artillery") {
       if (u.ammo <= 1) {
@@ -18205,7 +18221,8 @@ function U2(n, e) {
           if (U < 2) continue;
           let O = 0;
           for (const P of r) O = Math.max(O, Eg(n, u, P, D.q, D.r));
-          const R = O * 2.8 - U * 1.1 + Ot[D.type].defense;
+          const R = O * 2.8 - U * 1.1 + Ot[D.type].defense +
+            (group ? positionValue(u,D,r,group,ut,()=>false,doctrine) : 0);
           R > T && ((T = R), (E = A));
         }
         if (E !== h && !i.has(E)) {
@@ -18245,7 +18262,7 @@ function U2(n, e) {
     }
     if (
       d ||
-      (m && firingDistance(u) > 1 && ut(u, m) >= firingDistance(u) - 1)
+      (m && !(group && needsRally(u)) && firingDistance(u) > 1 && ut(u, m) >= firingDistance(u) - 1)
     ) {
       m && t.push({ unitId: u.id, kind: "attack", targetId: m.id });
       continue;
@@ -18279,6 +18296,8 @@ function U2(n, e) {
         const cost = O === U ? Math.abs(gap - firingDistance(u)) : gap;
         ((D -= cost * 1.3 * o), N && (D -= ut(E, N) * 0.35));
       }
+      if (group) D+=positionValue(u,E,r,group,ut,target=>
+        Jl(target,E).zone!=="front" && Eg(n,u,target,E.q,E.r)>0,doctrine);
       (S === h && (D += 0.65), D > w && ((w = D), (_ = S)));
     }
     if (_ !== h && !i.has(_))

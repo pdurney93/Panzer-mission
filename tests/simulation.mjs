@@ -260,3 +260,24 @@ test("Scenario plate slope, wrapped aspect and metre range table",()=>{
   assert.throws(()=>rangeRating([[10,20],[10,10]],20));
   assert.throws(()=>plateResistance({front:{mm:40,slope:90}},0));
 });
+
+import {planSequence,formation,positionValue,engagementPriority} from "../field/simulation/doctrine.js";
+test("Veteran plans stage covering fire and favour supported flanks",()=>{
+  const gun={id:7,cls:"artillery",q:1,strength:8,ammo:2,suppression:0};
+  const tank={...gun,id:2,cls:"tank",q:0,range:4,maxStrength:10};
+  const section={...gun,id:4,cls:"infantry",q:0};
+  assert.deepEqual(planSequence([section,tank,gun]).map(u=>u.id),[7,4,2]);
+  const orders=[{unitId:7,targetId:10},{unitId:4,destination:"forward"}];
+  const group=formation([gun,tank,section],orders,()=>({q:4}));
+  const contacts=[{id:10,q:6,range:4}];
+  const distance=(a,b)=>Math.abs(a.q-b.q);
+  const score=(q,flank,unit=tank,fire=0)=>positionValue(unit,{q,fire},contacts,group,distance,()=>flank);
+  assert.ok(score(3,true)>score(3,false));
+  assert.ok(score(3,false)>score(1,false));
+  assert.ok(score(3,true, tank,3)<score(3,false));
+  const depleted={...tank,strength:2,q:4};
+  assert.ok(score(2,false,depleted)>score(5,false,depleted));
+  assert.ok(engagementPriority(10,group)>0);
+  group.commitments.set(10,3);
+  assert.ok(engagementPriority(10,group)<0);
+});
