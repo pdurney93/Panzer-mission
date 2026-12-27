@@ -1,0 +1,39 @@
+name: Metric replay checks
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - 'tools/cinematic/export_godot.py'
+      - 'tests/test_godot_export.py'
+      - '.github/workflows/metric-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check geometry and event timing
+        run: node --experimental-default-type=module --test tests/metric.mjs tests/simulation.mjs tests/desktop.mjs
+      - name: Install test dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install numpy Pillow playwright
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v4.5.1-stable_linux.x86_64" .venv/bin/godot
+      - name: Test the converter and viewer
+        run: |
+          source .venv/bin/activate
+          python tests/test_godot_export.py
+      - name: Verify real turn playback in Chromium
+        env:
+          EGL_PLATFORM: surfaceless
+        run: |
+          source .venv/bin/activate
+          playwright install chromium
+          python tests/metric_review.py

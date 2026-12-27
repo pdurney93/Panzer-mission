@@ -1,4 +1,27 @@
-# Desktop rendering decision
+# Native replay experiment
+
+The Godot 4.5+ Forward+ project in `desktop/` plays a local cache of a trusted offline capture. It has no network dependency. Run these commands from the project root after installing the capture dependencies in [Offline replay rendering](CINEMATIC_OFFLINE.md). Use an empty destination for each cache.
+
+```sh
+T=tools/cinematic
+P=cinematic/replays/havel-native
+CACHE="$PWD/cinematic/replays/havel-cache"
+python3 "$T/export_replay.py" --out "$P" --fps 24
+python3 "$T/cinematographer.py" "$P"
+python3 "$T/export_godot.py" "$P" "$CACHE"
+godot --path desktop --rendering-driver vulkan --resolution 1920x1080 -- "$CACHE"
+godot --path desktop --rendering-driver vulkan --resolution 1920x1080 -- "$CACHE" --benchmark
+```
+
+For experimental geometry use `--metric --crew-sight --order-plan auto` on the capture command. Use `--scenario elbe-crossing` with distinct package and cache directories for a second map. The historical Havel comparison frames below only apply to the original scripted run.
+
+Space pauses playback. Left and right step by one recorded frame. Home returns to the first frame. H hides the overlay. Escape exits. The player samples the recorded matrices directly, including articulated track shoes and infantry joint visibility. It preserves the camera's horizontal field of view and uses the original frame indices at cuts. Forward+ uses the game's terrain textures, road mask, normal maps, directional shadows, distance fog and ambient occlusion. The native viewer has simpler materials, wreck shading and flash lights. It lacks the offline smoke, audio, cinematic depth of field and full destruction effects. It does not yet replace the playable client.
+
+The cache includes both armies' private transforms. Keep it local. Retain the bundled credits with any shared render. Neither Python nor Blender is required at playback.
+
+Run `python3 tests/test_godot_export.py` with NumPy and Pillow. If Godot is on PATH it also starts a two-pass headless smoke test. A headless run checks loading and playback only. For a GPU trial, run the second command with a visible window. It reports load time, renderer and adapter, then median, 95th percentile and maximum frame intervals and peak reported video memory on the first and warm passes. Record hardware and driver separately. Hardware acceptance remains open.
+
+## Original comparison plan
 
 **Recommendation for v21** — keep the shared game rules and Android client. Trial a Windows and Linux replay viewer with Godot 4 Forward+ on Vulkan. Decide on a playable native client after a measured comparison. This is a proposal. The shipped desktop game still runs in a browser.
 

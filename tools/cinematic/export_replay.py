@@ -394,6 +394,7 @@ def main() -> int:
     parser.add_argument("--scenario", default="havel-gate")
     parser.add_argument("--difficulty", choices=("standard", "veteran"), default="standard")
     parser.add_argument("--crew-sight", action="store_true")
+    parser.add_argument("--metric", action="store_true", help="Capture the experimental full-scale map and minute clock")
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--order-plan", choices=("auto","havel-west-duel"), default=None)
     parser.add_argument("--fps", type=int, choices=(24,30), default=24)
@@ -403,13 +404,15 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.order_plan is None:
-        args.order_plan = "havel-west-duel" if args.scenario == "havel-gate" and not args.crew_sight else "auto"
+        args.order_plan = "havel-west-duel" if args.scenario == "havel-gate" and not args.crew_sight and not args.metric else "auto"
     if args.out is None:
         if not re.fullmatch(r"[a-z0-9-]+", args.scenario):
             parser.error("Invalid scenario id")
         suffix = "-30fps" if args.fps == 30 else ""
         if args.order_plan == "auto" and args.scenario == "havel-gate":
             suffix += "-auto"
+        if args.metric:
+            suffix += "-metric"
         if args.crew_sight:
             suffix += "-crews"
         if args.difficulty == "veteran":
@@ -432,6 +435,8 @@ def main() -> int:
 
     js_source = (TOOLS_DIR / "browser_export.js").read_text(encoding="utf-8")
     server, url = start_server(REPO_ROOT, args.work_dir)
+    if args.metric:
+        url += "?metricGeometry=1"
     passes = []
     try:
         with sync_playwright() as pw:

@@ -4,6 +4,7 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 from threading import Thread
 import shutil
+import os
 from playwright.sync_api import sync_playwright
 
 
@@ -32,6 +33,9 @@ def exercise(page, url):
       for(const s of c.steps){
         if(s.kind==="strike"){
           shots++;
+          if(s.event.sourceVisible && !c.effects.some(f=>f.kind==="muzzle" &&
+             Math.abs(f.time-s.event.simTime)<1e-6 && f.seed===s.event.unitId))
+            throw Error("Muzzle effect shifted from recorded time");
           if(c.steps.some(m=>m.kind==="move" && m.event.unitId===s.event.unitId &&
              m.start<s.start && m.start+m.duration>s.start+1e-6))
             throw Error("Shooter left its firing post before discharge");
@@ -62,7 +66,7 @@ def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
-            executable_path=shutil.which("chromium"),
+            executable_path=None if os.getenv("CI") else shutil.which("chromium"),
             args=["--enable-unsafe-swiftshader"],
         )
         try:

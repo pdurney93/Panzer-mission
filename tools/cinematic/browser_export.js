@@ -749,7 +749,7 @@
         const s = c.steps[si];
         if (s.kind !== "strike" || !s.event) continue;
         if (s.event.sourceVisible === false) continue; // hidden shooter: never expose muzzle
-        const iFire = s.start + (s.muzzleAt || 0.14);
+        const iFire = s.start + (s.muzzleAt ?? 0.14);
         const rFire = reviewClockForStep(iFire);
         v.updateCinema(rFire);
         v.scene.updateMatrixWorld(true);

@@ -53243,7 +53243,7 @@ class k1 {
     for (const h of t.steps)
       if (h.kind === "strike" && h.event) {
         if (
-          i >= h.start + (h.muzzleAt || 0.4) &&
+          i >= h.start + (h.muzzleAt ?? 0.4) &&
           h.event.unitId !== void 0 &&
           h.event.ammoAfter !== void 0
         ) {
@@ -53302,7 +53302,7 @@ class k1 {
             distanceWorld: Math.hypot(b, _),
             heightDelta: v.y - g.y,
             localTime: i - h.start,
-            muzzleAt: h.muzzleAt || 0.4,
+            muzzleAt: h.muzzleAt ?? 0.4,
             impact: h.impact,
             support: !!h.event.support,
           },
@@ -53606,7 +53606,7 @@ class k1 {
           distanceWorld: Math.hypot(v, b),
           heightDelta: g.y - m.y,
           localTime: e - u.start,
-          muzzleAt: u.muzzleAt || 0.14,
+          muzzleAt: u.muzzleAt ?? 0.14,
           impact: u.impact,
           support: !!u.event.support,
         },
@@ -53796,7 +53796,7 @@ class k1 {
     };
     for (const u of t.steps)
       if (u.kind === "strike" && u.event) {
-        const h = u.muzzleAt || 0.4,
+        const h = u.muzzleAt ?? 0.4,
           p = u.event.unitId;
         u.event.targetId;
         const d = u.start + h,
@@ -54079,7 +54079,7 @@ class k1 {
         const d = new B(p.x - h.x, 0, p.z - h.z);
         (d.lengthSq() < 0.001 && d.set(0, 0, 1), d.normalize());
         const m = new B(-d.z, 0, d.x),
-          g = e.muzzleAt || 0.4;
+          g = e.muzzleAt ?? 0.4;
         if (t < g + 0.2)
           (o
             .copy(h)
