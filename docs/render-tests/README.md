@@ -15,3 +15,10 @@ Elbe Crossing frame 192 from the second metric package, also 960 × 540. These c
 ![Havel Gate frame 384](Havel-Sherman.png)
 
 The close Sherman view revealed that a native smoke card displayed the full 4 × 4 data atlas. The viewer now reads the red channel as density, the green channel as illumination and gives each plume one cell. This corrected capture uses the same Havel sequence, native Forward+ and 960 × 540 resolution.
+
+## Scout crossing
+
+Browser Desktop High, Havel Gate, standard difficulty, metric crew sight, turn two, at 515/24 seconds. Same replay camera at 1280 × 720, JPEG quality 0.97. The first capture used ecf41c8. The second includes new scout axles, towing lugs, cooling louvers, lamp guards and exhaust. Two returns to this time in the new build gave byte-identical images. These details are interpretive and do not establish exact factory layouts.
+
+![Before scout fittings](Scout-before.jpg)
+![After scout fittings](Scout-after.jpg)

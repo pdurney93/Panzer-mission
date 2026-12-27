@@ -1332,6 +1332,44 @@ export function fieldKit({
       part.box(0x756e5c, 0.027, 0.024, 0.007, g, 0.362, 0.165 + j * 0.012);
   }
   function scout(h, g, c, allied) {
+    // Both scout hulls use the same local +Z forward axis. Keep fittings on
+    // the chassis batch so articulation never drags the axles with the tyres.
+    const rear=allied ? -.64 : -.62;
+    const dark=0x252421;
+    for (const z of (allied ? [-.42,0,.42] : [-.4,.4])) {
+      h.cyl(c.steel,.036,.036,.82,0,.162,z,0,0,PI/2,8);
+      h.cyl(c.trim,.073,.073,.13,0,.166,z,0,0,PI/2,8);
+      for (const side of [-1,1])
+        h.box(c.steel,.046,.04,.29,side*.26,.195,z);
+    }
+    // Recessed cooling panel with angled louvers and bolted rear access door.
+    h.box(c.trim,.47,.184,.043,0,.352,rear+.007);
+    h.box(dark,.407,.122,.02,0,.359,rear-.019);
+    for(let i=0;i<5;i++)
+      h.box(c.hull,.401,.013,.038,0,.307+i*.025,rear-.03,-.38);
+    h.box(c.trim,.014,.133,.025,0,.36,rear-.042);
+    for (const side of [-1,1]) {
+      h.box(c.hub,.071,.021,.024,side*.158,.434,rear-.022);
+      for(let j=0;j<3;j++)
+        h.cyl(c.hub,.007,.007,.014,side*.217,.295+j*.06,rear-.017,PI/2,0,0,6);
+      h.box(c.steel,.075,.062,.046,side*.292,.266,rear+.005);
+      for(const s of [-1,1])
+        h.box(c.trim,.014,.051,.064,side*.292+s*.022,.255,rear-.038);
+      h.cyl(c.hub,.012,.012,.077,side*.292,.254,rear-.062,0,0,PI/2,8);
+      // Blackout lamps and a folded guard on either end of the rear apron.
+      h.box(c.steel,.078,.056,.038,side*.455,.347,-.666);
+      h.box(0x76271a,.055,.013,.01,side*.455,.346,-.69);
+      h.box(c.hull,.085,.01,.048,side*.455,.374,-.671);
+      // Canvas roll tie-downs, clasps and fender stiffening flanges.
+      h.cyl(c.trim,.038,.038,.014,side*.118,.59,-.44,0,0,PI/2,10);
+      for(const j of [-1,1]) {
+        h.box(c.hub,.022,.036,.019,side*.43,.527,-.251+j*.084);
+        h.box(c.trim,.01,.03,.913,side*.43+j*.092,.39,-.005);
+      }
+    }
+    h.cyl(0x544839,.032,.032,.27,.285,.401,rear+.086,PI/2,0,0,10);
+    h.cyl(dark,.023,.023,.008,.285,.401,rear-.049,PI/2,0,0,10);
+
     for (const side of [-1, 1]) {
       const x = side * 0.43;
       h.box(c.hull, 0.214, 0.024, 1.19, x, 0.403, -0.01);
