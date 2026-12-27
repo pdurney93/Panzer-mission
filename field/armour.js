@@ -1,6 +1,7 @@
 // Models by Joanthan To, CC BY 4.0. See CREDITS.md and tools/armour.
 // One offline buffer per chassis. A bad asset leaves that unit's original
 // procedural kit in service and does not prevent a mission from loading.
+import { trackWorkshop } from "./tracks.js";
 import { metre, profiles } from "./scale.js";
 const stock = new Map();
 await Promise.all(
@@ -14,7 +15,7 @@ await Promise.all(
         res.body.pipeThrough(new DecompressionStream("gzip")),
       ).arrayBuffer();
       const size = new DataView(bytes).getUint32(0, true);
-      const { parts, pivots, radius } = JSON.parse(
+      const { parts, pivots, radius, axles, ends } = JSON.parse(
         new TextDecoder().decode(new Uint8Array(bytes, 4, size)),
       );
       let cursor = size + 4;
@@ -31,7 +32,7 @@ await Promise.all(
       }));
       if (cursor !== bytes.byteLength || parts.length !== pivots.length)
         throw Error("Invalid mesh table");
-      stock.set(type, { meshes, pivots, radius });
+      stock.set(type, { meshes, pivots, radius, axles, ends });
     } catch (error) {
       console.warn("Armour fallback", type, error);
     }
@@ -119,9 +120,18 @@ function material(view, maps, type) {
         float border=length(st)*cos(1.256637-a);
         plate=mix(plate,chalk,fade*.85*(1.-smoothstep(.3,.32,border)));
       }
-      plate=mix(plate,vec3(.28,.241,.18),polished*.54);
+      // Gravity streaks on vertical plates, cast texture on rounded armour
+      // and a broken wet tide line just above the running gear.
+      vec2 vertical=vec2(N.x>N.z?P.z:P.x,P.y);
+      float runoff=texture2D(grime,vertical*vec2(1.25,.112)).r;
+      float wet=smoothstep(.37,.69,runoff)*(1.-N.y)*smoothstep(.24,.82,P.y);
+      float fleck=texture2D(coat,sheet*5.81).r;
+      float chips=smoothstep(.55,.76,paint.r*.38+fleck*.42+polished*.6);
+      plate*=1.-.19*wet;
+      plate=mix(plate,vec3(.23,.206,.158),clamp(polished*.38+chips*.57,0.,1.));
       plate*=clamp(.97+(paint.r-.4)*1.66+(dust-.51)*1.11+(fine-.4)*1.06,.36,1.88);
-      plate=mix(plate,vec3(.088,.057,.032)*(.34+1.36*dust+.92*(fine-.4)),.74*dirt);
+      float splash=smoothstep(.48,.66,mud*.42+dust*.28+fleck*.48)*clamp(1.65-P.y,0.,1.);
+      plate=mix(plate,vec3(.088,.057,.032)*(.41+1.36*dust+.86*(fine-.4)),.61*dirt+.32*splash);
       plate+=vec3(.035,.029,.021)*smoothstep(.45,.66,mud)*max(stockN.y,0.);
       diffuseColor.rgb=plate*mix(.09,1.08,pow(cavity,1.3));
     `,
@@ -129,7 +139,7 @@ function material(view, maps, type) {
         .replace(
           "#include <roughnessmap_fragment>",
           `
-      float roughnessFactor=clamp(.72+.21*dirt-.3*polished-.13*steel+.16*(dust-.5),.31,1.);
+      float roughnessFactor=clamp(.79-.19*wet-.15*splash-.34*polished-.12*steel+.16*(dust-.5),.31,1.);
     `,
         )
         .replace(
@@ -144,7 +154,7 @@ function material(view, maps, type) {
       vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
       vec3 rx=cross(dy,normal),ry=cross(normal,dx);
       float det=dot(dx,rx);
-      float height=(.53*dust+.31*paint.r+.16*fine)*(.00022+.00047*dirt);
+      float height=(.49*dust+.26*paint.r+.19*fine+.06*fleck)*(.00022+.00063*dirt)+.00043*splash;
       vec3 grad=sign(det)*(dFdx(height)*rx+dFdy(height)*ry);
       normal=normalize(normal-clamp(grad/max(abs(det),1.e-12),vec3(-.36),vec3(.36)));
     `,
@@ -153,7 +163,8 @@ function material(view, maps, type) {
   return m;
 }
 
-export function armourWorkshop(view, maps, Geometry, Attribute, Mesh) {
+export function armourWorkshop(view, maps, Geometry, Attribute, Mesh, Parts, Instanced, Color) {
+  const installTracks = trackWorkshop(view, Parts, Instanced, Color);
   const kits = new Map();
   function kitFor(type, asset) {
     if (!kits.has(type)) {
@@ -189,14 +200,58 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh) {
     return kits.get(type);
   }
   return (rig, type) => {
-    const asset = stock.get(type);
-    if (!asset) return;
-    const { geometries, finish } = kitFor(type, asset);
+    const derivative = type === "m10" || type === "priest";
+    const pattern = derivative ? "sherman" : type;
+    const asset = stock.get(pattern);
+    if (!asset && type !== "wespe") return;
     const { suspension, turret, gun, recoilSlide, muzzle } = rig;
     const chassis = suspension.children.filter((c) => c !== turret);
     const top = turret.children.filter((c) => c !== gun);
     const tube = recoilSlide.children.filter((c) => c !== muzzle);
-    const rear = chassis.find((c) => c.isMesh).geometry.boundingBox.min.z;
+    const hull = chassis.find((c) => c.isMesh).geometry;
+    const rear = hull.boundingBox.min.z;
+    if (derivative || type === "wespe") {
+      // Keep the type-specific superstructure and gun, remove the
+      // old shoe strip and any suspension being replaced below it.
+      const ranges = suspension.userData.runningGear;
+      const keep = [];
+      for (let j=0; j<hull.attributes.position.count; j++)
+        if (!ranges.some(([a,b]) => j>=a && j<b)) keep.push(j);
+      hull.setIndex(keep);
+    }
+    if (type === "wespe") {
+      const axle = rig.wheels.slice(0,5).map(w =>
+        [w.position.y/metre,(w.position.z-rear)/metre,w.position.y/metre-.037]);
+      const x = Math.abs(rig.wheels[0].position.x)/metre;
+      const end = profiles.wespe[0] * .414 * 1.04 / 1.12;
+      const centre = -rear/metre;
+      axle.push([.56,centre-end,.315],[.56,centre+end,.315]);
+      installTracks(rig, type, axle, rear, 1, (x-.082)/.933);
+      return;
+    }
+    const { geometries, finish } = kitFor(pattern, asset);
+    const span = profiles[type][0] / profiles[pattern][0];
+    const lateral = profiles[type][1] / profiles[pattern][1];
+    const wheels = asset.pivots.slice(3,3+asset.axles).map(([y,z],i) =>
+      [y,z*span, i < asset.axles-2 ? y-.037 : asset.ends[i-asset.axles+2][2]+.026]);
+    const gear = [];
+    for (let i=3; i<geometries.length; i++) {
+      const part = new Mesh(geometries[i],finish);
+      const [y,z] = asset.pivots[i];
+      part.castShadow = part.receiveShadow = true;
+      part.position.set(0,y*metre,rear+z*span*metre);
+      part.scale.x = lateral;
+      if (i >= 3+2*asset.axles) part.scale.z = span;
+      suspension.add(part);
+      gear.push(part);
+    }
+    installTracks(rig,pattern,wheels,rear,span,lateral);
+    rig.tracks.gear = gear;
+    rig.tracks.radii = [...Array(asset.axles-2).fill(asset.radius),...asset.ends.map(d=>d[2])];
+    if (derivative) {
+      for (const w of rig.wheels) w.visible = false;
+      return;
+    }
     const [, race, bore] = asset.pivots;
     // Preserve the proxy rest pose for geometry measurements.
     const oldTop = turret.position.clone();
@@ -212,7 +267,7 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh) {
     for (const part of tube) part.position.add(oldBore);
     muzzle.position.z = rig.barrelLength =
       (profiles[type][2] - bore[1]) * metre;
-    const full = geometries.map((geometry, j) => {
+    const full = geometries.slice(0,3).map((geometry, j) => {
       const piece = new Mesh(geometry, finish);
       const [y, z] = asset.pivots[j];
       if (j === 1) turret.add(piece);
@@ -226,21 +281,32 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh) {
       return piece;
     });
     rig.detail = {
-      full,
+      full: [...full,...gear],
       proxy: [...chassis, ...top, ...tube],
-      radius: asset.radius * metre,
     };
   };
 }
 // One silhouette and finish at every magnification. The original kit
 // remains in service only when this chassis has no loaded model.
-export function showArmour(unit) {
-  const rig = unit.rig;
-  if (!rig.detail) return;
-  const { full, proxy, radius } = rig.detail;
-  for (const piece of proxy) piece.visible = false;
-  for (const piece of full) piece.visible = true;
-  for (let i = 3; i < full.length; i++)
-    full[i].rotation.x =
-      (rig.wheels[0].rotation.x * rig.wheelRadius) / radius;
+export function showArmour(unit, turn = 0) {
+  const { rig } = unit;
+  if (rig.detail) {
+    for (const piece of rig.detail.proxy) piece.visible = false;
+    for (const piece of rig.detail.full) piece.visible = true;
+  }
+  const drive = rig.tracks;
+  if (!drive) return;
+  const distance = rig.wheels[0].rotation.x * rig.wheelRadius / metre;
+  drive.update(distance, turn, unit);
+  if (!drive.gear) {
+    for (let j=0; j<rig.wheels.length; j++) {
+      const side = j < drive.axles.length ? 0 : 1;
+      rig.wheels[j].rotation.x = drive.travel[side]*metre/rig.wheelRadius;
+    }
+  } else {
+    const n = drive.radii.length;
+    for (let side=0; side<2; side++)
+      for (let i=0; i<n; i++)
+        drive.gear[side*n+i].rotation.x = drive.travel[side]/drive.radii[i];
+  }
 }

@@ -42,9 +42,9 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
     }
     return materials.get(map);
   }
-  function put(parts, sites, map, normal, cut = true) {
+  function put(parts, sites, map, normal, cut = true, stage = 0) {
     if (!sites.length || !parts.geos.length) return;
-    instances(
+    const batch = instances(
       v,
       merge(parts.geos, false),
       material(map, normal),
@@ -52,6 +52,8 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
       true,
       cut,
     );
+    batch.userData.damageStage=stage;
+    if(stage) batch.visible=false;
   }
   const timber = "weathered_brown_planks_diff",
     stone = "old_stone_wall_02_diff";
@@ -307,18 +309,86 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
         trim.box(0x89533e, 0.047, 0.194, 0.052, x, h + rise - 0.013, -0.042);
         trim.box(0x54433b, 0.059, 0.018, 0.066, x, h + rise + 0.083, -0.042);
       }
-    put(base, sites, stone);
+    put(base, sites, stone,null,true,-1);
+    const siding = barn ? timber : brick ? "medieval_red_brick_diff" : "rough_plaster_brick_02_diff";
     put(
       wall,
       sites,
-      barn
-        ? timber
-        : brick
-          ? "medieval_red_brick_diff"
-          : "rough_plaster_brick_02_diff",
+      siding,
       kind === 0 ? "rough_plaster_brick_02_nor_gl" : null,
     );
     put(trim, sites);
     put(roof, sites, "clay_roof_tiles_02_diff", "clay_roof_tiles_02_nor_gl");
+
+    // Alternate shared kits have actual holes, exposed timbers and partial
+    // walls. Both stages reuse the intact footprint, foundations and stone.
+    for (const stage of [1,2]) {
+      const masonry = new Parts(), rafters = new Parts(), tiles = new Parts();
+      const pigment = brick ? 0xb8a496 : barn ? 0x655341 : 0xab9a81;
+      const rand = k => {
+        const v=Math.sin(713.43*k+kind*3.19+stage*1.417)*9657.381;
+        return v-Math.floor(v);
+      };
+      const ruined = stage===2;
+      const char = 0x3b3027;
+      for (const side of [-1,1]) {
+        // A stair-stepped masonry breach, with scorched exposed courses.
+        for (let j=0;j<17;j++) {
+          const x=w*((j+.5)/17-.5);
+          const hole=Math.abs(j-(side>0 ? 10 : 6));
+          const high=ruined ? h*(.12+(.36+.39*rand(j*4+side))*Math.min(1,hole/6))
+            : h*(side<0 ? 1 : Math.min(1,.16+.21*hole+.17*rand(j)));
+          const opening=(j===4||j===5||j===12||j===13) && high>.71*h;
+          const z=side*(d*.5-.014);
+          masonry.box(pigment,w/17+.0001,opening ? h*.26 : high,.029,x,
+            (opening?h*.26:high)*.5,z);
+          if(opening)masonry.box(0x877360,w/17+.0001,high-h*.66,.029,x,
+            (high+h*.66)/2,z);
+          if(high<h*.99)
+            masonry.box(0x5c4840,w/17,.016,.032,x,high,z,rand(j)*.27);
+        }
+        for(let j=0;j<10;j++) {
+          const z=d*((j+.5)/10-.5);
+          const high=ruined ? h*(.18+.17*rand(j+side)+.31*Math.abs(j-4.5)/4.5) :
+            h + rise*(1-Math.abs(z)*2/d)*(side<0 ? .19 : .8);
+          masonry.box(pigment,.028,high,d/10+.0001,side*(w-.028)*.5,high*.5,z);
+        }
+      }
+      for(let j=0;j<11;j++) {
+        const x=(j-5)*w/10;
+        if(!ruined && (j<3||j>7)) {
+          rafters.box(char,.014,.022,d,x,h-.008,0);
+          for(const side of [-1,1])
+            rafters.box(char,.014,.021,length,x,h+rise*.5,d*.25*side,side*slope);
+        } else {
+          rafters.box(char,.015,.024,d*(.32+.5*rand(j)),x,.073+.055*rand(j),
+            .06,rand(j)*1.4-.7,j*.66);
+        }
+        if(!ruined && j<9)
+          tiles.box(0x74564a,w/10+.001,.014,length,x,h+rise*.47,-d*.25,-slope);
+        if(!ruined && (j<2||j>8))
+          tiles.box(0x85614b,w/10+.001,.016,length*.8,x,h+rise*.38,d*.31,slope);
+      }
+      // Preserve the courses across adjacent broken wall fragments.
+      for (const geo of masonry.geos) {
+        const {position,normal,uv}=geo.attributes;
+        for(let i=0;i<position.count;i++) {
+          const side=Math.abs(normal.getX(i))>.5;
+          const u=side ? position.getZ(i)/d : position.getX(i)/w;
+          uv.setXY(i,u+.5,(position.getY(i)-.02)/(h-.02));
+        }
+      }
+      const rubble = new Parts();
+      for(let j=1;j<=190;j++){
+        const x=(rand(j*3)-.5)*w*1.29, z=(rand(j*3+1)-.5)*d*1.61;
+        const size=.013+.028*rand(j*3+2);
+        rubble.box([0x67584a,0xa4947c,0x835945,0x473a33][j%4],
+          size,.017,size*.64,x,(Math.abs(x)>w*.52||Math.abs(z)>d*.52 ? .006 : .031)+size*rand(j*7)*.68,z,j*.83,j*1.24,j*.3);
+      }
+      put(masonry,sites,siding,null,true,stage);
+      put(rubble,sites,stone,null,true,stage);
+      put(rafters,sites,timber,null,true,stage);
+      put(tiles,sites,"clay_roof_tiles_02_diff",null,true,stage);
+    }
   }
 }

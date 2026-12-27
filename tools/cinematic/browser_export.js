@@ -205,6 +205,11 @@
       rig.wheels.forEach((w, j) => addPivot(w, "wheel" + j));
     }
 
+    const drive = rig.tracks;
+    if (drive) {
+      if (!imported) drive.gear?.forEach((mesh,i) => addPivot(mesh,"runningGear"+i));
+      addPivot(drive.mesh, "shoe");
+    }
     if (method === "leg" && rig.soldiers) {
       for (const leg of rig.soldiers.flatMap((s) => [s.leftLeg, s.rightLeg])) {
         if (leg) {
@@ -233,6 +238,7 @@
 
     const proxySet = new Set(imported ? rig.detail.proxy : []);
     const detailSet = new Set(imported ? rig.detail.full : []);
+    if (drive) detailSet.add(drive.mesh);
     const slots = selected.map(() => new Map());
 
     const considerMesh = (mesh) => {
@@ -267,7 +273,7 @@
     };
 
     if (imported) {
-      for (const m of rig.detail.full) considerMesh(m);
+      for (const m of detailSet) considerMesh(m);
     } else if (u.body) {
       u.body.traverse(considerMesh);
     }
@@ -283,7 +289,14 @@
       })),
     }));
 
-    return { archetype, imported, pivots: templatePivots };
+    // One mesh prototype and a small path table replace hundreds of
+    // redundant matrices per frame. Distances and suspension are recorded.
+    const track = drive && {
+      count: drive.count, pitch: drive.pitch, rear: drive.rear, offset: drive.offset,
+      road: drive.axles.map(w=>w[1]),
+      path: drive.loop.points.map(p=>[p.at,p.z,p.y]),
+    };
+    return { archetype, imported, pivots: templatePivots, track };
   }
 
   function selectedNodesForTemplate(u, template) {
@@ -547,7 +560,7 @@
       // share identical instanceMatrix arrays into one prototype with parts.
       const instBatches = [];
       v.battlefieldRoot.traverse((o) => {
-        if (o.isInstancedMesh && o.count > 0) {
+        if (o.isInstancedMesh && o.count > 0 && !o.userData.dynamic && !(o.userData.damageStage>0)) {
           const arr = o.instanceMatrix.array.slice(0, o.count * 16);
           const b64 = toB64(new Float32Array(arr));
           const geom = o.geometry;
@@ -679,7 +692,7 @@
         const unitRows = [];
         const activeEffects = [];
         for (const e of c.effects) {
-          if (e.time <= r && r < e.endTime) {
+          if (e.time <= v.elapsed && v.elapsed < e.endTime) {
             activeEffects.push(e.index);
           }
         }
@@ -712,6 +725,7 @@
             rootPos: [wp.x, wp.y, wp.z],
             muzzle: mi,
             pivots,
+            belts: u.rig.tracks?.travel.map((t, side)=>[t,...u.rig.tracks.springs[side]]),
             speedEnv: c.unitMoveInfo.get(id) ? c.unitMoveInfo.get(id).speedEnv : 0,
             inMoveInfo: c.unitMoveInfo.has(id),
             yaw: c.unitYaws.get(id) !== undefined ? c.unitYaws.get(id) : 0,

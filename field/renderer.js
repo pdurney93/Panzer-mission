@@ -1,3 +1,5 @@
+import { destruction } from "./destruction.js";
+import { wheelMarks, rutSampler } from "./ruts.js";
 import { grove } from "./grove.js";
 import { undergrowth } from "./undergrowth.js";
 import { equipment } from "./equipment.js";
@@ -142,6 +144,7 @@ export function fieldKit({
   // The original matrices stay intact, including shadows and instance colours on return.
   function updateSightline(v) {
     if (!v.occluders) return;
+    v.damage.update();
     v.trimPlants?.();
     v.updateGrass?.();
     const a = v.camera.position,
@@ -157,7 +160,7 @@ export function fieldKit({
       dz = b.z - a.z,
       span = dx * dx + dz * dz;
     for (const { batch, items } of v.occluders) {
-      let changed = false;
+      let changed = false, showing = 0;
       const data = batch.instanceMatrix.array;
       items.forEach(({ x, y, z }, i) => {
         const t = ((x - a.x) * dx + (z - a.z) * dz) / (span || 1);
@@ -168,12 +171,15 @@ export function fieldKit({
           t < 1.11 &&
           side < (v.cinema?.directed ? 0.53 : 1.3) &&
           a.y + t * (b.y - a.y) < y + 2.55;
-        const h = obstructs ? -140 : Math.fround(y);
+        const hidden = v.damage.pose(batch,items[i],i,obstructs);
+        const h = hidden ? -140 : Math.fround(y);
+        if (h!==-140)showing++;
         if (data[i * 16 + 13] !== h) {
           data[i * 16 + 13] = h;
           changed = true;
         }
       });
+      if (batch.userData.damageStage!==undefined) batch.visible=showing>0;
       if (changed) batch.instanceMatrix.needsUpdate = true;
     }
   }
@@ -194,6 +200,7 @@ export function fieldKit({
     const width = Math.ceil(Math.max(...xs) - Math.min(...xs)) + 8,
       depth = Math.ceil(Math.max(...zs) - Math.min(...zs)) + 8;
     v.landscape = ground;
+    v.damage = destruction(v,Vector,Color);
     v.riverTiles = points.filter((p) => !p.land);
     const sample = v.landscape.height;
     v.groundHeight = sample;
@@ -289,7 +296,10 @@ export function fieldKit({
     geo.setAttribute("cover", new Attribute(new Float32Array(mask), 3));
     geo.computeVertexNormals();
     const biome = fromCanvas(v, ctx, true);
+    const tracks = canvas(handheld ? 512 : 1024);
+    v.ruts = wheelMarks(v, tracks, fromCanvas(v,tracks,true), Vector);
     const uniforms = {
+      ...v.ruts.uniforms,
       closeTurf: { value: texture(v, "leafy_grass_diff") },
       closeNormal: { value: texture(v, "leafy_grass_nor_gl", true) },
       litter: { value: texture(v, "forest_leaves_04_diff") },
@@ -313,13 +323,13 @@ export function fieldKit({
     turf.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader =
-        "attribute vec3 cover; varying vec3 ground; varying vec2 fieldUV; varying float fieldY;\n" +
+        "attribute vec3 cover; varying vec2 soilXZ; varying vec3 ground; varying vec2 fieldUV; varying float fieldY;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nground=cover; fieldUV=uv;fieldY=position.y;",
+          "#include <begin_vertex>\nsoilXZ=position.xz;ground=cover; fieldUV=uv;fieldY=position.y;",
         );
-      shader.fragmentShader =
-        "varying vec3 ground; varying vec2 fieldUV; varying float fieldY; uniform sampler2D worn,dirt,leaf,rock,fieldMask,mudNormal,meadow,closeTurf,closeNormal,litter;\n" +
+      shader.fragmentShader = rutSampler +
+        "varying vec2 soilXZ; varying vec3 ground; varying vec2 fieldUV; varying float fieldY; uniform sampler2D worn,dirt,leaf,rock,fieldMask,mudNormal,meadow,closeTurf,closeNormal,litter;\n" +
         shader.fragmentShader
           .replace(
             "#include <map_fragment>",
@@ -359,6 +369,16 @@ export function fieldKit({
         col=mix(col,earth*vec3(.54,.47,.43)*(1.-.39*wet),exposed);
         col*=clamp(.47+flecks.r*2.42,.38,1.48);
         col*=.72+1.5*blade.g;
+        vec3 marks=tracksAt(soilXZ);
+        float gouge=smoothstep(.03,.87,marks.r);
+        float heave=smoothstep(.05,.83,marks.g)*(.57+.43*smoothstep(.09,.22,mud.r));
+        float printDepth=marks.b;
+        vec3 peat=mud*vec3(.39,.27,.19)*(.44+flecks.g*2.1);
+        col=mix(col,peat*(.74-.5*printDepth),gouge*.98);
+        col=mix(col,mud*vec3(.93,.69,.48)*(.55+blade.r*1.4),heave*.89);
+        float ridge=heave*.0022-gouge*.0026-printDepth*.0016;
+        exposed=max(exposed,max(heave,gouge));
+        wet=max(wet,.6*gouge+.26*printDepth);
         diffuseColor.rgb=col*route.g*mix(vec3(.33,.4,.41),vec3(1.),ground.b);
       `,
           )
@@ -367,6 +387,7 @@ export function fieldKit({
             `
           #include <roughnessmap_fragment>
           roughnessFactor=mix(.96,.155,wet);
+          roughnessFactor=mix(roughnessFactor,.65-.18*printDepth,gouge);
         `,
           )
           .replace(
@@ -379,6 +400,11 @@ export function fieldKit({
           micro.xy+=texture2D(mudNormal,soilUV*2.1).xy-.5;
           micro.xy*=mix(.91,.05,wet);
           normal=normalize(tbn*micro);
+          vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+          vec3 ax=cross(dy,normal),ay=cross(normal,dx);
+          float det=dot(dx,ax);
+          vec3 slope=sign(det)*(dFdx(ridge)*ax+dFdy(ridge)*ay);
+          normal=normalize(normal-clamp(slope/max(abs(det),1.e-10),vec3(-.78),vec3(.78)));
         `,
           );
     };
@@ -721,6 +747,10 @@ export function fieldKit({
         true,
       );
     }
+    v.damage.register(oaks,"tree");
+    v.damage.register(pines,"tree");
+    v.damage.register(shrubs,"shrub");
+    v.damage.register(fences,"fence");
     vegetation(
       v,
       { oaks, pines, shrubs, grass, reeds, ferns, grove: plants },
@@ -845,6 +875,10 @@ export function fieldKit({
       L === 1.4
         ? 0.142
         : Math.min(opt.wheelRadius, ((L - 0.17) / (2 * num)) * 0.98);
+    // Keep the original geometry for scale fitting and asset fallback.
+    // Record the ranges replaced by animated shoes and suspension trucks.
+    const ranges = body.userData.runningGear = [];
+    const vertexCount = () => n.geos.reduce((sum,g)=>sum+g.attributes.position.count,0);
     const loop = [
       [-L * 0.37, 0.016],
       [L * 0.37, 0.016],
@@ -859,6 +893,7 @@ export function fieldKit({
     ];
     for (const s of [-1, 1]) {
       const X = s * x;
+      const beltStart = vertexCount();
       n.profile(0x27231e, loop, 0.092, X - s * 0.039);
       for (let j = 0; j < loop.length; j++) {
         const [z, y] = loop[j],
@@ -895,6 +930,7 @@ export function fieldKit({
           n.box(0x403b33, 0.018, 0.037, 0.041, X + s * 0.094, yy, zz, a);
         }
       }
+      ranges.push([beltStart,vertexCount()]);
       n.box(c.hull, 0.21, 0.018, L * 0.94, X, H + 0.021, 0);
       n.box(c.trim, 0.014, 0.033, L * 0.94, X + s * 0.1, H + 0.017, 0);
       for (let j = 0; j < num; j++) {
@@ -912,6 +948,7 @@ export function fieldKit({
         body.add(w);
         wheels.push(w);
       }
+      const gearStart = vertexCount();
       for (const end of [-1, 1]) {
         const z = end * L * 0.414,
           y = H * 0.59;
@@ -985,6 +1022,7 @@ export function fieldKit({
           }
         }
       }
+      if (L !== 1.04) ranges.push([gearStart,vertexCount()]);
     }
   }
   const { crew, gunner, leg, infantry, rifle, fit, weatherSteel } = equipment({

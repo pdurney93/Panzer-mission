@@ -1,3 +1,4 @@
+import { rutSampler } from "./ruts.js";
 // All lengths are in the same coordinates as the river and road meshes.
 // Each prototype can be shared between the whole map and the reflection pass.
 export function vegetation(
@@ -36,6 +37,14 @@ export function vegetation(
     // The normals describe the volume of the plant, including on the backs
     // of the leaves. The small transmitted component keeps shaded tips alive.
     m.onBeforeCompile = (s) => {
+      if(name==="sward") {
+        Object.assign(s.uniforms,v.ruts.uniforms);
+        s.vertexShader=rutSampler+s.vertexShader.replace("#include <begin_vertex>",`
+          #include <begin_vertex>
+          vec3 tr=tracksAt((instanceMatrix*vec4(position,1.)).xz);
+          transformed.y*=1.-.97*smoothstep(.08,.7,tr.r+tr.g*.64);
+        `);
+      }
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <normal_fragment_begin>",
@@ -113,6 +122,7 @@ export function vegetation(
   function tier(geo, mat, sites, shadows, limit, far = false) {
     const batch = instances(v, geo, mat, sites, shadows, false);
     const items = [];
+    batch.userData.leaves=mat===conifer||mat===deciduous;
     if (shadows) v.occluders.push({ batch, items });
     batch.frustumCulled = false;
     buckets.push({

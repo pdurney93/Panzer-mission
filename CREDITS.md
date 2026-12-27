@@ -11,7 +11,7 @@ The following four models are by [Joanthan To (Toshueyi)](https://sketchfab.com/
 - [Pershing Medium Tank - Toshueyi](https://sketchfab.com/3d-models/pershing-medium-tank-toshueyi-5eec91d696f041e6b82a6795ff6109f8) → `media/armour/pershing.bin`
 - [Panzer V Panther Medium Tank](https://sketchfab.com/3d-models/panzer-v-panther-medium-tank-b4693513fec841bbad571fbd0120ce95) → `media/armour/panther.bin`
 
-The game adapts the geometry by welding and rescaling parts, adjusting gun elevation, replacing surface materials and markings, splitting moving parts, baking occlusion and repacking the meshes. The adapted tank geometry remains available under CC BY 4.0. Please retain attribution when redistributing it.
+The game adapts the geometry by welding and rescaling parts, adjusting gun elevation, replacing surface materials and markings, splitting moving parts, baking occlusion and repacking the meshes. Version 23 removes the rigid belts, separates the running gear on each side and reuses the Sherman wheels and bogies on the M10 and M7 Priest. The adapted tank geometry remains available under CC BY 4.0. Please retain attribution when redistributing it.
 
 ## Scenery meshes in v18
 

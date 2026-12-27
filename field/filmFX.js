@@ -1,3 +1,6 @@
+import { impactPoint } from "./destruction.js";
+import { softGround } from "./ruts.js";
+import { worldMetre, metre } from "./scale.js";
 // A replay-only particle pass. All emitters are evaluated in seconds from a
 // public cue or the recorded movement timeline. No integration or random state
 // survives between frames, including when scrubbing backwards.
@@ -32,7 +35,11 @@ void main(){
   float tile=shape.x;
   vec3 rgb=dye.rgb;
   float alpha=dye.a;
-  if(tile<0.){
+  if(tile < -2.5){
+    vec2 p=local*2.;
+    if(abs(p.x)+.37*abs(p.y)>.96 || abs(p.y)+.53*abs(p.x)>.92)discard;
+    rgb*=.44+.74*smoothstep(-.73,.78,p.y-.36*p.x);
+  }else if(tile<0.){
     vec2 p=abs(local)*2.;
     alpha*=max(0.,1.-dot(p,p));
     if(tile< -1.5)alpha=pow(alpha,2.);
@@ -226,21 +233,8 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
     // Multiple incoming rounds can be separated by only a few milliseconds.
     const fatal =
       Math.abs((c.unitDeathTime.get(e.targetId) ?? Infinity) - e.time) < 1e-6;
-    const centre = e.from.clone();
-    if (miss) {
-      const a = seed * 2.4;
-      if (e.approach) {
-        centre.addScaledVector(e.approach, 0.286);
-        centre.x += 0.061 * e.approach.z;
-        centre.z -= 0.061 * e.approach.x;
-      } else {
-        centre.x += 0.29 * Math.cos(a);
-        centre.z += 0.29 * Math.sin(a);
-      }
-      centre.y = view.filmGround(centre) + 0.014;
-    } else if (e.approach) {
-      centre.addScaledVector(e.approach, 0.087);
-    }
+    const centre=impactPoint(e.from,e.approach,e.outcome,seed);
+    if(miss)centre.y=view.filmGround(centre)+.014;
     const burst = clamp(1 - age / 0.139);
     const rise = 1 - Math.exp(-age * 8);
     const s = miss ? 0.61 : bounce ? 0.45 : fatal ? 0.96 : 0.7;
@@ -399,6 +393,29 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
       );
     }
   }
+  // Fragments detach at the rear contact patch. Use real review seconds
+  // for the ballistic arc even during slow or overlapping moves.
+  function churn(p,yaw,t,id,factor,drive) {
+    const sin=Math.sin(yaw), cos=Math.cos(yaw);
+    const rear=drive.rear/metre+drive.axles[0][1];
+    const rate=view.weather==="rain" ? 72 : 49;
+    const last=Math.floor(t*rate);
+    for (let n=last; n>last-27; n--) {
+      const age=t-n/rate, k=id*379+n*11;
+      const rise=1.1+2.2*random(k+1);
+      const height=age*(rise-4.905*age);
+      if(height<0) continue;
+      const offset=(n%2?1:-1)*(drive.offset + drive.width*(random(k+2)-.5) + age*random(k+4)*1.42);
+      const z=rear-age*(3.3+random(k+3)*3.9);
+      const q=p.clone();
+      q.x+=worldMetre*(cos*offset+sin*z);
+      q.z+=worldMetre*(-sin*offset+cos*z);
+      if(!softGround(view.landscape,q.x,q.z))continue;
+      q.y=view.filmGround(q)+worldMetre*height;
+      const size=worldMetre*(.024+random(k+5)**2*.088);
+      puff(q,size,size*.76,soil,.96*factor,k,k+age*16,0,0,-3);
+    }
+  }
   function track(p, yaw, t, id, factor) {
     const rearX = -Math.sin(yaw),
       rearZ = -Math.cos(yaw);
@@ -453,18 +470,35 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
         p.distanceToSquared(eye) < 155
       )
         burn(p, t - c.unitDeathTime.get(id), id);
-      else if (
-        c.unitMoveInfo.has(id) &&
-        p.distanceToSquared(eye) < 15 &&
-        view.weather !== "rain"
-      )
-        track(
-          p,
-          c.unitYaws.get(id) ?? 0,
-          t,
-          id,
-          c.unitMoveInfo.get(id).speedEnv,
-        );
+      else if (c.unitMoveInfo.has(id) && p.distanceToSquared(eye)<15) {
+        const yaw=c.unitYaws.get(id) ?? 0;
+        const factor=c.unitMoveInfo.get(id).speedEnv;
+        const pos=p.clone();
+        pos.x-=.13*Math.sin(yaw);
+        pos.z-=.13*Math.cos(yaw);
+        if (!softGround(view.landscape,pos.x,pos.z)) continue;
+        if (u.rig.tracks) churn(p,yaw,c.filmClock,id,factor,u.rig.tracks);
+        if (view.weather!=="rain") track(p,yaw,c.filmClock,id,factor);
+      }
+    }
+    for(const [site,hit] of view.damage.state) {
+      if(hit.age>=2.6 || !hit.blast || Math.hypot(site.x-eye.x,site.z-eye.z)>6)continue;
+      const house=site.destructible==="house", t=hit.age;
+      const p=eye.clone().set(site.x,site.y,site.z);
+      for(let j=0;j<(house?32:10);j++){
+        const k=site.x*641+site.z*189+j*13;
+        const speed=.12+random(k)*.59, angle=hit.angle+random(k+1)*4-2;
+        const dir=p.clone().set(Math.sin(angle),0,Math.cos(angle));
+        const q=p.clone().addScaledVector(dir,speed*t);
+        q.y+=(house ? .24 : .08)+t*(.21+random(k+2)*.51)-.54*t*t;
+        const w=.012+.028*random(k+3);
+        if(q.y>site.y)puff(q,w,w*.53,house?soil:soot,.92,k,angle+8*t,0,0,-3);
+        if(j%3===0) {
+          q.copy(p).addScaledVector(dir,(.06+.2*t)*speed);
+          q.y+=.1+t*(.07+.1*random(k+4));
+          puff(q,.26+.31*t,.28+.24*t,house?dust:smoke,.58*(1-t/2.6),k,angle,0,t*1.8);
+        }
+      }
     }
     particles.sort((a, b) => b.distance - a.distance);
     const n = Math.min(particles.length, cap);

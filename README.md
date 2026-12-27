@@ -1,8 +1,16 @@
-# Iron Front Command · v22
+# Iron Front Command · v23
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Tracks and battlefield damage in v23
+
+Watch a tracked vehicle in a turn review. The left and right belts travel independently through a turn, and the road wheels and lower links follow uneven ground. Moving vehicles throw soil from the rear, press down grass and leave paired tread impressions. The M10 and M7 Priest now reuse the Sherman running gear. The M10 also carries extra deck fittings and stowage.
+
+A tracked vehicle can push over a tree, flatten a hedge or knock down a fence. Blasts break trees, scorch the ground and damage nearby structures. Roofs open, timbers show through and further damage can reduce a building to rubble. Rewinding the review restores the earlier scenery. Hidden enemy paths leave no telltale tracks.
+
+These effects are visual. Existing terrain, cover, spotting, movement and combat rules still apply. The map keeps recent WEGO tread marks for up to four reviews. Damage history lasts for the active battlefield and is not saved. The browser and Android renderer include these effects in recorded footage. The separate Blender exporter animates the running gear and uses static scenery.
 
 ## Zoom and playback in v22
 
@@ -122,7 +130,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v22.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v23.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -162,7 +170,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v22.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v23.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 

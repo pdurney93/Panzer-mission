@@ -125,10 +125,22 @@ def check_landscape(ev):
            Math.abs(forward/metre-overall)>.001)
           throw Error("Vehicle scale mismatch "+type);
         const axles={panzer4:8,sherman:6,panther:8,pershing:6}[type];
+        if(!["m8","greyhound222"].includes(type)){
+          const t = rig.tracks;
+          if(!t || !t.mesh.isInstancedMesh || t.mesh.count!==2*t.count ||
+             t.count<50 || t.count>130 || !t.mesh.instanceMatrix.array.every(Number.isFinite))
+            throw Error("Incomplete track drive "+type);
+          if(Math.abs(t.count*t.pitch-t.loop.length)>1e-6 ||
+             Math.abs(Math.min(...t.loop.points.map(p=>p.y))-.037)>.001)
+            throw Error("Belt closure or ground height "+type);
+          if(["m10","priest"].includes(type) &&
+             (!t.gear || t.gear.length!==17 || rig.wheels.some(w=>w.visible)))
+            throw Error("Missing suspension trucks "+type);
+        }
         if(axles){
           const [body,top,tube,...pairs]=rig.detail.full;
           if(top.parent!==rig.turret || tube.parent!==rig.recoilSlide ||
-              body.parent!==rig.suspension || pairs.length!==axles)
+              body.parent!==rig.suspension || pairs.length!==2*(axles+2)+(type==="sherman"?1:0))
             throw Error("Incorrect articulation "+type);
           if(kits.has(type) && kits.get(type)!==body.geometry)
             throw Error("Duplicate chassis allocation "+type);
@@ -144,7 +156,7 @@ def check_landscape(ev):
           const actualWidth=type==="panzer4"?3.29:width;
           if(Math.abs((box.max.z-box.min.z)/metre-length)>.004 ||
              Math.abs((box.max.x-box.min.x)/metre-actualWidth)>.004 ||
-             Math.abs(box.min.y)>.001 ||
+             box.min.y<0 || box.min.y>.4*metre ||
              Math.abs(tube.geometry.boundingBox.max.z-rig.muzzle.position.z)>.001)
             throw Error("Imported hull or muzzle out of scale "+type);
           if(!rig.detail.full.every(m=>m.geometry.attributes.patina.count===

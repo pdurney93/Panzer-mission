@@ -1,3 +1,4 @@
+import { rutSampler } from "./ruts.js";
 // One moving window of individual blades for ground-level cameras. Each site
 // is anchored in the world. Camera movement only selects which sites to draw.
 export function undergrowth(
@@ -62,10 +63,13 @@ export function undergrowth(
       "#include <normal_fragment_begin>",
       "#include <normal_fragment_begin>\nnormal*=faceDirection;",
     );
-    shader.vertexShader = shader.vertexShader.replace(
+    Object.assign(shader.uniforms,v.ruts.uniforms);
+    shader.vertexShader = rutSampler+shader.vertexShader.replace(
       "#include <begin_vertex>",
       `
     #include <begin_vertex>
+    vec3 tread=tracksAt(instanceMatrix[3].xz+position.xz);
+    transformed.y-=.04*smoothstep(.12,.8,tread.r+tread.g*.7);
     transformed.y-=.115*smoothstep(1.45,2.24,length(cameraPosition-instanceMatrix[3].xyz));
    `,
     );

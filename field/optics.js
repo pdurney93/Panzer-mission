@@ -101,7 +101,7 @@ export const finish = {
    vec2 tangent=px*clamp(edge/(min(abs(edge.x),abs(edge.y))+.055),-4.,4.);
    vec3 mid=(texture2D(tDiffuse,vUv+tangent*.28).rgb+texture2D(tDiffuse,vUv-tangent*.28).rgb)*.5;
    float mask=smoothstep(.115,.32,length(edge));
-   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*.119*(1.-mask);
+   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*(film>1.5 ? .038 : .119)*(1.-mask);
    float l=luma(c);
    if(film>1.5){
      // Grade the exposed frame. Keep colour in flames and bare metal,
@@ -115,7 +115,7 @@ export const finish = {
      vec2 q=vUv-.5;
      c*=1.-.29*smoothstep(.06,.57,dot(q,q));
      float n=fract(52.982*fract(dot(gl_FragCoord.xy+floor(clock*24.),vec2(.06711,.005837))));
-     gl_FragColor=vec4(c+(n-.5)*.028,1.);
+     gl_FragColor=vec4(c+(n-.5)*.014,1.);
      return;
    }
    c=mix(vec3(l),c,.94-.09*film);

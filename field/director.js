@@ -270,6 +270,19 @@ export function frameFilm(view, c, frame) {
         heading + side * (infantry ? 1.08 + 0.32 * drift : 1.11 + 0.29 * drift);
       zoom = infantry ? 1.73 : 2.08;
       lead = infantry ? 0.08 : 0.22;
+      if (s.kind==="move" && view.unitVisuals.get(subject)?.rig.tracks) {
+        // Let the vehicle pull past us. The rear three-quarter angle
+        // keeps both contact patches and the newly cut ruts in frame.
+        const start = secondsAt(c.reviewClock, s.start);
+        const finish = secondsAt(c.reviewClock, s.start+s.duration);
+        const f = clamp(((seconds-start)/(finish-start)-.14)/.81);
+        const pan = f*f*(3-2*f);
+        angle = heading+side*(1.08+1.59*pan);
+        height = (.39+.96*pan)*unit;
+        radius = (3.78+.87*pan)*unit;
+        lead = .19-1.15*pan;
+        zoom = 2.05-.26*pan;
+      }
       break;
     default:
       if (firing) {

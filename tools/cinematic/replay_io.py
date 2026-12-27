@@ -286,3 +286,31 @@ def building_tree_instances_bl(pkg: ReplayPackage) -> dict:
             scale = float(np.hypot(m[0, 0], m[1, 0]))
             out[key].append((float(xyz[0]), float(xyz[1]), float(xyz[2]), scale))
     return out
+
+
+def shoe_poses(track, samples, metre):
+    """Reconstruct joint positions from the game's arc-length table in local Blender axes."""
+    count = track["count"]
+    arc, z_path, y_path = np.asarray(track["path"]).T
+    road = np.asarray(track["road"])
+    phase = np.arange(count+1) * track["pitch"]
+    for side in range(2):
+        joints = (phase[None, :] - samples[:, side, 0, None]) % arc[-1]
+        z = np.interp(joints, arc, z_path)
+        y = np.interp(joints, arc, y_path)
+        low = np.clip(np.searchsorted(road, z) - 1, 0, len(road)-2)
+        f = np.clip((z-road[low])/(road[low+1]-road[low]), 0, 1)
+        flex = samples[:, side, 1:]
+        y += (np.take_along_axis(flex, low, axis=1)*(1-f)
+              + np.take_along_axis(flex, low+1, axis=1)*f) * np.maximum(0, 1-y/.35)
+        angle = -np.arctan2(np.diff(y, axis=1), np.diff(z, axis=1))
+        x = (2*side-1)*track["offset"]
+        for i in range(count):
+            loc = np.empty((len(samples),3))
+            loc[:, 0] = x*metre
+            loc[:, 1] = -track["rear"]-(z[:,i]+z[:,i+1])*.5*metre
+            loc[:, 2] = (y[:,i]+y[:,i+1])*.5*metre
+            half = np.unwrap(angle[:,i])*.5
+            quat = np.zeros((len(samples),4))
+            quat[:, 0], quat[:, 1] = np.cos(half), np.sin(half)
+            yield loc, quat

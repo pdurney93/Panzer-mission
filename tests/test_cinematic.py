@@ -13,11 +13,31 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/cinematic"))
 from time_mapping import plan_turn
 from verify_cinematic import aligned_pose, wreck_transition, run_package_checks
-from replay_io import ReplayPackage
+from replay_io import ReplayPackage, shoe_poses
 from video_qa import probe_video
 
 
 class ReplayTests(unittest.TestCase):
+    def test_shoe_travel_flex_and_reverse_seek(self):
+        # One lap on a small loop. Opposite side travel simulates a pivot.
+        track = dict(count=12, pitch=.5, rear=-.25, offset=1, road=[.5, 1.5],
+                     path=[[0,0,0], [2,2,0], [3,2,1], [5,0,1], [6,0,0]])
+        samples = np.zeros((4, 2, 3))
+        samples[1, :, 0] = [.5, -.5]
+        samples[2, :, 0] = [6, -6]
+        samples[2, 0, 1:] = .08
+        links = list(shoe_poses(track, samples, .25))
+        self.assertEqual(len(links), 24)
+        left, right = links[1][0], links[13][0]
+        np.testing.assert_allclose(left[1]-left[0], [0,.125,0])
+        np.testing.assert_allclose(right[1]-right[0], [0,-.125,0])
+        np.testing.assert_allclose(left[2]-left[0], [0,0,.02])
+        for loc, quat in links:
+            np.testing.assert_allclose(loc[0], loc[-1])
+            np.testing.assert_allclose(abs(quat[0] @ quat[-1]), 1.)
+            np.testing.assert_allclose(np.linalg.norm(quat, axis=1), 1.)
+
+
     def test_early_or_late_wreck_is_not_a_transition(self):
         self.assertTrue(wreck_transition(0, 1))
         for pair in ((1, 1), (0, 0), (1, 0)):

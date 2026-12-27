@@ -19,7 +19,7 @@ import numpy as np
 import bpy
 from mathutils import Matrix, Vector, Quaternion
 
-from replay_io import ReplayPackage, GroundGrid
+from replay_io import ReplayPackage, GroundGrid, shoe_poses
 import blender_materials as M
 from blender_assets import (
     FCurveWriter, swizzle_vec3, decompose_trs_vectorized, keyframe_object_transforms,
@@ -427,17 +427,29 @@ def build_units(pkg, cine_step_times, cols, col_units_map):
                             unit_mat_cache[mkey] = mat
                         mat = unit_mat_cache[mkey]
                     me.materials.append(mat)
-                    obj = bpy.data.objects.new(f"U{uid:02d}_{label}_g{gi}_{mi}", me)
-                    u_col.objects.link(obj)
-                    obj.parent = parent_emp
-                    obj.matrix_parent_inverse = Matrix.Identity(4)
-                    obj.location = (0.0, 0.0, 0.0)
-                    obj.rotation_mode = "QUATERNION"
-                    obj.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
-                    obj.scale = (1.0, 1.0, 1.0)
-                    # Visibility from recorded replay root.visible (fog of war / wreck removal):
-                    keyframe_bool_steps(object_fcurve_writer(obj), "hide_render", 0, frames_1based, tracks["visible"][:, col] == 0)
-                    unit_mesh_objs[uid].append(obj)
+                    # Link the same mesh on each hinge. Stationary spans only
+                    # need their boundary keys. Visibility follows the vehicle.
+                    links = label == "shoe" and tmpl.get("track")
+                    poses = (shoe_poses(tmpl["track"], tracks["belts"][:, col], m["metre"])
+                             if links else [(None, None)])
+                    for j, (loc, quat) in enumerate(poses):
+                        obj = bpy.data.objects.new(f"U{uid:02d}_{label}_g{gi}_{mi}_{j}", me)
+                        u_col.objects.link(obj)
+                        obj.parent = parent_emp
+                        obj.matrix_parent_inverse = Matrix.Identity(4)
+                        obj.rotation_mode = "QUATERNION"
+                        if links:
+                            moving = (np.any(np.diff(loc,axis=0)!=0,axis=1) |
+                                      np.any(np.diff(quat,axis=0)!=0,axis=1))
+                            keep = np.r_[True,moving] | np.r_[moving,True]
+                            if not moving.any():
+                                obj.location = loc[0]
+                                obj.rotation_quaternion = quat[0]
+                            else:
+                                keyframe_object_transforms(obj, frames_1based[keep],
+                                                           loc=loc[keep], quat=quat[keep])
+                        keyframe_bool_steps(object_fcurve_writer(obj), "hide_render", 0, frames_1based, tracks["visible"][:, col] == 0)
+                        unit_mesh_objs[uid].append(obj)
         # Keyframe charring per unit on wreck transition:
         if char_sockets:
             wreck_arr = tracks["wreck"][:, col].astype(np.float64)

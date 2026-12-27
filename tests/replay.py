@@ -138,6 +138,41 @@ def run(page, url, output, work):
           && a.every((x,i)=>x===b[i] && Number.isFinite(x) && Math.abs(x)<=1);
     }""")
     print("PASS  Repeatable replay audio",flush=True)
+    ev("""async ()=>{
+        const {metre,worldMetre}=await import('./field/scale.js');
+        const {hinge}=await import('./field/tracks.js');
+        const leg=c.steps.find(s=>s.kind==="move" && c.baseUnits.get(s.event.unitId)?.archetype==="m10");
+        const unit=v.unitVisuals.get(leg.event.unitId);
+        const drive=unit.rig.tracks, mesh=drive.mesh;
+        const pose=f=>{
+          v.updateCinema(sec(leg.start+f*leg.duration));
+          return [...mesh.instanceMatrix.array];
+        };
+        const first=pose(.3), t0=drive.travel.slice();
+        const second=pose(.31), t1=drive.travel.slice();
+        const metres=leg.total*.01/worldMetre;
+        if(Math.abs((t1[0]+t1[1]-t0[0]-t0[1])/2-metres)>1e-5)
+          throw Error("Belt travel not coupled to hull distance");
+        let planted=0;
+        for(let i=0;i<mesh.count;i++){
+          const k=i*16, next=(Math.floor(i/drive.count)*drive.count+(i+1)%drive.count)*16;
+          const span=Math.hypot(first[k+14]-first[next+14],first[k+13]-first[next+13])/metre;
+          if(Math.abs(span-drive.pitch)>.02) throw Error("Detached shoe "+i);
+          if(first[k+5]>.999 && second[k+5]>.999 &&
+            Math.abs((second[k+14]-first[k+14])/metre+metres)<.001)planted++;
+        }
+        if(planted<8)throw Error("Ground run slides under hull");
+        if(!pose(.3).every((x,i)=>x===first[i]))throw Error("Seek changed track phase");
+        drive.update(0,.4);
+        if(!(drive.travel[0]>0 && drive.travel[1]===-drive.travel[0]))
+          throw Error("Pivot turn needs counter-rotation");
+        const p={},q={};
+        hinge(drive.loop,-drive.pitch,p);
+        hinge(drive.loop,drive.loop.length-drive.pitch,q);
+        if(Math.hypot(p.y-q.y,p.z-q.z)>1e-6)throw Error("Loop seam");
+        v.updateCinema(0);
+    }""")
+    print("PASS  Linked shoes, ground contact, pivot turn and reverse seek",flush=True)
     count = math.ceil(duration*FPS)
     assert ev("""async () => {
         const {sampleFilm}=await import('./field/director.js');
@@ -294,9 +329,58 @@ def run(page, url, output, work):
         v.controls.target.copy(target);
     }""")
     print("PASS  Stable geometry and materials across six zooms",flush=True)
+    check_damage(ev)
     check_range(ev)
     assert not errors, errors
     print("PASS  Touch scrub, view switch, skip and unchanged battle state", flush=True)
+
+
+def check_damage(ev):
+    ev("""async()=>{
+        const {softGround}=await import("./field/ruts.js");
+        for(const p of v.landscape.crossings)
+          if(softGround(v.landscape,p.x,p.z))throw Error("Mud on bridge deck");
+        const tree=v.damage.sites.find(s=>s.destructible==="tree");
+        const fence=v.damage.sites.find(s=>s.destructible==="fence");
+        const lot=v.landscape.lots.find(s=>Math.hypot(s.x-tree.x,s.z-tree.z)>3);
+        const drive=c.clip.initialUnits.find(u=>!u.side && v.unitVisuals.get(u.id)?.rig.tracks);
+        const clip={...c.clip,round:0,id:"damage-test",visibleUnitIds:[]};
+        const point=s=>v.camera.position.clone().set(s.x,s.y,s.z);
+        const sweep=(s,start)=>({
+          kind:"move",event:{unitId:drive.id},start,duration:1,total:1,
+          path:[point(s).setX(s.x-.5),point(s).setX(s.x+.5)]});
+        const blast=(s,start,support)=>{
+          const p=point(s);
+          if(!support)p.x+=.72;
+          return {kind:"strike",event:{sourceVisible:false,support,outcome:"penetration"},
+                  start,impact:.5,path:[p,p]};
+        };
+        const old=v.elapsed, target=v.controls.target.clone();
+        v.controls.target.copy(point(tree));
+        v.cinema={clip,reviewClock:[[0,0],[10,10]]};
+        const seek=t=>{v.elapsed=t;v.damage.update();v.ruts.update();return v.damage.state};
+        const enemy={...clip,initialUnits:[{...drive,side:1}],id:"unseen"};
+        v.ruts.record(enemy,[sweep(tree,0)]);
+        v.cinema.clip=enemy;
+        if(seek(10).size || v.ruts.count)throw Error("Hidden movement leaked");
+        v.cinema.clip=clip;
+        v.ruts.record(clip,[sweep(tree,1),sweep(fence,2),blast(lot,3,false),
+                            blast(lot,5,true),blast(tree,7,true)]);
+        if(seek(0).size || v.ruts.count)throw Error("Future tracks leaked");
+        const falling=seek(1.8).get(tree);
+        if(!(falling?.fall>0 && falling.fall<1 && v.ruts.count>0))throw Error("Tank contact");
+        if(seek(3.49).has(lot) || seek(3.5).get(lot)?.stage!==1 ||
+           seek(5.5).get(lot)?.stage!==2)throw Error("Building damage timing");
+        const after=seek(10), count=v.ruts.count;
+        if(!after.get(tree)?.broken || after.get(fence)?.fall!==1)throw Error("Blast and fence");
+        if(seek(0).size || v.ruts.count || seek(1.8).get(tree)?.tilt!==falling.tilt ||
+           !seek(10).get(tree)?.broken || count!==v.ruts.count)throw Error("Damage rewind");
+        v.cinema=null;
+        v.elapsed=old;
+        v.controls.target.copy(target);
+        if(JSON.stringify(dbg.getState())!==saved)throw Error("Scenery changed simulation");
+    }""")
+    print("PASS  Track marks, hidden motion, tree fall, fence, blast, staged rubble and rewind",flush=True)
 
 
 def check_range(ev):

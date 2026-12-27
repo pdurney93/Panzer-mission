@@ -1,8 +1,12 @@
-# Offline replay rendering in v21
+# Offline replay rendering
 
 The desktop workflow records the existing turn simulation in Chromium. Blender Cycles renders the scene, a depth compositor adds particles, and FFmpeg encodes the movie. There is no model inference, credit charge or network dependency after installation and asset preparation. The Android app still uses its in-game renderer.
 
 The current motion test is a five-second extract at 640 × 360 and four samples per pixel. The full 24-second edit, high-resolution rendering, physical Android tests and a desktop GPU benchmark remain open. The scripts build a battle from the deterministic scenario and order settings below. They do not import arbitrary player videos.
+
+## Animated tracks in v23
+
+Each new capture includes a shoe template and loop per tracked vehicle. The exporter writes side travel and per-wheel suspension samples to `tracks.npz`. Blender reconstructs the links as animated instances sharing mesh data. Existing packages without track data remain usable. The Blender scenery snapshot omits the dynamic ground marks, falling vegetation and building transitions. Use the in-game recorder for those effects.
 
 ## Install
 

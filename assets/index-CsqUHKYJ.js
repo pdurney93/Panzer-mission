@@ -50653,6 +50653,7 @@ class k1 {
       vi,
       an,
       Tt,
+      Bi, Oi, bt,
     );
     this.wreckMaterial = this.material({
       vertexColors: !0,
@@ -51641,6 +51642,7 @@ class k1 {
             l?.cls === "artillery" ? 3.5 : 0.4,
           ));
     }
+    this.damage.liveHit(o,e,u ? l : undefined);
     e.outcome === "ricochet" && this.spawnMuzzle(o);
     const g =
       e.outcome === "miss"
@@ -51860,9 +51862,10 @@ class k1 {
       ((h.body.rotation.y = Ua(h.body.rotation.y, d.yaw, Math.min(1, o * 14))),
         (h.rig.suspension.rotation.x = d.pitch),
         (h.rig.suspension.position.y =
-          h.rig.baseSuspensionY + Math.sin(d.distance * 5) * 0.02));
+          h.rig.baseSuspensionY + Math.sin(d.distance * 5) * (h.rig.tracks ? 0.004 : 0.02)));
       for (const g of h.rig.wheels)
         g.rotation.x = d.distance / Math.max(0.05, h.rig.wheelRadius);
+      if (h.rig.tracks && h.root.visible) this.ruts.move(u,p);
       if (h.rig.soldiers.length) {
         const g = Math.min(1, p * 8) * Math.min(1, (1 - p) * 8);
         h.rig.soldiers.forEach((v, b) => {
@@ -52807,6 +52810,7 @@ class k1 {
       (p.set(g.id, g.owner), d.set(g.id, g.owner), m.set(lt(g.q, g.r), g.id));
     if (e.initialObjectives)
       for (const g of e.initialObjectives) p.has(g.id) && p.set(g.id, g.owner);
+    this.ruts.record(e,timeline.steps);
     this.cinema = {
       clip: e,
       ...timeline,
@@ -53039,6 +53043,14 @@ class k1 {
     const frame = t.film ? sampleFilm(t.film, clock) : null;
     const i = frame?.time ?? stepAt(t.reviewClock, clock);
     this.applyCinemaPosesAndRigs(i);
+    // Animate before capture too. The offline sampler can seek without drawing.
+    for (const [id, u] of this.unitVisuals) {
+      if (!u.rig.tracks) continue;
+      const base = t.baseUnits.get(id);
+      const startYaw = base && (this.hybridRules || base.facing !== undefined)
+        ? Ur(ws(base)) : base?.side === 0 ? Math.PI : 0;
+      showArmour(u, U1(u.body.rotation.y - startYaw));
+    }
     let r = 0;
     for (let d = 0; d < t.steps.length; d++) i >= t.steps[d].start && (r = d);
     const o = t.steps[r],
@@ -53354,7 +53366,7 @@ class k1 {
         ((g.suspension.rotation.x = b.pitch),
         (g.suspension.position.y =
           g.baseSuspensionY +
-          Math.abs(Math.sin(b.distance * 4.5)) * 0.022 * b.speedEnv),
+          Math.sin(b.distance * 4.5) * (g.tracks ? 0.004 : 0.022) * b.speedEnv),
         g.soldiers.forEach((S, E) => {
           const phase = stride(b.distance, E);
           const T = Math.sin(phase) * 0.5 * b.speedEnv;
@@ -53647,7 +53659,7 @@ class k1 {
         ((m.suspension.rotation.x = v.pitch),
         (m.suspension.position.y =
           m.baseSuspensionY +
-          Math.abs(Math.sin(v.distance * 4.5)) * 0.022 * v.speedEnv),
+          Math.sin(v.distance * 4.5) * (m.tracks ? 0.004 : 0.022) * v.speedEnv),
         m.soldiers.forEach((w, S) => {
           const phase = stride(v.distance, S);
           const E = Math.sin(phase) * 0.32 * v.speedEnv;
@@ -54303,12 +54315,13 @@ class k1 {
       for (const u of this.unitVisuals.values())
         u.root.scale.setScalar(fieldScale);
     for (const u of this.unitVisuals.values()) {
-      showArmour(u);
+      if (!this.cinema) showArmour(u);
       for (const seat of u.rig.gunCrew ?? []) {
         seat.original.visible = false;
         seat.detail.visible = !u.wreckApplied;
       }
     }
+    this.ruts.update();
     field.updateSightline(this);
     const hidden = [];
     if (this.cinema?.directed || (low && !this.cinema)) {
@@ -65943,6 +65956,7 @@ class c8 {
       },
       ++this.clipCounter,
     );
+    this.view.ruts.record(m,this.view.cinemaTimeline(m,this.engine).steps);
     if (((this.lastTurnReview = m), this.selectedId !== null)) {
       const _ = this.engine.getUnit(this.selectedId);
       (!_ || _.strength <= 0 || _.side !== 0) &&

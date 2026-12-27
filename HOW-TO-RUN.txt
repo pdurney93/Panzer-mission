@@ -1,9 +1,9 @@
-IRON FRONT COMMAND    /    V22    /    OFFLINE EDITION
+IRON FRONT COMMAND    /    V23    /    OFFLINE EDITION
 =======================================================
 
 ANDROID
 -------
-Open Iron-Front-Command-v22.apk to install on Android 9 or newer with a current
+Open Iron-Front-Command-v23.apk to install on Android 9 or newer with a current
 Android System WebView and WebGL2. Play in landscape. No server is required.
 Drag to pan and pinch to zoom. Tap a unit, then a highlighted hex or enemy.
 Tap the unit name at the bottom for more orders, or the eye to inspect.

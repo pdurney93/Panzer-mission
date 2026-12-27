@@ -1053,6 +1053,21 @@ export function wolverineTurret(parts, c) {
     parts.box(steel, .175, .014, .15, x, .227, -.35, -.21);
     for (const z of [-.39, -.313])
       parts.cyl(c.trim, .009, .009, .014, x + side * .09, .143, z, 0, 0, Math.PI/2, 6);
+    // Tapered attachment bosses for add-on armour, hex fasteners and
+    // the welded lower seam follow the two angles of the cheek plate.
+    for (const [y,z] of [[.058,-.215],[.206,-.18],[.074,.117],[.21,.128]]) {
+      const face = side*(.311-(z+.04)*.224+(y-.13)*.06);
+      parts.cyl(0x49483a,.013,.021,.018,face,y,z,0,-side*.22,-side*Math.PI/2,12);
+      parts.cyl(0x807960,.008,.009,.009,face+side*.012,y,z,0,-side*.22,-side*Math.PI/2,6);
+    }
+    parts.box(steel,.011,.012,.431,side*.305,.031,-.04,0,-side*.22);
+    // Two grab handles with round stock and welded ends.
+    for (const z of [-.212,.046]) {
+      const xh = side*(.33-(z+.04)*.224);
+      for (const end of [-1,1])
+        parts.cyl(steel,.004,.004,.042,xh-side*end*.008,.232,z+end*.035,0,0,Math.PI/2,9);
+      parts.cyl(0x85816c,.004,.004,.077,xh+side*.02,.232,z,Math.PI/2,0,side*.22,9);
+    }
     // Seats, stowed rounds, rim reinforcement and lifting eyes.
     parts.cyl(0x493721, .062, .059, .024, x, .106, -.12);
     parts.cyl(steel, .012, .012, .08, x, .068, -.12);
@@ -1067,6 +1082,25 @@ export function wolverineTurret(parts, c) {
     parts.box(c.turret, .106, .17, .066, .095*side, .123, .247, -.2);
     parts.cyl(steel, .024, .029, .014, .095*side, .123, .287, Math.PI/2);
   }
+  // Rear pintle, yoke, receiver, perforated jacket, spade grips and
+  // ammunition box. Everything slews with the open fighting compartment.
+  const blued = 0x373832;
+  parts.cyl(steel,.016,.026,.119,0,.297,-.264,0,0,0,14);
+  parts.cyl(blued,.025,.025,.014,0,.348,-.264);
+  parts.box(blued,.041,.046,.148,0,.385,-.252);
+  parts.box(0x58584b,.045,.009,.135,0,.410,-.251);
+  parts.cyl(blued,.011,.013,.097,0,.387,-.135,Math.PI/2,0,0,14);
+  for (let j=0;j<6;j++)
+    parts.cyl(0x191b18,.0039,.0039,.024,0,.388,-.166+j*.013,0,0,Math.PI/2,7);
+  parts.cyl(blued,.0058,.008,.193,0,.387,.007,Math.PI/2,0,0,12);
+  parts.cyl(steel,.008,.008,.014,0,.387,.103,Math.PI/2);
+  parts.box(0x615f3f,.057,.052,.081,-.057,.37,-.231);
+  parts.box(0x494933,.062,.008,.084,-.057,.398,-.231);
+  parts.box(steel,.081,.011,.009,0,.385,-.328);
+  for(const d of [-1,1]) {
+    parts.box(steel,.009,.043,.029,d*.024,.359,-.25);
+    parts.cyl(0x503523,.006,.006,.041,d*.035,.384,-.331);
+  }
   parts.box(c.trim, .131, .135, .098, 0, .11, .212, -.18);
   parts.box(steel, .16, .035, .14, 0, .185, .186, -.18);
 }
@@ -1080,6 +1114,24 @@ export function wolverineHull(parts, c) {
       parts.box(0x403c31, .024, .072, .09, side*.404, .435, z);
       parts.box(c.trim, .028, .022, .088, side*.419, .447, z);
       parts.cyl(0x857961, .009, .009, .034, side*.427, .428, z, 0, 0, Math.PI/2, 6);
+    }
+    // Tool brackets and tie-down loops along the raised deck edge.
+    for (let j=0; j<5; j++) {
+      const z = -.415 + j*.15;
+      parts.cyl(c.hub,.0065,.0065,.018,side*.407,.481,z,0,0,Math.PI/2,6);
+      parts.box(0x37372d,.009,.014,.04,side*.411,.449,z);
+    }
+    const rack = side*.344;
+    parts.box(0x38352e,.101,.017,.303,rack,.508,-.383);
+    // A rolled canvas shelter with folds, two webbing straps and buckles.
+    for(let j=0;j<23;j++){
+      const bulge=.054+.004*Math.sin(j*.93)+.002*Math.cos(j*2.1);
+      parts.cyl(0x817051,bulge,bulge+.001,.013,rack,.554+.004*Math.sin(j*.38),
+        -.516+j*.012,Math.PI/2,0,0,18);
+    }
+    for (const z of [-.462,-.308]) {
+      parts.cyl(0x514a35,.06,.06,.014,rack,.554,z,Math.PI/2,0,0,18);
+      parts.box(c.hub,.008,.018,.018,side*.402,.555,z);
     }
     // Front crew hatch with offset periscope and protective hood.
     const x = side*.212;

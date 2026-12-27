@@ -137,6 +137,44 @@ def bake(model):
         )
         part[wheel] = i + 3
         pivots.append([*(np.array([wy, wz]) - datum[1:]) * scale[1:]])
+    # Remove the original rigid belts, retaining spare shoes carried on deck.
+    # The Panzer IV has a second continuous strip beneath the separate shoes.
+    if model == "sherman":
+        belt = (ids >= 28) & (ids <= 34)
+    elif model == "panzer4":
+        belt = ((ids >= 59) & (ids <= 66) & (Y < 640)) | (
+            (mat == "wire_086086086") & (Y < 640) & (Z - z > 6000))
+    elif model == "pershing":
+        belt = (mat == "TRACKS") & (Y < 1400)
+    else:
+        belt = (mat == "CHAIN") & (Y < 200)
+    # Rear and front wheel centres and working radii measured in metres.
+    ends = {
+        "sherman": [(0.716, 0.722, 0.286), (0.739, 5.677, 0.35)],
+        "panzer4": [(0.654, 0.57, 0.337), (0.721, 5.316, 0.39)],
+        "pershing": [(0.707, 0.654, 0.347), (0.94, 5.794, 0.334)],
+        "panther": [(0.689, 0.964, 0.30), (0.751, 6.25, 0.416)],
+    }[model]
+    cx = ((x + X) / 2 - datum[0]) * scale[0]
+    cy = ((y + Y) / 2 - datum[1]) * scale[1]
+    cz = ((z + Z) / 2 - datum[2]) * scale[2]
+    for ey, ez, er in ends:
+        # Include studs and spokes. Exclude the final drive housing.
+        rotating = ((np.abs(cx) > (0.84 if model == "sherman" else 1.04))
+                    & (np.hypot(cy - ey, cz - ez) < er * 0.94)
+                    & ((Y-y)*scale[1] < 2.22*er) & ((Z-z)*scale[2] < 2.22*er))
+        part[rotating] = len(pivots)
+        pivots.append([ey, ez])
+    # Each side has its own travel on a turn.
+    axle_count = len(pivots) - 3
+    part[(part >= 3) & (cx > 0)] += axle_count
+    pivots.extend(pivots[3:])
+    if model == "sherman":
+        # The M10 and M7 also use the Sherman suspension trucks.
+        bogies = (part == 0) & (np.abs(cx) > 0.76) & (cy < 1.09) & (ids < 28)
+        part[bogies] = len(pivots)
+        pivots.append([0, 0])
+    part[belt] = -1
     metal = np.isin(
         mat,
         [
@@ -210,10 +248,10 @@ def bake(model):
         "AO",
         np.percentile(ao, [5, 50, 95]),
         "parts",
-        np.bincount(part),
+        np.bincount(part[part >= 0]),
         flush=True,
     )
-    meta = {"pivots": pivots, "radius": scale[1] * radius, "parts": []}
+    meta = {"axles": axle_count, "ends": ends, "pivots": pivots, "radius": scale[1] * radius, "parts": []}
     buf = bytearray()
     for j, pivot in enumerate(pivots):
         take = part == j
