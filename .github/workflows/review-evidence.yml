@@ -1,0 +1,36 @@
+name: Field review evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/review-evidence.yml']
+permissions:
+  contents: read
+jobs:
+  orders:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      IFC_METRIC: '1'
+      EGL_PLATFORM: surfaceless
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare browser
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install playwright numpy Pillow
+          .venv/bin/playwright install chromium
+          ln -s "$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" .venv/bin/chromium
+      - name: Record actual orders and player map
+        run: .venv/bin/python tools/cinematic/capture_orders.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orders
+          path: |
+            orders
+            CREDITS.md
+            licenses
+      - name: Recheck observation and radio delay
+        run: |
+          source .venv/bin/activate
+          python -u tests/spotting.py
