@@ -143,7 +143,7 @@ class ReplayPackage:
             if np.any(finite):
                 m_expected = self.three_scene_to_bl(mp[finite])
                 m_got = wm[finite, mf, :3, 3]
-                muzzle_err = max(muzzle_err, float(np.max(np.abs(m_expected - m_got)))
+                muzzle_err = max(muzzle_err, float(np.max(np.abs(m_expected - m_got))))
         return {
             "rootPosMaxAbsErrorMetres": root_err,
             "muzzlePosMaxAbsErrorMetres": muzzle_err,
