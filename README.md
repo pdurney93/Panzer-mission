@@ -1,8 +1,28 @@
-# Iron Front Command · v26
+# Iron Front Command · v27
 
-A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
+A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same 18 scenarios and five campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Campaigns and scenarios in v27 (1944 expansion merged onto v26)
+
+Five campaigns (18 scenarios total) are now available, combining the v21–v26 armour, crew spotting, tracks, infantry casualty and Field rules features with the 1944 Arnhem and Normandy campaigns. The original two campaigns and six scenarios (`maxRounds` 10–13) are unchanged. All 12 new scenarios exceed 12 turns (`maxRounds` 14–24) and are also selectable individually under **Single missions**. They work with **Field rules** enabled (default) or disabled; existing engine victory and veteran carry-over rules apply unchanged.
+
+| Campaign | Faction | Missions (scenario ID — victory mode — max turns) |
+|---|---|---|
+| Western Shield (existing) | Allies | Havel Gate (`conquest`, 12), Elbe Crossing (`conquest`, 12), Spree Heights (`conquest`, 13) |
+| Iron Ring (existing) | Axis | Counterstroke at Oderbruch (`conquest`, 12), Relief at Spremberg (`conquest`, 12), Teltow Canal Stand (`hold`, 10) |
+| Market Garden: Arnhem (`arnhem-airborne`) | Allies | Wolfheze Drop Zones (`wolfheze-landing`, `conquest`, 14), Arnhem Road Bridge (`arnhem-bridge`, `hold`, 18), Oosterbeek Perimeter (`oosterbeek-perimeter`, `hold`, 22), Driel and the Rhine Crossing (`driel-linkup`, `conquest`, 16) |
+| Normandy: Overlord to Falaise (`normandy-overlord`) | Allies | Omaha Draws (`omaha-draws`, `conquest`, 16), Carpiquet Airfield (`carpiquet-airfield`, `conquest`, 18), Villers-Bocage (`villers-bocage`, `conquest`, 16), Goodwood to Bourguebus (`goodwood-bourguebus`, `conquest`, 24), Mont Ormel and Chambois (`mont-ormel-pocket`, `hold`, 20) |
+| German Counterstroke (`german-counterstroke`) | Axis | Counterstroke at Arnhem Bridge (`arnhem-ss-counterstroke`, `conquest`, 16), Reduction of the Oosterbeek Pocket (`oosterbeek-reduction`, `conquest`, 22), Severing the Canal Corridor (`best-corridor`, `conquest`, 16) |
+
+- **Scenario/campaign modules:** Scenario data and campaign entries live in ES modules under `field/campaigns1944/` (`arnhem.js`, `normandy.js`, `german.js`, aggregated in `index.js`). The main bundle spreads `EXTRA_SCENARIOS_1944.map(Ec)` into `q1` and `EXTRA_CAMPAIGNS_1944` into `vc` after the original entries, so original IDs, defaults (`q1[0]`, `vc[0]`) and saves are unchanged.
+- **Victory and core carry-over rules:** Unchanged engine rules (`hold` judges `requiredMajorObjectives` at end of turn `maxRounds`; `conquest` wins when held, Decisive on/before `decisiveRound`, Minor at timeout with `minorVictoryMajors` and >55% surviving strength balance). Side-0 units occupy 12 fixed core slots (indices 0–11 in `mapSpec.units` with a fixed archetype sequence per campaign); survivors keep archetype/XP and gain +2 strength (+4 Decisive, cap 10), dead slots get replacements at strength 8 (Standard) / 9 (Veteran) with XP 0.
+- **Weather schedules:** Explicit `maxRounds` lists using June–September 1944 conditions (`clear`, `overcast`, `rain` only).
+- **Asset reuse disclosure:** New scenarios reuse the existing 13 rigged archetypes and add no new 3D models. British airborne anti-tank and recon slots therefore use existing PaK 40 (`pak40`) and M8 Greyhound (`m8`) models/labels as stand-ins for 6-pounder guns and light recon cars. Maps are 24 × 18 hex tactical layouts inspired by historical geography, not surveyed terrain. Field rules stack on hex space capacities (vehicles 2 spaces, infantry 1, bridges 2) — initial deployments place one unit per non-river, non-mountain hex with ≥3 hex separation between sides.
+- **`mapSpec.clearRoads` hook:** Optional list of `[col, row]` hexes cleared of `road` in `ED` after road pathing and before height computation. Combined with explicit approach spokes it guarantees exactly two road land neighbours per bridge under `field/landscape.js`. Inert when absent (all six original maps).
+- **Saves:** State remains `version: 1`. Scenario IDs for original missions and `Vy` archetype keys are unchanged; `version: 1` saves from earlier builds keep their stored `maxRounds` and campaign session.
+- **Campaign UI:** Campaign buttons display `forceLabel` when set (original campaigns keep `US task force` / `German korps`), timeline columns adapt for four-mission campaigns, Single missions shows all 18 maps, and scenario turn counts and DOM count bindings derive from `q1`/`vc`/`mapSpec.units` (the current `command.css` menu theme keeps legacy kicker/deck/intel-strip DOM nodes hidden).
 
 ## Desktop rendering and physics in v26
 
@@ -76,7 +96,7 @@ The Android app can record and save MP4 on WebViews with WebCodecs H.264 support
 
 Execute a WEGO turn, then open **Turn review → Cinematic view**. Choose **Pause → Preferences → Graphics → High** for the lighting and focus effects shown here. The game renders each shot locally from your orders and the turn log. It needs no video service, tokens or network connection.
 
-The camera travels alongside a moving squad or tank near crew height. On a visible exchange it follows the gun, cuts to the receiving end just before impact and holds for the aftermath. A missed shot kicks up earth. A penetrating hit can scatter sparks and debris, and a destroyed vehicle leaves a rising column of smoke. The new sound mix places the report, debris and track noise on the replay clock.
+The camera travels alongside a moving squad or tank near crew height. On a visible exchange it follows the gun, cuts to the receiving end just before impact and holds on impacts. A missed shot kicks up earth. A penetrating hit can scatter sparks and debris, and a destroyed vehicle leaves a rising column of smoke. The new sound mix places the report, debris and track noise on the replay clock.
 
 In a squad close-up the game animates thighs, lower legs and boots separately. When a shell lands near a stationary squad, the men duck and recover at different times. The anti-tank gun crew kneel behind the shield. These reactions are visual and have no effect on suppression or cover.
 
@@ -125,7 +145,7 @@ The scenery is built locally from the current map. The renderer needs no per-mis
 - `field/renderer.js` blends soil, stone, forest floor and grass with a road mask, shapes the banks and scatters vegetation using local seeds. `field/river.js` mirrors only scenery into a 512 × 256 render target for close High views. Dynamic units, objectives and contact markers are excluded.
 - Hexes determine positions, movement and cover bonuses. With optional crew spotting, pitched ground and the actual walls of buildings also block vision and fire. A sightline cutaway hides foreground objects during inspection and close replay shots.
 
-Run `python3 tests/smoke.py` for all six scenarios. The checks include both directions of approach, deck clearance along the replay path, road setbacks and exclusion of actors from reflections. Run `python3 tests/touch.py` after building the Android package.
+Run `python3 tests/smoke.py` for all 18 scenarios and `python3 tests/campaigns.py` for campaign unlock/carry-over, >12-turn rollover/victory branches, save/resume past turn 12 and WEGO determinism checks. The checks include both directions of approach, deck clearance along the replay path, road setbacks and exclusion of actors from reflections. Run `python3 tests/touch.py` after building the Android package.
 
 ## Engagement distances
 
@@ -158,7 +178,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v26.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v27.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -172,7 +192,7 @@ Performance graphics are the default on touch-first devices. Switch to High in P
 ## Play offline on desktop
 
 1. Extract the full folder. Install Python 3 if needed.
-2. On Windows, double-click **start-local.bat**. On macOS or Linux, run `python3 start-local.py` from the game directory.
+2. On Windows, double-click **start-local.bat**. On macOS or Linux, run **python3 start-local.py** from the game directory.
 3. Use the local address printed by the launcher in a WebGL2 browser. Leave the launcher running. No package installation or internet access is required to play once Python and the browser are available.
 
 Saves use browser storage. To keep using an existing save, use the same browser profile, hostname and port. If v10 is running on port 8765, stop its launcher before starting this edition.
@@ -198,7 +218,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v26.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v27.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 
