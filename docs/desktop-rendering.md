@@ -91,3 +91,27 @@ godot --path desktop -- "$PWD/cinematic/replays/allies"
 ```
 
 This mode keeps the battlefield, side-zero moving units and friendly muzzle flashes. It builds a new fixed-bearing camera using the selected unit alone. It excludes enemy tracks and their contact marks, all impact effects, the original edit and the soundtrack. It omits observed enemies too. Friendly poses, fire directions, losses, scene geometry and terrain can still convey tactical information. Only use trusted local input. Do not distribute the source package or assume this feature protects against inference from friendly actions. For an offline browser diagram with observed movements, use Save map in the WEGO review.
+
+## Browser frame pacing
+
+Run the playable client on a desktop with a hardware-accelerated Chrome or
+Chromium installation. Use the capture dependencies described in
+[CINEMATIC_OFFLINE.md](CINEMATIC_OFFLINE.md). Keep the window in the
+foreground and use the same display refresh rate and power settings.
+Pass `--chromium` with the executable path if needed.
+
+```sh
+python tools/cinematic/benchmark_browser.py havel-pacing.json
+python tools/cinematic/benchmark_browser.py elbe-pacing.json --scenario elbe-crossing
+```
+
+The default test uses a 1920×1080 viewport, High, Standard, metric geometry
+and crew sight. It pans over the command map, then plays seconds 15–30 of
+the second review in real time. It measures each twice. Reports include
+actual drawing buffer size, renderer, browser, all animation frame intervals,
+median, 95th percentile and frames over the 60/30 fps budgets with 0.5 ms
+tolerance. These are animation callback intervals including display pacing.
+They do not isolate GPU time, browser compositing or input latency. Record
+the display, CPU, GPU and driver separately. Check the renderer string and
+buffer dimensions before drawing conclusions. For a software-only smoke
+test add `--allow-software --frames 3 --headless` on Linux with Mesa.

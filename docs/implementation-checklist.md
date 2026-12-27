@@ -152,3 +152,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] The Field orders panel now offers Auto, AP and HE on mixed-rack vehicles. A unit keeps its preference when one type runs out, falls back to its remaining ammunition and resumes the selected type after resupply. Auto is still the default. Total ammunition counts engagements, not individual shells.
 - [x] 43 Node tests passed. Chromium verified actual button clicks, the loaded-round forecast, the saved preference, the reset to Auto and both artillery replay and sequential fire tests. GitHub [run 52184538302](https://github.com/pdurney93/Panzer-mission/actions/runs/52184538302) passed for the crater change and both packages matched all 107 runtime files at that revision.
+
+## Browser frame pacing
+
+- [x] Added the [desktop browser benchmark](desktop-rendering.md#browser-frame-pacing). A functional test on Havel Gate completed the command and review passes at High with a verified 1920×1080 drawing buffer and unchanged game state. Chromium needed the software mode launch flags in this environment. Mesa llvmpipe used one CPU thread alongside two other offline renders. The three-frame warm medians were 8750 ms for command and 7050 ms for review. The short overloaded smoke run only verifies the tool. No GPU or sustained frame-rate result is available.
+- [x] [GitHub run 52185283699](https://github.com/pdurney93/Panzer-mission/actions/runs/52185283699) passed the ammunition selector revision.
