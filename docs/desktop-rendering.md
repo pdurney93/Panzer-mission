@@ -80,3 +80,14 @@ python tools/cinematic/capture_godot.py "$CACHE" cinematic/renders/verified 1 19
 ```
 
 Exit 0 means every PNG passed format, size, integrity and decode checks and the engine exited normally. Exit 3 means every image passed but the process did not exit within the grace period. Exit 2 indicates an incomplete capture, engine error or rendering timeout. Defaults allow 300 seconds between images and 30 seconds for shutdown. Use `--idle` and `--grace` for slower hardware. Only the child renderer is stopped on timeout. Review the images for scene correctness separately.
+
+### Friendly-only 3D review
+
+The capture package and the normal cinematic viewer cache are private diagnostic material. To study your own formation without distributing opposing unit tracks, convert the local capture into a **new** cache, selecting a friendly ID that is visible throughout the turn.
+
+```sh
+python tools/cinematic/export_godot.py cinematic/replays/havel-gate "$PWD/cinematic/replays/allies" --follow-friendly 1
+godot --path desktop -- "$PWD/cinematic/replays/allies"
+```
+
+This mode keeps the battlefield, side-zero moving units and friendly muzzle flashes. It builds a new fixed-bearing camera using the selected unit alone. It excludes enemy tracks and their contact marks, all impact effects, the original edit and the soundtrack. It omits observed enemies too. Friendly poses, fire directions, losses, scene geometry and terrain can still convey tactical information. Only use trusted local input. Do not distribute the source package or assume this feature protects against inference from friendly actions. For an offline browser diagram with observed movements, use Save map in the WEGO review.

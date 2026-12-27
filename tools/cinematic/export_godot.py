@@ -101,15 +101,46 @@ def cells(points, size=80):
     return np.split(order, split)
 
 
-def export(pkg, folder):
+def friendly_camera(pkg, world, uid):
+    """A fixed-bearing observation camera defined solely by an allied body."""
+    unit = next((u for u in pkg.manifest["units"] if u["id"] == uid and u.get("side") == 0), None)
+    if unit is None:
+        raise ValueError("Select a friendly unit")
+    col = int(np.flatnonzero(pkg.tracks["unit_ids"] == uid)[0])
+    if not pkg.tracks["visible"][:,col].all():
+        raise ValueError("Focus must be visible throughout the turn")
+    pivots = pkg.manifest["templates"][unit["archetype"]]["pivots"]
+    slot = next(i for i,p in enumerate(pivots) if p["label"] in ("body","hull"))
+    aim = (R @ world[:,pkg.unit_pivot_flat[uid,slot]])[:,:3,3]
+    # Symmetric easing suppresses suspension judder. No enemy tracking or cut lists.
+    radius = max(1,round(pkg.manifest["fps"]*.16))
+    kernel = np.hanning(2*radius+1)
+    kernel /= kernel.sum()
+    aim = np.stack([np.convolve(np.pad(a,radius,mode="edge"),kernel,"valid") for a in aim.T],axis=1)
+    offset = np.array([12.,19.,25.])
+    back = offset / np.linalg.norm(offset)
+    right = np.cross([0,1,0],back)
+    right /= np.linalg.norm(right)
+    camera = np.tile(np.eye(4),(len(aim),1,1))
+    camera[:,:3,:3] = np.column_stack([right,np.cross(back,right),back])
+    camera[:,:3,3] = aim + offset + [0,1,0]
+    return np.column_stack([rows(camera),np.full(len(aim),51.)])
+
+
+def export(pkg, folder, follow_friendly=None):
     m, tr = pkg.manifest, pkg.tracks
     count = int(m["nFrames"])
+    restricted = follow_friendly is not None
+    world = pkg.world_pivot_matrices()
+    if restricted:
+        follow = friendly_camera(pkg, world, follow_friendly)
+        friendly = {u["id"] for u in m["units"] if u.get("side") == 0}
     folder.mkdir(parents=True, exist_ok=False)
     data = {"version": 1, "frames": count, "fps": m["fps"], "meshes": [],
             "static": [], "moving": [], "textures": {}}
     for name in ("plume.webp", "rusty_metal_05_diff.jpg"):
         shutil.copyfile(FIELD / name, folder / name)
-    if (pkg.path / "soundtrack.wav").is_file():
+    if not restricted and (pkg.path / "soundtrack.wav").is_file():
         shutil.copyfile(pkg.path / "soundtrack.wav", folder / "soundtrack.wav")
     shutil.copyfile(ROOT / "CREDITS.md", folder / "CREDITS.md")
     shutil.copyfile(pkg.path / m["roadMaskFile"], folder / "roads.png")
@@ -196,12 +227,16 @@ def export(pkg, folder):
                 for part in parts:
                     data["static"].append({"mesh": part, "instances": ref})
 
-        with np.load(pkg.path / "cinematography.npz") as cine:
-            camera = R @ matrices(cine["eye"], cine["quat"])
-            lens = cine["lens"].reshape(-1)
-            if len(camera) != count or len(lens) != count or np.any(lens <= 0):
-                raise ValueError("Camera and capture do not match")
-            data["camera"] = put(np.column_stack([rows(camera), np.degrees(2*np.arctan(18/lens))]))
+        if restricted:
+            data["perspective"] = "friendly-only"
+            data["camera"] = put(follow)
+        else:
+            with np.load(pkg.path / "cinematography.npz") as cine:
+                camera = R @ matrices(cine["eye"], cine["quat"])
+                lens = cine["lens"].reshape(-1)
+                if len(camera) != count or len(lens) != count or np.any(lens <= 0):
+                    raise ValueError("Camera and capture do not match")
+                data["camera"] = put(np.column_stack([rows(camera), np.degrees(2*np.arctan(18/lens))]))
         # Reuse only the effects produced by the visibility-filtered review.
         # Never derive a flash from a hidden unit's diagnostic transform.
         data["flashes"] = []
@@ -210,6 +245,8 @@ def export(pkg, folder):
                          and (s.get("event") or {}).get("sourceVisible") is True]
         for fx in m.get("effects", []):
             muzzle = fx["kind"] == "muzzle"
+            if restricted and (not muzzle or fx.get("seed") not in friendly):
+                continue
             if not muzzle and (fx["kind"] != "explosion" or fx.get("outcome") == "miss"):
                 continue
             if muzzle and not any(s["event"].get("unitId") == fx.get("seed")
@@ -221,8 +258,9 @@ def export(pkg, folder):
                                     "length": 0.064 if muzzle else 0.139,
                                     "energy": 2 if fx.get("small") else 10 if muzzle else 18})
         marks = []
-        world = pkg.world_pivot_matrices()
         for unit in m["units"]:
+            if restricted and unit.get("side") != 0:
+                continue
             uid = int(unit["id"])
             col = int(np.flatnonzero(tr["unit_ids"] == uid)[0])
             template = m["templates"][unit["archetype"]]
@@ -260,5 +298,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("output", type=Path, help="New cache directory outside the Godot project")
+    parser.add_argument("--follow-friendly", type=int, metavar="ID",
+                        help="Only allied motion and muzzles, no enemy tracks, original camera or sound")
     args = parser.parse_args()
-    export(ReplayPackage(args.package), args.output)
+    export(ReplayPackage(args.package), args.output, args.follow_friendly)

@@ -82,6 +82,33 @@ class TestReplay(unittest.TestCase):
         np.testing.assert_array_equal(visible(tracks, 0, "s0_leftLeg"), [1, 0, 0])
         np.testing.assert_array_equal(visible(tracks, 0, "s0_rightLeg_lower"), [0, 1, 0])
 
+    def test_friendly_camera(self):
+        with TemporaryDirectory() as work:
+            root=Path(work)
+            pkg=Capture(root)
+            pkg.manifest["units"][0]["side"]=0
+            pkg.manifest["units"].append({"id":12345,"side":1,"archetype":"SECRET"})
+            pkg.manifest["effects"].append({"kind":"explosion","time":0,"from":[900,900,900]})
+            (root/"soundtrack.wav").write_bytes(b"SECRET")
+            (root/"cinematography.npz").unlink()
+            cache=root/"share"
+            with self.assertRaises(ValueError):
+                export(pkg,cache,12345)
+            with self.assertRaises(ValueError):
+                export(pkg,cache,7)
+            pkg.tracks["visible"][:]=1
+            export(pkg,cache,7)
+            record=json.loads((cache/"replay.json").read_text())
+            self.assertEqual(record["perspective"],"friendly-only")
+            self.assertEqual({p["unit"] for p in record["moving"]},{7})
+            self.assertEqual([f["kind"] for f in record["flashes"]],["muzzle"])
+            self.assertFalse((cache/"soundtrack.wav").exists())
+            offset,length=record["camera"]
+            cam=np.fromfile(cache/"arrays.bin",dtype="<f4",offset=offset,count=length//4).reshape(-1,13)
+            np.testing.assert_allclose(cam[:,12],51)
+            self.assertGreater(cam[-1,9],cam[0,9])
+            self.assertNotIn("SECRET",json.dumps(record))
+
     def test_cache(self):
         with TemporaryDirectory() as work:
             pkg = Capture(Path(work))

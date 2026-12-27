@@ -114,3 +114,7 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] Metric vehicles have AP and HE allocations measured in engagements. The rack selects ammunition for the original target, even if something else intercepts the shot. Field orders show available types. Hybrid forecasts and resolution reduce penetration for HE against armour and the soft-target effect of AP. Classic saves without a rack retain their total supply.
 - [x] Forty-one Node checks, all six Standard stress operations (including rack totals on every surviving unit after every turn), replayed saves and turn boundaries passed. The initial proportions in field/data/ammunition.js and fallback multipliers are uncalibrated. The simplified combat mode still uses aggregate damage.
+
+## Restricted native cache
+
+- [x] The friendly-only converter generated a Havel cache with ten allied units, three friendly flashes, no enemy pivots and no original soundtrack. The alternative camera follows the Sherman using only its own body coordinates. Godot cleanly captured frames 1, 192 and 720. All five converter tests passed. Original diagnostic files remain private.
