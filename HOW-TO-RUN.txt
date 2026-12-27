@@ -1,9 +1,9 @@
-IRON FRONT COMMAND    /    V21    /    OFFLINE EDITION
+IRON FRONT COMMAND    /    V22    /    OFFLINE EDITION
 =======================================================
 
 ANDROID
 -------
-Open Iron-Front-Command-v21.apk to install on Android 9 or newer with a current
+Open Iron-Front-Command-v22.apk to install on Android 9 or newer with a current
 Android System WebView and WebGL2. Play in landscape. No server is required.
 Drag to pan and pinch to zoom. Tap a unit, then a highlighted hex or enemy.
 Tap the unit name at the bottom for more orders, or the eye to inspect.
@@ -85,7 +85,8 @@ legacy sample clearly marked v10. New replays use the updated renderer.
       inspector button cancels one order; Clear wipes all plotted orders.
     * Press Execute turn or Enter to run. Units hold and defend if unplotted.
     * Turn review button re-watches the combined simultaneous replay; Record WebM
-      exports a VP9 video file locally.
+      exports a VP9 video file locally. At 1x, movement follows the distance
+      travelled. Tap the speed button for 2x, 4x, half speed and back to 1x.
 - Two selectable systems, two selectable combat models:
     * Turn system: WEGO simultaneous or Sequential PG (classic I-go-you-go) on the
       title screen or Pause -> Preferences -> Turn system (new ops).

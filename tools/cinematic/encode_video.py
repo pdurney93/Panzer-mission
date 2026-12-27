@@ -8,6 +8,7 @@ import argparse
 import json
 import subprocess
 import sys
+import wave
 
 from video_qa import probe_video
 
@@ -26,7 +27,10 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.end is None:
-        args.end = 24 * args.fps
+        if args.audio is None:
+            ap.error("Supply --end for a silent sequence")
+        with wave.open(str(args.audio), "rb") as audio:
+            args.end = round(audio.getnframes() * args.fps / audio.getframerate())
     if not 1 <= args.start <= args.end:
         ap.error("Invalid frame range")
     frames = args.end - args.start + 1

@@ -1,7 +1,7 @@
 // Models by Joanthan To, CC BY 4.0. See CREDITS.md and tools/armour.
 // One offline buffer per chassis. A bad asset leaves that unit's original
 // procedural kit in service and does not prevent a mission from loading.
-import { metre, profiles, worldMetre } from "./scale.js";
+import { metre, profiles } from "./scale.js";
 const stock = new Map();
 await Promise.all(
   ["sherman", "pershing", "panzer4", "panther"].map(async (type) => {
@@ -198,7 +198,7 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh) {
     const tube = recoilSlide.children.filter((c) => c !== muzzle);
     const rear = chassis.find((c) => c.isMesh).geometry.boundingBox.min.z;
     const [, race, bore] = asset.pivots;
-    // Move the pivots while retaining the distant model's rest pose.
+    // Preserve the proxy rest pose for geometry measurements.
     const oldTop = turret.position.clone();
     const oldBore = oldTop.clone().add(gun.position);
     turret.position.set(0, race[0] * metre, rear + race[1] * metre);
@@ -232,19 +232,15 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh) {
     };
   };
 }
-export function showArmour(unit, camera, close) {
+// One silhouette and finish at every magnification. The original kit
+// remains in service only when this chassis has no loaded model.
+export function showArmour(unit) {
   const rig = unit.rig;
   if (!rig.detail) return;
   const { full, proxy, radius } = rig.detail;
-  const distance2 = unit.root.position.distanceToSquared(camera.position);
-  // Perspective projection includes both vertical FOV and optical zoom.
-  // Keep close shots detailed and promote distant armour above 4% of the frame.
-  const scale = camera.projectionMatrix.elements[5] * 2.5 * worldMetre / 2;
-  const enabled = !!close && (distance2 < 16 || scale * scale > .04 ** 2 * distance2);
-  for (const piece of proxy) piece.visible = !enabled;
-  for (const piece of full) piece.visible = enabled;
-  if (enabled)
-    for (let i = 3; i < full.length; i++)
-      full[i].rotation.x =
-        (rig.wheels[0].rotation.x * rig.wheelRadius) / radius;
+  for (const piece of proxy) piece.visible = false;
+  for (const piece of full) piece.visible = true;
+  for (let i = 3; i < full.length; i++)
+    full[i].rotation.x =
+      (rig.wheels[0].rotation.x * rig.wheelRadius) / radius;
 }

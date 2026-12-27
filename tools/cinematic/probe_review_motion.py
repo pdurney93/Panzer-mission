@@ -18,6 +18,7 @@ REPO_ROOT = TOOLS_DIR.parents[1]
 sys.path.insert(0, str(TOOLS_DIR))
 
 import export_replay as E  # noqa: E402
+from review_clock import step_to_review
 
 
 def main() -> int:
@@ -49,34 +50,10 @@ def main() -> int:
                 "(opts) => window.IFCExport.startRecording(opts)",
                 {"scenario": "havel-gate", "difficulty": "standard", "rounds": 3, "orderPlan": args.order_plan},
             )
-            film_shots = page.evaluate(
-                """() => {
-                    const { c } = window.__CINE_SESSION__;
-                    return {
-                        shots: c.film.shots.map(s => ({at: s.at, length: s.length, start: s.start, end: s.end, active: s.active === undefined ? null : s.active})),
-                        duration: c.film.duration,
-                        cDuration: c.duration,
-                    };
-                }"""
-            )
-            fs = film_shots["shots"]
-
-            def i_to_r(i_val: float) -> float:
-                for s in fs:
-                    if i_val <= s["end"] + 1e-12:
-                        start, end = s["start"], s["end"]
-                        act = s["active"] if s["active"] is not None else end
-                        k = 0.86 if act < end else 1.0
-                        if i_val <= act or k == 1.0:
-                            t = k * (i_val - start) / max(1e-12, act - start)
-                        else:
-                            t = k + (1.0 - k) * (i_val - act) / max(1e-12, end - act)
-                        return float(s["at"] + t * s["length"])
-                return float(fs[-1]["at"] + fs[-1]["length"])
-
+            fs = record["gameShots"]
             n_r = int(round((args.r1 - args.r0) / args.dr)) + 1
             i_targets = [round(args.r0 + i * args.dr, 6) for i in range(n_r)]
-            r_list = [i_to_r(iv) for iv in i_targets]
+            r_list = step_to_review(fs, i_targets).tolist()
             # Sample in chunks of 250 to bound JSON payload sizes:
             all_rows = []
             for k0 in range(0, n_r, 250):

@@ -87,7 +87,7 @@ def run_package_checks(package_dir: Path, video_path: Path | None = None, wav_pa
 
     # Strict monotonicity inside each shot:
     shot_arr = pkg.tracks["shot_index"]
-    checks["film_length_matches_fps"] = len(st) == m["nFrames"] == round(24*m["fps"])
+    checks["film_length_matches_fps"] = len(st) == m["nFrames"] == round(m["filmDuration"]*m["fps"])
     checks["frame_times_match_fps"] = np.allclose(
         pkg.tracks["film_time"], np.arange(len(st))/m["fps"], rtol=0, atol=1e-8)
     mono_ok = True
@@ -309,8 +309,8 @@ def run_package_checks(package_dir: Path, video_path: Path | None = None, wav_pa
                          for ev in rep["events"]), default=0.)
             metrics["audio"] = {"channels": ch, "sample_rate": sr, "duration_s": nf/sr,
                                 "max_delay_formula_err_s": error, "peak": peak}
-            checks["audio_stereo_48k_duration_24s"] = (
-                ch == 2 and sr == 48000 and nf == 24*sr and pcm.size == nf*ch)
+            checks["audio_stereo_48k_matches_duration"] = (
+                ch == 2 and sr == 48000 and nf == round(m["filmDuration"]*sr) and pcm.size == nf*ch)
             checks["audio_sync_speed_of_sound_delay_exact"] = error < .001
             checks["audio_no_clipping"] = 0 < peak <= .86 and abs(peak - rep["postNormalisationPeakLinear"]) < .001
         except (OSError, EOFError, wave.Error, ValueError, KeyError) as exc:

@@ -1,21 +1,11 @@
 // Render short-form sound effects from replay cues at a fixed sample rate.
 // This module needs neither Web Audio nor a network to produce PCM samples.
+import { secondsAt } from "./replayClock.js";
 import { sampleFilm } from "./director.js";
 
 export const rate = 24000;
 const tau = 2 * Math.PI;
 const fade = (x) => Math.min(1, Math.max(0, x));
-function filmTime(film, time) {
-  let a = 0,
-    b = film.duration;
-  for (let i = 0; i < 22; i++) {
-    const mid = (a + b) / 2;
-    if (sampleFilm(film, mid).time < time) a = mid;
-    else b = mid;
-  }
-  return b;
-}
-
 export function mixEffects(film, cues) {
   let seed = 71235;
   function noise() {
@@ -28,17 +18,20 @@ export function mixEffects(film, cues) {
     wind = 0,
     phase = 0;
   for (const shot of film.shots) {
-    const moving = shot.vehicle && (shot.kind === "track" || shot.crossing);
     const end = Math.round((shot.at + shot.length) * rate);
-    const foot = !shot.vehicle && (shot.kind === "track" || shot.crossing);
     let clank = 0,
       belt = 0;
     for (let i = Math.round(shot.at * rate); i < end; i++) {
       const t = i / rate,
         local = t - shot.at;
-      const motion = moving
-        ? fade(local * 3) * fade((shot.length - local) * 2)
-        : 0;
+      let travel = 0;
+      for (const [from, to] of shot.moves) {
+        if (t >= from && t < to) {
+          travel = fade((t - from) * 3) * fade((to - t) * 3);
+          break;
+        }
+      }
+      const motion = shot.vehicle ? travel : 0;
       const n = noise();
       wind += (n - wind) * 0.13;
       rumble += (n - rumble) * 0.018;
@@ -56,8 +49,8 @@ export function mixEffects(film, cues) {
       const plate =
         (n * 0.064 + clank * 0.14 + Math.sin(phase * 94.7) * 0.054) *
         Math.exp(-13 * link);
-      const steps = foot
-        ? close *
+      const steps = !shot.vehicle && travel
+        ? close * travel *
           (0.23 * rumble + 0.036 * clank) *
           (Math.exp(-8 * ((t * 2.68) % 1)) +
             0.69 * Math.exp(-9 * ((t * 3.17 + 0.25) % 1)))
@@ -73,7 +66,7 @@ export function mixEffects(film, cues) {
   }
   for (const cue of cues) {
     if (!["explosion", "fire"].includes(cue.kind)) continue;
-    const t = filmTime(film, cue.time);
+    const t = secondsAt(film.clock, cue.time);
     const fire = cue.kind === "fire";
     // Match the close recording to the strike being photographed.
     // Other simultaneous cues stay audible at reduced range and bandwidth.

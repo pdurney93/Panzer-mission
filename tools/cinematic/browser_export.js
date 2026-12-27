@@ -476,6 +476,7 @@
 
       window.__CINE_SESSION__ = {
         v, c, game, originScene, worldMetre, metre,
+        secondsAt: (await import("./field/replayClock.js")).secondsAt,
       };
 
       return {
@@ -497,7 +498,8 @@
         reviewFilmDuration: c.film ? c.film.duration : null,
         gameShots: c.film ? c.film.shots.map((s) => ({
           kind: s.kind, id: s.id, at: s.at, length: s.length, start: s.start, end: s.end,
-          active: s.active === undefined ? null : s.active,
+          // Absolute (review, step) pairs strictly inside this take.
+          knots: c.reviewClock.filter(([, step]) => step > s.start && step < s.end),
         })) : [],
         crossings, lots: v.landscape.lots,
         roads: v.landscape.roads.map((r) => r.map((p) => ({ x: p.x, z: p.z }))),
@@ -719,24 +721,8 @@
       }
 
       // Map step-clock time i to director clock r via exact inverse of sampleFilm.
-      function reviewClockForStep(iTarget) {
-        if (!c.film || !c.film.shots || !c.film.shots.length) return iTarget;
-        for (const s of c.film.shots) {
-          if (iTarget <= s.end + 1e-12) {
-            const act = s.active !== undefined && s.active !== null ? s.active : s.end;
-            const k = act < s.end ? 0.86 : 1.0;
-            let t;
-            if (iTarget <= act || k === 1.0) {
-              t = k * (iTarget - s.start) / Math.max(1e-12, act - s.start);
-            } else {
-              t = k + (1.0 - k) * (iTarget - act) / Math.max(1e-12, s.end - act);
-            }
-            return s.at + Math.max(0, Math.min(1, t)) * s.length;
-          }
-        }
-        const last = c.film.shots[c.film.shots.length - 1];
-        return last.at + last.length;
-      }
+      const reviewClockForStep = step =>
+        window.__CINE_SESSION__.secondsAt(c.reviewClock, step);
 
       // Record exact strike fire muzzle positions/directions at exact tFire step-clock times.
       const strikeMuzzles = [];

@@ -96,6 +96,41 @@ def run(page, url, output, work):
     }""")
     print("PASS  Firing distances, adjacent tank clearance and arrival before firing", flush=True)
     duration = ev("c.film.duration")
+    assert ev("""()=>{
+      if(game.clipSummary(c.clip).duration!==c.film.duration ||
+         game.playback.duration!==c.film.duration || game.playback.speed!==1)return false;
+      return [2,4,.5,1].every(speed=>{
+        game.cyclePlaybackSpeed();
+        return game.playback.speed===speed && game.playback.elapsed===0;
+      });
+    }""")
+    ev("""async ()=>{
+        const {secondsAt,stepAt}=await import('./field/replayClock.js');
+        const {worldMetre}=await import('./field/scale.js');
+        window.sec=i=>secondsAt(c.reviewClock,i);
+        for(const [t,i] of c.reviewClock){
+          if(Math.abs(sec(i)-t)>1e-6 || Math.abs(stepAt(c.reviewClock,t)-i)>1e-6)
+            throw Error("Non-invertible clock");
+        }
+        for (const shot of c.film.shots) {
+          if (["impact","gun"].includes(shot.kind) &&
+              shot.at+shot.length<sec(shot.s.start+shot.s.impact))
+            throw Error("Camera left before impact");
+        }
+        let legs=0;
+        for(const s of c.steps){
+          if(!['move','retreat','moveGroup'].includes(s.kind))continue;
+          for(const path of s.groupPaths??[s]){
+            const u=c.baseUnits.get(path.unitId??s.event.unitId);
+            const limit=u.method==="leg"?3.5:u.cls==="recon"?9:6.5;
+            const dt=sec(s.start+s.duration)-sec(s.start);
+            if(!(dt>0 && path.total/worldMetre/dt<=limit+.001)) throw Error("Movement too fast");
+            legs++;
+          }
+        }
+        if(!legs)throw Error("No movement recorded");
+    }""")
+    print(f"PASS  Distance-based pacing ({duration:.2f}s at 1x)",flush=True)
     assert ev("""async ()=>{
         const {mixEffects, rate}=await import('./field/foley.js');
         const a=mixEffects(c.film,c.soundCues), b=mixEffects(c.film,c.soundCues);
@@ -136,11 +171,12 @@ def run(page, url, output, work):
                 return [m.upper.position.y,calf.rotation.x,boot.position.z];
             });
         };
-        const start=pose(strike.at+1.38), down=pose(strike.at+2.48);
+        const hit=strike.s.start+strike.s.impact;
+        const start=pose(sec(hit-.03)), down=pose(sec(hit+.34));
         if(!down.every((p,i)=>p[0]<start[i][0]-.08)) throw Error("No infantry reaction");
         v.updateCinema(0);
         if(soldiers.some(m=>m.leftLeg.flex.visible)) throw Error("Lingering close-up rig");
-        return JSON.stringify(pose(strike.at+2.48))===JSON.stringify(down);
+        return JSON.stringify(pose(sec(hit+.34)))===JSON.stringify(down);
     }""")
     print("PASS  Infantry cover, planted feet and pose reset", flush=True)
     # Revisit a gunner after a cut to the squad and a trip to the overview.
@@ -168,12 +204,16 @@ def run(page, url, output, work):
         const lights=()=>JSON.stringify([v.sun.color, v.hemi.color, v.scene.fog.color,
             v.sun.intensity,v.hemi.intensity]);
         const before=lights();
-        const first=frame(6.25);
+        const gun=c.film.shots.find(s=>s.kind==="gun").s;
+        const impact=c.film.shots.find(s=>s.kind==="impact").s;
+        const infantry=c.film.shots.find(s=>s.kind==="impact"&&c.baseUnits.get(s.id).cls==="infantry").s;
+        const gunTime=sec(gun.start+gun.muzzleAt-.04), blastTime=sec(impact.start+impact.impact+.12);
+        const first=frame(gunTime);
         if(lights()!==before) throw Error("Film lights leaked into tactical view");
         const plume=v.battlefieldRoot.children.find(o=>o.geometry?.attributes?.pose);
         if(!plume || v.camera.zoom<=1) throw Error("Missing directed camera or effects");
         window.testPlume=plume;
-        const blast=frame(3.81);
+        const blast=frame(blastTime);
         if(!plume.visible || plume.geometry.drawRange.count<60 ||
            v.projectiles.some(s=>s.mesh.visible) || v.blasts.some(s=>s.mesh.visible))
           throw Error("Incorrect impact layers");
@@ -181,19 +221,19 @@ def run(page, url, output, work):
             0,plume.geometry.drawRange.count/6*16));
         const particles=pose();
         frame(16.14);
-        const repeated=frame(3.81);
+        const repeated=frame(blastTime);
         if(pose()!==particles ||
            blast.reduce((sum,x,i)=>sum+Math.abs(x-repeated[i]),0)>blast.length)
           throw Error("Impact changed after a reverse seek");
-        frame(6.25);
+        frame(gunTime);
         const close=[...v.unitVisuals.values()].filter(u=>u.rig.detail?.full[0].visible);
         if(!close.length || close.some(u=>u.rig.detail.proxy.some(m=>m.visible)))
-          throw Error("Detailed and distant meshes did not switch");
+          throw Error("Mixed full and proxy armour");
         frame(2.67);
         frame(10);
-        const squad=frame(13.2);
+        const squad=frame(sec(infantry.start+infantry.impact+.34));
         frame(.3);
-        const revisit=frame(6.25);
+        const revisit=frame(gunTime);
         let change=0, error=0;
         for(let i=0;i<first.length;i++){
           change+=Math.abs(first[i]-squad[i]);
@@ -231,6 +271,29 @@ def run(page, url, output, work):
     page.get_by_test_id("skip-cinema").tap()
     assert ev("v.cinema===null && v.camera.zoom===c.cameraZoom && saved===JSON.stringify(dbg.getState())")
     assert ev("Array.from(v.unitVisuals.values()).every(u=>u.root.scale.x===1)")
+    ev("""()=>{
+        const models=[...v.unitVisuals.values()].filter(u=>u.rig.detail);
+        const geometry=models.map(u=>u.rig.detail.full.map(m=>[m.geometry,m.material]));
+        const cam=v.camera, old=cam.clone(), target=v.controls.target.clone();
+        v.controls.target.copy(models[0].root.position);
+        if(!models.length)throw Error("Missing armour");
+        for(const [distance,zoom] of [[15,1],[6.2,1],[5.8,1],[3,2],[1,4],[15,1]]){
+          cam.position.copy(models[0].root.position);
+          cam.position.z+=distance;
+          cam.zoom=zoom;
+          cam.lookAt(models[0].root.position);
+          cam.updateProjectionMatrix();
+          v.render();
+          models.forEach(({rig},i)=>{
+            if(rig.detail.proxy.some(m=>m.visible) ||
+              rig.detail.full.some((m,j)=>!m.visible || m.geometry!==geometry[i][j][0] ||
+                m.material!==geometry[i][j][1]))throw Error("Model changed during zoom");
+          });
+        }
+        cam.copy(old);
+        v.controls.target.copy(target);
+    }""")
+    print("PASS  Stable geometry and materials across six zooms",flush=True)
     check_range(ev)
     assert not errors, errors
     print("PASS  Touch scrub, view switch, skip and unchanged battle state", flush=True)

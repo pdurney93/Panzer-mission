@@ -1,5 +1,6 @@
 import { wolverineTurret, wolverineHull } from "../field/equipment.js";
 import { sightMap, sampleSight, reviewSight } from "../field/sight.js";
+import { reviewClock, stepAt } from "../field/replayClock.js";
 import { openFilmLab } from "../field/filmLab.js";
 import { plumeLayer } from "../field/filmFX.js";
 import { armourWorkshop, showArmour } from "../field/armour.js";
@@ -8,6 +9,7 @@ import { lens, finish } from "../field/optics.js";
 import { syncEffects, stopEffects } from "../field/foley.js";
 import {
   planFilm,
+  stride,
   sampleFilm,
   frameFilm,
   filmLight,
@@ -47362,9 +47364,6 @@ function RE(n) {
           ? 1.4
           : (n.type === "capture", 0);
 }
-function FM(n) {
-  return 1 + n.reduce((t, i) => t + RE(i), 0) + 1.65;
-}
 const ZO = 1.35,
   QO = 1.5;
 function PE(n) {
@@ -52779,14 +52778,18 @@ class k1 {
         .map((h) => h.s)
     );
   }
+  cinemaTimeline(clip, engine) {
+    const steps = this.buildCinemaSteps(clip, engine);
+    const duration = clip.wego ? Bv() : clip.kind === "turn-review"
+      ? DE(clip.events) : steps.at(-1).start + steps.at(-1).duration;
+    const baseUnits = new Map(clip.initialUnits.map(unit => [unit.id, unit]));
+    const clock = reviewClock({ steps, duration, baseUnits });
+    clipDurations.set(clip, clock.at(-1)[0]);
+    return { steps, duration, reviewClock: clock };
+  }
   startCinema(e, t) {
     this.cinema && this.endCinema();
-    const i = this.buildCinemaSteps(e, t),
-      r = e.wego
-        ? Bv()
-        : e.kind === "turn-review"
-          ? DE(e.events)
-          : i[i.length - 1].start + i[i.length - 1].duration,
+    const timeline = this.cinemaTimeline(e, t),
       o = new Map(),
       l = new Map(),
       u = new Map(),
@@ -52806,8 +52809,7 @@ class k1 {
       for (const g of e.initialObjectives) p.has(g.id) && p.set(g.id, g.owner);
     this.cinema = {
       clip: e,
-      steps: i,
-      duration: r,
+      ...timeline,
       baseUnits: o,
       runtimeUnits: l,
       basePositions: u,
@@ -52869,7 +52871,7 @@ class k1 {
       (this.cinema.directed = !!this.cinema.film),
       this.clearEffectPools(),
       this.updateCinema(0),
-      this.cinema.film?.duration ?? r
+      this.cinema.reviewClock.at(-1)[0]
     );
   }
   precomputeCinemaTimelines(e, t) {
@@ -53032,10 +53034,10 @@ class k1 {
   updateCinema(e) {
     const t = this.cinema;
     if (!t) return { label: "", progress: 1, finished: !0, sound: null };
-    const duration = t.film?.duration ?? t.duration;
+    const duration = t.reviewClock.at(-1)[0];
     const clock = Math.max(0, Math.min(e, duration));
     const frame = t.film ? sampleFilm(t.film, clock) : null;
-    const i = frame?.time ?? clock;
+    const i = frame?.time ?? stepAt(t.reviewClock, clock);
     this.applyCinemaPosesAndRigs(i);
     let r = 0;
     for (let d = 0; d < t.steps.length; d++) i >= t.steps[d].start && (r = d);
@@ -53345,7 +53347,7 @@ class k1 {
       (this.resetRigPose(g),
         (d.body.rotation.y =
           t.unitYaws.get(h) ?? (p.side === 0 ? Math.PI : 0)));
-      const v = (t.unitTotalDist.get(h) ?? 0) / Math.max(0.05, g.wheelRadius);
+      const v = (t.unitTotalDist.get(h) ?? 0) / (Math.max(0.05, g.wheelRadius) * t.modelScale);
       for (const S of g.wheels) S.rotation.x = v;
       const b = t.unitMoveInfo.get(h);
       b &&
@@ -53354,12 +53356,13 @@ class k1 {
           g.baseSuspensionY +
           Math.abs(Math.sin(b.distance * 4.5)) * 0.022 * b.speedEnv),
         g.soldiers.forEach((S, E) => {
-          const T = Math.sin(b.distance * 6.5 + E * 1.3) * 0.5 * b.speedEnv;
+          const phase = stride(b.distance, E);
+          const T = Math.sin(phase) * 0.5 * b.speedEnv;
           ((S.leftLeg.rotation.x = T),
             (S.rightLeg.rotation.x = -T),
             (S.upper.position.y =
               S.upperRestY +
-              Math.abs(Math.cos(b.distance * 6.5 + E * 1.3)) *
+              Math.abs(Math.cos(phase)) *
                 0.018 *
                 b.speedEnv));
         }));
@@ -53646,7 +53649,7 @@ class k1 {
           m.baseSuspensionY +
           Math.abs(Math.sin(v.distance * 4.5)) * 0.022 * v.speedEnv),
         m.soldiers.forEach((w, S) => {
-          const phase = v.distance * 15.8 + S * 1.8;
+          const phase = stride(v.distance, S);
           const E = Math.sin(phase) * 0.32 * v.speedEnv;
           w.upper.rotation.x += 0.05 * v.speedEnv + 0.015 * Math.cos(phase * 2);
           w.upper.rotation.y += 0.072 * Math.sin(phase) * v.speedEnv;
@@ -54292,17 +54295,18 @@ class k1 {
   render() {
     if (!this.fieldSurface) return;
     const dist = this.controls.getDistance(),
-      low = this.inspecting || dist < 6;
+      low = this.inspecting || dist < 6,
+      closeBlend = this.inspecting || this.cinema?.directed ? 1 : 1 - ss(4, 8, dist);
     // The large counters belong to the planning view. Keep scenery, crews
     // and armour at field scale for the inspection camera.
     if (this.inspecting && !this.cinema)
       for (const u of this.unitVisuals.values())
         u.root.scale.setScalar(fieldScale);
     for (const u of this.unitVisuals.values()) {
-      showArmour(u, this.camera, this.cinema || low);
+      showArmour(u);
       for (const seat of u.rig.gunCrew ?? []) {
-        seat.original.visible = !this.cinema?.directed && !u.wreckApplied;
-        seat.detail.visible = !!this.cinema?.directed && !u.wreckApplied;
+        seat.original.visible = false;
+        seat.detail.visible = !u.wreckApplied;
       }
     }
     field.updateSightline(this);
@@ -54365,8 +54369,8 @@ class k1 {
     this.grid.material.opacity = this.cinema
       ? 0
       : Math.min(0.143, dist * 0.006);
-    this.sun.shadow.normalBias = low ? 0.0019 : 0.013;
-    this.sun.shadow.bias = low ? -0.000035 : -0.00022;
+    this.sun.shadow.normalBias = 0.013 - 0.0111 * closeBlend;
+    this.sun.shadow.bias = -0.00022 + 0.000185 * closeBlend;
     if (this.sun.castShadow) {
       const radius = Math.max(
         this.cinema?.directed ? 2.7 : 6,
@@ -54388,14 +54392,15 @@ class k1 {
       u.near.value = this.camera.near;
       u.far.value = this.camera.far;
       u.lensScale.value = this.camera.projectionMatrix.elements[5] * 0.5;
-      u.focus.value = low
+      u.closeBlend.value = closeBlend;
+      u.focus.value = closeBlend > 0
         ? this.cinema?.directed
           ? (this.cinema.focusDistance ?? dist)
           : dist
         : 0;
       u.directed.value = this.cinema?.directed ? 1 : 0;
       this.finish.uniforms.clock.value = this.cinema?.filmClock ?? 0;
-      this.finish.uniforms.film.value = this.cinema?.directed ? 2 : low ? 1 : 0;
+      this.finish.uniforms.film.value = this.cinema?.directed ? 2 : closeBlend;
     }
     this.filmParticles?.(this.cinema, this.elapsed);
     const restore = this.cinema?.directed ? filmLight(this) : null;
@@ -64717,9 +64722,8 @@ function GT(n, e) {
     finalObjectives: structuredClone(n.finalObjectives),
   };
 }
-function l8(n) {
-  return n.kind !== "turn-review" ? 0 : n.wego ? Bv() : DE(n.events);
-}
+// Completed clips are immutable. Cache only their presentation duration.
+const clipDurations = new WeakMap();
 class c8 {
   constructor(e, t) {
     ((this.canvas = e), (this.onChange = t));
@@ -66494,12 +66498,13 @@ class c8 {
     });
   }
   clipSummary(e) {
+    if (!clipDurations.has(e)) this.view.cinemaTimeline(e, this.engine);
     return {
       id: e.id,
       title: e.title,
       subtitle: e.subtitle,
       round: e.round,
-      duration: e.kind === "turn-review" ? l8(e) : FM(e.events),
+      duration: clipDurations.get(e),
     };
   }
   campaignSessionInfo() {
@@ -66839,7 +66844,7 @@ class c8 {
     !this.playback ||
       this.playback.recording ||
       ((this.playback.speed =
-        this.playback.speed === 1 ? 2 : this.playback.speed === 2 ? 4 : 1),
+        this.playback.speed === 1 ? 2 : this.playback.speed === 2 ? 4 : this.playback.speed === 4 ? 0.5 : 1),
       this.emit());
   }
   skipPlayback() {
@@ -67150,14 +67155,7 @@ class c8 {
       },
       getForecast: (t, i) => this.engine.getForecast(t, i),
       setWeather: (t) => this.setWeatherForTesting(t),
-      getClips: () =>
-        this.clips.map((t) => ({
-          id: t.id,
-          title: t.title,
-          subtitle: t.subtitle,
-          round: t.round,
-          duration: FM(t.events),
-        })),
+      getClips: () => this.clips.map(t => this.clipSummary(t)),
       recordClip: (t, i = 1) => this.recordClip(t, i),
       watchClip: (t) => this.watchClip(t),
       skipPlayback: () => this.skipPlayback(),

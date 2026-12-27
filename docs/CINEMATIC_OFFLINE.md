@@ -64,6 +64,8 @@ Changing frame rate requires a new export. A 24-second film contains 576 frames 
 
 ## Timing and camera contract
 
+Automatic edits exported from v22 use the in-game 1× duration, rounded to a frame. Each shot stores the interior pairs of review seconds and step time needed to reproduce the motion across cuts. V21 exports without these pairs retain their 24-second schedule. For a whole film, the encoder derives the last frame from the WAV duration. Supply `--end` for a silent export.
+
 The authored edit runs for the standard Havel Gate third round when the expected move and penetration events are available. Select `--order-plan auto` to use the automatic director there too. The six-shot edit revisits simultaneous actions at cuts. Its playback clock is intentionally non-linear. `review_clock.py` converts browser review time to the step clock, and `time_mapping.py` fits monotonic curves through the recorded beats in each shot.
 
 | Event | Step clock | Frame at 24 fps | Frame at 30 fps |

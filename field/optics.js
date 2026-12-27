@@ -11,13 +11,14 @@ export const lens = {
     near: { value: 0.055 },
     far: { value: 175 },
     focus: { value: 0 },
+    closeBlend: { value: 0 },
     directed: { value: 0 },
     lensScale: { value: 1.5 },
   },
   vertexShader,
   fragmentShader: `
  varying vec2 vUv;
- uniform float near,far,focus,lensScale,directed;
+ uniform float near,far,focus,lensScale,directed,closeBlend;
  uniform sampler2D tDiffuse,zBuffer;
  float linearDepth(vec2 uv){
    float z=texture2D(zBuffer,uv).r;
@@ -48,10 +49,11 @@ export const lens = {
        contact+=horizon(px*axis/size,z,px*unit,.095);
        axis=rotate*axis;
      }
-     float blur=clamp(abs(1.-focus/z)-.22,0.,1.3)*size.y*.00084;
+     float blur=0.;
      if(directed>.5){
-       float circle=clamp(abs(1.-focus/z)-.12,0.,1.4);
-       blur=circle*size.y*.0063;
+       // Leave the depth of the vehicle sharp, including the gun and nearest track.
+       float circle=clamp(abs(1.-focus/z)-.38,0.,1.);
+       blur=min(1.5,circle*size.y*.0018);
      }
      if(blur>.28){
        vec3 sum=rgb;
@@ -65,8 +67,8 @@ export const lens = {
        }
        rgb=sum/weight;
      }
-     rgb*=max(.45,1.-.095*contact*(1.-smoothstep(1.6,3.9,z)));
-     rgb+=vec3(.005,.005,.004)*smoothstep(0.,3.,z);
+     rgb*=max(.45,1.-.095*closeBlend*contact*(1.-smoothstep(1.6,3.9,z)));
+     rgb+=closeBlend*vec3(.005,.005,.004)*smoothstep(0.,3.,z);
    }
    // Keep a non-finite sample at the edge of a subpixel branch from
    // propagating to neighbouring pixels through the bloom pyramid.

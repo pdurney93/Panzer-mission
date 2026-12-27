@@ -1,10 +1,13 @@
 // A shot list is a monotonic edit of the public WEGO event track. All positions
 // come from the replay rigs. The camera never queries the live enemy roster.
+import { worldMetre } from "./scale.js";
+import { secondsAt, stepAt } from "./replayClock.js";
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const mix = (a, b, t) => a + (b - a) * t;
 
 export function planFilm(c) {
   const friendly = (id) => c.baseUnits.get(id)?.side === 0;
+  const clock = c.reviewClock;
   const beats = [];
   for (const s of c.steps) {
     const e = s.event;
@@ -35,33 +38,32 @@ export function planFilm(c) {
         continue;
     }
     let beat = beats.at(-1);
-    if (!beat || s.start - beat.time > 1.15) {
-      beat = { time: s.start, options: [] };
+    const time = secondsAt(clock, s.start);
+    if (!beat || time - beat.time > 3.2) {
+      beat = { time, options: [] };
       beats.push(beat);
     }
     beat.options.push({ s, id, incoming, weight });
   }
   if (!beats.length) return null;
-  let last,
-    clock = 0;
+  let last;
   const shots = [];
-  function add(start, end, duration, kind, subject) {
+  function add(start, end, kind, subject) {
     if (end - start < 0.001) return;
+    const at = secondsAt(clock, start);
     shots.push({
       ...subject,
       vehicle: c.baseUnits.get(subject.id).method !== "leg",
-      crossing:
-        c.wegoMovesByUnit
-          .get(subject.id)
-          ?.some((m) => m.start >= start && m.start < end) ?? false,
+      moves: (c.wegoMovesByUnit.get(subject.id) ?? []).map((m) => [
+        secondsAt(clock, m.start), secondsAt(clock, m.start + m.duration),
+      ]),
       start,
       end,
       kind,
-      at: clock,
-      length: duration,
+      at,
+      length: secondsAt(clock, end) - at,
       index: shots.length,
     });
-    clock += duration;
   }
   // Cut on first visual contact, so a newly spotted vehicle enters on the edit.
   const lead = beats.map((b, i) => {
@@ -70,45 +72,45 @@ export function planFilm(c) {
     last = b.best.id;
     const { s, incoming } = b.best;
     const previous = beats[i - 1]?.best.s;
-    const start =
-      s.start - (incoming && s.event.sourceVisible !== false ? 0 : 0.32);
-    // Allow the previous round to land before following a retreat.
-    const hold =
-      previous?.kind === "strike" ? previous.start + previous.impact + 0.18 : 0;
-    // Give the reaction shot room to breathe when a move overlaps the hit.
-    const overlap =
-      previous?.kind === "strike" && s.kind !== "strike" ? 0.31 : 0;
-    return Math.max(0, start, Math.min(hold + overlap, s.start + overlap));
+    const at = secondsAt(clock, s.start);
+    const leadTime = incoming && s.event.sourceVisible !== false ? 0 : 0.85;
+    const hold = previous?.kind === "strike"
+      ? secondsAt(clock, previous.start + previous.impact) + 0.45
+      : 0;
+    // A concurrent move can already be underway when we cut to it.
+    // Keep the hit on screen, leaving room for the next shot.
+    const latest = s.kind === "move" || s.kind === "retreat"
+      ? Math.min(at + 1.5, secondsAt(clock, s.start + s.duration) - 0.5)
+      : at;
+    return stepAt(clock, Math.max(at - leadTime, Math.min(hold, latest)));
   });
   for (let i = 0; i < beats.length; i++) {
     const b = beats[i],
       best = b.best;
-    if (!i) add(0, lead[0], 2.4, "establish", best);
-    const end = lead[i + 1] ?? Math.min(c.duration, best.s.start + 1.82);
+    if (!i) add(0, lead[0], "establish", best);
+    const end = lead[i + 1] ?? stepAt(clock,
+      secondsAt(clock, best.s.start + best.s.duration) + 0.75);
     const strike = best.s.kind === "strike";
-    // Keep the impact and its immediate response in the same cut. Accelerate
-    // empty intervals after the action without dropping any simulation time.
-    const active = Math.min(end, best.s.start + (strike ? 1.12 : 1.05));
-    const duration =
-      (strike ? 3.1 : 2.25) + Math.min(0.55, (end - active) * 0.32);
     const kind = strike ? (best.incoming ? "impact" : "gun") : "track";
-    add(lead[i], end, duration, kind, { ...best, active });
+    add(lead[i], end, kind, best);
 
-    if (i === beats.length - 1) add(end, c.duration, 2.8, "withdraw", best);
+    if (i === beats.length - 1) add(end, c.duration, "withdraw", best);
   }
-  return { shots, duration: clock };
+  return { shots, clock, duration: clock.at(-1)[0] };
 }
 
 export function sampleFilm(film, seconds) {
   const shot =
     film.shots.find((s) => seconds < s.at + s.length) ?? film.shots.at(-1);
   const t = clamp((seconds - shot.at) / shot.length);
-  const k = shot.active < shot.end ? 0.86 : 1;
-  const time =
-    t <= k
-      ? mix(shot.start, shot.active ?? shot.end, t / k)
-      : mix(shot.active, shot.end, (t - k) / (1 - k));
+  const time = stepAt(film.clock, seconds);
   return { shot, t, time };
+}
+
+// Keep the same stride in tactical view and in articulated close-ups.
+export function stride(distance, soldier) {
+  const metres = distance / worldMetre;
+  return metres * (2 * Math.PI / (2.25 + soldier * 0.045)) + soldier * 2.3;
 }
 
 // Solve each leg in the soldier's sagittal plane. The projected lengths come
@@ -165,7 +167,7 @@ function followSquad(view, c, id, time) {
       ease(age / 0.155) *
       (1 - ease((age - 1.1 - i * 0.22) / 1.34)) *
       (1 - pace);
-    const cycle = (move?.distance ?? 0) * (4.57 + i * 0.13) + i * 2.3;
+    const cycle = stride(move?.distance ?? 0, i);
     const sway = Math.sin(2.8 * time + i * 1.5);
     const hip =
       man.upper.position.y -

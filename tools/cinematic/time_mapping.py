@@ -1,4 +1,4 @@
-"""Monotone C1 time mapping between film seconds and game step-clock seconds.
+"""Monotone time mapping between film seconds and game step-clock seconds.
 
 Clock convention (verified against browser v.elapsed to < 1e-10 s):
 - Step clock i (seconds): drives applyWegoCinemaPosesAndRigs(i), syncCinemaEffects(i),
@@ -8,7 +8,7 @@ Clock convention (verified against browser v.elapsed to < 1e-10 s):
   r -> i through sampleFilm(c.film, r), which re-times shots piecewise-linearly.
   review_clock.py provides the exact forward and inverse conversion.
 
-For the offline cinematic reconstruction we construct a strictly monotone, C1-smooth
+Automatic edits preserve the piecewise linear review timing. Authored edits use a C1-smooth
 PCHIP mapping i = i(F) on film time F anchored to recorded event instants (muzzle
 discharge, shell impact, move windows), convert each frame's step time i to director
 clock r via step_to_review(), and pass r to v.updateCinema(r). Positions, orientations,
@@ -76,8 +76,8 @@ def pchip_eval(x: np.ndarray, y: np.ndarray, m: np.ndarray, xq: np.ndarray) -> n
     return np.where(xq < x[0], below, np.where(xq > x[-1], above, base))
 
 
-def build_map(knots, film_start: float, film_end: float, fps: float, shots_ref) -> dict:
-    """Build monotone PCHIP step-time map i(film_t) and exact director-clock r map.
+def build_map(knots, film_start: float, film_end: float, fps: float, shots_ref, linear=False) -> dict:
+    """Build a linear or PCHIP step-time map i(film_t) and exact director-clock r map.
 
     :param knots: List of (film_time_global, step_time_i) pairs.
     :param shots_ref: Exported c.film.shots for exact i <-> r conversion.
@@ -86,13 +86,13 @@ def build_map(knots, film_start: float, film_end: float, fps: float, shots_ref) 
     i0 = np.array([k[1] for k in knots], dtype=np.float64)
     if np.any(np.diff(f0) <= 0) or np.any(np.diff(i0) <= 0):
         raise ValueError(f"Non-monotone step-time knots: {knots}")
-    mf = pchip_slopes(f0, i0)
+    mf = None if linear else pchip_slopes(f0, i0)
 
     i_start = int(round(film_start * fps))
     i_end = int(round(film_end * fps))
     frames = np.arange(i_start, i_end, dtype=np.int64)
     film_t = frames / fps
-    step_t = pchip_eval(f0, i0, mf, film_t)
+    step_t = np.interp(film_t, f0, i0) if linear else pchip_eval(f0, i0, mf, film_t)
     review_clock_t = step_to_review(shots_ref, step_t)
     return {
         "i_start": i_start,
@@ -111,6 +111,8 @@ def build_map(knots, film_start: float, film_end: float, fps: float, shots_ref) 
 def step_time_to_film(shot_map: dict, step_seconds: float) -> float:
     """Exact global film second at which step clock i reaches step_seconds within a shot."""
     x, y = shot_map["f_knots"], shot_map["i_knots"]
+    if shot_map["mf"] is None:
+        return float(np.interp(step_seconds, y, x))
     lo, hi = x[0], x[-1]
     for _ in range(40):
         mid = (lo+hi)/2
@@ -296,12 +298,20 @@ def plan_turn(meta, fps):
     specs = []
     start = 0
     for number, ref in enumerate(refs, 1):
-        end = round(number * 24 * fps / len(refs)) / fps
+        # Carry the real movement pace through automatic offline edits.
+        # Quantise shot boundaries to the frame grid without losing inner knots.
+        if "knots" in ref:
+            end = round((ref["at"] + ref["length"]) * fps) / fps
+            interior = [(start + (r-ref["at"])*(end-start)/ref["length"], i)
+                        for r, i in ref["knots"] if ref["at"] < r < ref["at"]+ref["length"]]
+        else:
+            end = round(number * 24 * fps / len(refs)) / fps
+            interior = []
         specs.append(dict(number=number, id=f"S{number}_AUTO_{ref['kind'].upper()}",
             style="auto", film_start=start, film_end=end, lens_mm=46.,
             subject_unit=ref["id"], target_unit=None, description=ref["kind"],
             adaptation="Recorded player-visible subject and action window",
-            knots=[(start, ref["start"]), (end, ref["end"])]))
+            knots=[(start, ref["start"]), *interior, (end, ref["end"])]))
         start = end
     return assemble(meta, fps, specs)
 
@@ -316,7 +326,7 @@ def assemble(meta, fps, shots_spec):
     shot_index_per_frame = np.zeros(n_frames, dtype=np.int64)
     shot_maps = []
     for spec in shots_spec:
-        sm = build_map(spec["knots"], spec["film_start"], spec["film_end"], fps, shots_ref)
+        sm = build_map(spec["knots"], spec["film_start"], spec["film_end"], fps, shots_ref, linear=spec["style"] == "auto")
         sl = slice(sm["i_start"], sm["i_end"])
         all_r[sl] = sm["review_clock_t"]
         all_step[sl] = sm["step_t"]

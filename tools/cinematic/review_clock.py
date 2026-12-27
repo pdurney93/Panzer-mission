@@ -1,18 +1,7 @@
 """Exact conversion between director playback clock r and step clock i.
 
-Field/director.js updateCinema(r) does:
-    clock = clamp(r, 0, film.duration)
-    frame = sampleFilm(film, clock)
-    i = frame.time            # step clock (v.elapsed)
-where sampleFilm is piecewise linear on each shot:
-    t = clamp((r - shot.at) / shot.length, 0, 1)
-    k = 0.86 if shot.active < shot.end else 1.0
-    if t <= k: i = mix(shot.start, shot.active, t / k)
-    else:      i = mix(shot.active, shot.end, (t - k) / (1 - k))
-
-Because consecutive shots satisfy next.start == prev.end and next.at == prev.at + prev.length,
-i(r) is strictly increasing and piecewise linear. It is therefore exactly represented by the
-knot list of segment boundaries (r_nodes, i_nodes) and inverted with np.interp.
+v22 exports explicit interior (review, step) knots. Each shot supplies
+the endpoints. Older packages have only the optional 86% action boundary.
 
 All recorded step times (step.start, muzzleAt, impact) and effect times (e.time, e.endTime)
 and unitDeathTime are in step-clock seconds i, NOT director-clock r.
@@ -39,7 +28,12 @@ def clock_nodes(shots_ref) -> tuple:
             raise ValueError(f"Non-contiguous film shots in r: expected at={r0}, got {at}")
         if abs(start - i_nodes[-1]) > 1e-6:
             raise ValueError(f"Non-contiguous film shots in i: expected start={i_nodes[-1]}, got {start}")
-        if k < 1.0:
+        if "knots" in s:
+            for review, step in s["knots"]:
+                if r_nodes[-1] < review < at + length and i_nodes[-1] < step < end:
+                    r_nodes.append(review)
+                    i_nodes.append(step)
+        elif k < 1.0:
             r_nodes.append(at + k * length)
             i_nodes.append(act)
         r_nodes.append(at + length)

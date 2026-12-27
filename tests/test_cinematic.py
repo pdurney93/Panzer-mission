@@ -41,6 +41,13 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(plan["shots"][0]["subject_unit"], 84)
             self.assertTrue((np.diff(plan["step_times_per_frame"]) > 0).all())
 
+    def test_recorded_pacing_survives_export(self):
+        shot = dict(kind="track", id=5, start=0, end=4, length=12, at=0,
+                    knots=[[2, 1], [10, 2]])
+        plan = plan_turn(dict(scenario="other", gameShots=[shot], steps=[], effects=[]), 24)
+        self.assertEqual(plan["n_frames"], 288)
+        self.assertAlmostEqual(plan["step_times_per_frame"][144], 1.5)
+
     def test_benchmark_event_seconds(self):
         steps = [dict(kind="move", start=5.4, index=i, event=dict(unitId=uid, simTime=10))
                  for i, uid in enumerate((5, 0, 3))]

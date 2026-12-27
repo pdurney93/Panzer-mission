@@ -1,8 +1,14 @@
-# Iron Front Command · v21
+# Iron Front Command · v22
 
 A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same six operations and two campaigns.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
+
+## Zoom and playback in v22
+
+The Sherman, Panzer IV, Panther and Pershing keep their imported hulls, turrets, guns and wheels across zoom levels. The planning map still enlarges units for readability. Detailed gun crews stay visible during play. Showing the full vehicles on wide maps may cost more GPU time.
+
+At 1× the review measures movement along each path. A 35 m crossing takes about 5.4 seconds for a tank, 3.9 for a scout car or 10 for infantry. Simultaneous moves share the slowest timing. Reviews can be longer or shorter than the simulated minute. Camera cuts, tactical view, event sounds and MP4 capture follow the same clock.
 
 ## Crew spotting and cinematic tests in v21
 
@@ -50,7 +56,7 @@ The camera checks the terrain for intervening ridges on every map. Switching to 
 
 Press **V** or tap the eye to inspect a unit. Select **High** in **Pause → Preferences → Graphics** for contact shadows, dense grass and river reflections. The close cameras use four adapted 3D models by [Joanthan To](https://sketchfab.com/Toshueyi), licensed under CC BY 4.0. See [attribution and source links](CREDITS.md) and [conversion instructions](tools/armour/README.md).
 
-- The M4A3(75)W Sherman, Panzer IV H, Panther and Pershing have separate turret, gun and road wheel assemblies. The renderer shares each vehicle’s geometry across the force. During close views, detailed meshes appear within four landscape units or when the projected height of a 2.5 m vehicle exceeds 4% of the frame. The planning map uses lighter geometry. The other units retain their procedural models.
+- The M4A3(75)W Sherman, Panzer IV H, Panther and Pershing have separate turret, gun and road wheel assemblies. The renderer shares each vehicle’s geometry across the force. The other units retain their procedural models.
 - New branches, ferns and mossy rocks from Poly Haven appear on terrain generated from each operation. Hedgerows follow local terrain and leave openings for roads. The new scenery affects appearance only. The rules, saves, turn sequence and replay timeline are unchanged.
 - The four compressed vehicle assets add about 13 MiB. Current WebViews and desktop browsers unpack them locally. If a mesh cannot be loaded, the existing model remains available.
 
@@ -103,10 +109,10 @@ The planning map keeps large unit markers. Both turn review modes and inspection
 
 ## Watch the end of a WEGO turn
 
-Execute a turn with automatic review enabled or open **Turn review** after execution. On turns with friendly action, the director follows a unit from the replay log, cuts between simultaneous events and gives impacts extra screen time. The film runs locally with synthesized engine, gunfire and impact sounds. No model downloads or API tokens are required.
+Execute a turn with automatic review enabled or open **Turn review** after execution. On turns with friendly action, the director follows a unit from the replay log, cuts between simultaneous events and holds on impacts. The film runs locally with synthesized engine, gunfire and impact sounds. No model downloads or API tokens are required.
 
 - Drag the timeline to pause on a frame. Press **Resume** to continue.
-- Switch between **Tactical view** and **Cinematic view** at the same point in the turn. Use the speed button to cycle between 1×, 2× and 4×.
+- Switch between **Tactical view** and **Cinematic view** at the same point in the turn. Use the speed button to cycle through 1×, 2×, 4× and 0.5×.
 - The camera can only follow one engagement at a time. Use the overhead view to inspect simultaneous action elsewhere. Enemy units follow the replay's visibility windows and may disappear when contact is lost.
 - Turns with no eligible subject and sequential reviews keep their previous camera. The shot list and game state are repeatable. Pixel output varies with graphics settings and hardware.
 
@@ -116,7 +122,7 @@ Run `python3 tests/replay.py` with Python Playwright and Chromium installed. The
 
 ## Play on Android
 
-Open **Iron-Front-Command-v21.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
+Open **Iron-Front-Command-v22.apk** on a phone or tablet running Android 9 or newer. If prompted, allow the app you used to open the APK to install it. You can turn that permission off again after installation. Use an up-to-date Android System WebView with WebGL2 support. The app runs in landscape and includes the game, fonts and artwork. It requires no server or internet permission.
 
 - Tap a unit and then a highlighted hex to move, or tap a spotted enemy to attack. Tap the selected unit's name at the bottom for more orders.
 - Drag to pan, pinch to zoom and use the curved arrows to rotate the map. Tap the eye to inspect a unit, then drag to orbit.
@@ -156,7 +162,7 @@ The title uses illustrated key art. The screenshots on this page and in the [vis
 
 ## Build the Android APK
 
-On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v21.apk`.
+On Linux, install JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.1. Set `ANDROID_HOME` to the SDK directory. From the repository root run `./android/build.sh`. The script compiles the WebView activity, packages the offline files and signs and verifies `android/out/Iron-Front-Command-v22.apk`.
 
 By default the script generates a local test key in `~/.android/iron-front-debug.p12`. Keep it private. Updates that preserve saved games require the same signing key. For a distribution build set `IRON_KEYSTORE`, `IRON_ALIAS` and `IRON_KEYPASS` to use your own signing key. Keep signing credentials outside the repository.
 
