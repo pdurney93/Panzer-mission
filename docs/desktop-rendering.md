@@ -13,11 +13,11 @@ godot --path desktop --rendering-driver vulkan --resolution 1920x1080 -- "$CACHE
 godot --path desktop --rendering-driver vulkan --resolution 1920x1080 -- "$CACHE" --benchmark
 ```
 
-For experimental geometry use `--metric --crew-sight --order-plan auto` on the capture command. Use `--scenario elbe-crossing` with distinct package and cache directories for a second map. The historical Havel comparison frames below only apply to the original scripted run.
+For metric geometry use `--metric --crew-sight --order-plan auto` on the capture command. Use `--scenario elbe-crossing` with distinct package and cache directories for a second map. The historical Havel comparison frames below only apply to the original scripted run.
 
-Space pauses playback. Left and right step by one recorded frame. Home returns to the first frame. H hides the overlay. Escape exits. The player samples the recorded matrices directly, including articulated track shoes and infantry joint visibility. It preserves the camera's horizontal field of view and uses the original frame indices at cuts. Forward+ uses the game's terrain textures, road mask, normal maps, directional shadows, distance fog and ambient occlusion. The native viewer has simpler materials, wreck shading and flash lights. It lacks the offline smoke, audio, cinematic depth of field and full destruction effects. It does not yet replace the playable client.
+Space pauses playback. Left and right step by one recorded frame. Home returns to the first frame. H hides the overlay. Escape exits. The player samples the recorded matrices directly, including articulated track shoes and infantry joint visibility. It preserves the camera's horizontal field of view and uses the original frame indices at cuts. Forward+ uses the game's terrain textures, road mask, normal maps, directional shadows, distance fog and ambient occlusion. The native viewer has simpler materials, wreck shading and flash lights. It uses a simplified smoke model and optional pre-rendered sound. Cinematic depth of field and full destruction effects remain open. It does not yet replace the playable client.
 
-The cache includes both armies' private transforms. Keep it local. Retain the bundled credits with any shared render. Neither Python nor Blender is required at playback.
+The source recording includes both armies' private transforms. Hidden samples are masked in the current cache. Keep both local. Retain the bundled credits with any shared render. Neither Python nor Blender is required at playback.
 
 Run `python3 tests/test_godot_export.py` with NumPy and Pillow. If Godot is on PATH it also starts a two-pass headless smoke test. A headless run checks loading and playback only. For a GPU trial, run the second command with a visible window. It reports load time, renderer and adapter, then median, 95th percentile and maximum frame intervals and peak reported video memory on the first and warm passes. Record hardware and driver separately. Hardware acceptance remains open.
 
@@ -62,3 +62,7 @@ Generate the optional 48 kHz spatial track with `render_audio.py` before running
 The converter now splits large ground surfaces and vegetation into 80 m cells for frustum culling. It writes identity transforms and zero wreck flags for hidden frames. The source diagnostic package still contains private state. Treat both assets as trusted input. An optional `--performance` after the cache path turns off MSAA and SSAO, reduces the shadow range and limits ground cover distance. The full preset is the default. Shader changes reuse credited Poly Haven maps and the existing plume asset.
 
 Jolt can help with presentation-only rigid body debris in a future client. Replay cameras, casualty state, impact positions and gameplay collisions remain deterministic simulation outputs. No new physics runtime is required.
+
+## Capture verification
+
+See the [Havel and Elbe stills](render-tests/README.md). On the software Vulkan test host some Godot 4.7.2 capture jobs stopped responding during shutdown after saving the requested PNGs. The Havel frame 192 capture from the packaged cache was byte-identical to the development PNG. A local experiment delaying shutdown until after the post-draw callback reproduced the hang, so it is not included here. Check output dimensions, frame numbers and logs before treating a capture as complete. Headless startup and export tests are separate from framebuffer tests.
