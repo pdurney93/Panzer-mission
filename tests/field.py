@@ -1,8 +1,5 @@
 """Integrated orders, save, replay and artillery. Run with Python Playwright."""
-from smoke import LocalHandler, ROOT, manual_clock
-from functools import partial
-from http.server import ThreadingHTTPServer
-from threading import Thread
+from smoke import ORIGIN, ROOT, chromium_args, disk_origin, manual_clock
 import shutil
 from playwright.sync_api import sync_playwright
 
@@ -99,8 +96,10 @@ def exercise(page, url):
       const c=v.cinema;
       const s=c.steps.find(x=>x.event?.offmap==="smoke");
       if(!s || s.event.sourceVisible) throw Error("Invalid smoke replay");
-      game.seekReview(s.start+s.impact+.1); v.render();
-      game.seekReview(0); game.seekReview(s.start+s.impact+.1); v.render();
+      // Under manual_clock on software GL, step view/cinema/effects without queuing
+      // software-raster frames of close smoke plumes that starve UI clicks.
+      game.seekReview(s.start+s.impact+.1); game.syncPlaybackVisuals();
+      game.seekReview(0); game.seekReview(s.start+s.impact+.1); game.syncPlaybackVisuals();
       if(!c.soundCues.some(q=>q.kind==="incoming"))throw Error("Missing incoming sound");
     }""")
     for mode in ["free","ground","binocular","follow"]:
@@ -165,9 +164,11 @@ def exercise(page, url):
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1",0),partial(LocalHandler,directory=str(ROOT))) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever,daemon=True).start()
-        browser=pw.chromium.launch(executable_path=shutil.which("chromium"),args=[
-            "--ignore-gpu-blocklist","--use-gl=angle","--use-angle=gl-egl","--disable-software-rasterizer"])
-        exercise(browser.new_page(viewport={"width":1280,"height":720}),f"http://127.0.0.1:{server.server_port}/")
-        browser.close()
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=shutil.which("chromium"),args=chromium_args(),timeout=60000)
+        try:
+            page=browser.new_page(viewport={"width":1280,"height":720})
+            disk_origin(page)
+            exercise(page,ORIGIN)
+        finally:
+            browser.close()
