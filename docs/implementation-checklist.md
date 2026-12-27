@@ -137,3 +137,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] Western Shield completed on Standard with three actual Minor Victories. The order-only test executed all 37 turns through browser WEGO, checked paths, imported the next mission's core and verified campaign records after a reload. Candidate orders were selected offline by trying branches from saves. This is a regression test for attainable outcomes, not a blind player or a balance rating.
 - [x] Campaign deployment now clears incompatible crew, infantry lines, placement and ammunition when a core replaces a different platform. The boundary test swapped a Sherman and rifle squad and verified both rosters.
 - [x] Both Standard campaigns passed together through the browser with all 71 turns and all six final records after reloading. Iron Ring used 12 turns at Oderbruch, 12 at Spremberg and 10 at Teltow. The run earned two Minor Victories and one Decisive Victory. No result flags were injected. Run `python tests/campaign_play.py` in a Chromium environment with WebGL2. The fixture path test uses automated entries in the order queue and does not test mouse input on every turn.
+
+## Recording the campaign runs
+
+- [x] GitHub [run 52183685081](https://github.com/pdurney93/Panzer-mission/actions/runs/52183685081) passed. Three checkpoint tests passed locally, including order histories and refusal of changed prior mission orders. The recorder checks the expected core progression, active units and paths and captures the plotted orders screen.
+- [ ] Verify the six-chapter movie after all frames have rendered.

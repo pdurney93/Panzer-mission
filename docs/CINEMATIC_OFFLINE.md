@@ -168,3 +168,12 @@ option as the fixtures (crew sight off). Add `--style acrylic` for the
 painted finish. The order history digest is part of the resume check.
 Fixture orders were selected by trying branches of offline saves. Footage
 from these runs demonstrates automated play, including carried units.
+
+Run `python tools/cinematic/campaign_cut.py captures campaigns.mp4 --record`
+to render the six campaign excerpts and assemble them with FFmpeg. Use a
+fresh capture directory for a new game build. Leave off `--record` to
+assemble existing captures. Each 15-second chapter starts with the orders
+screen held silently for three seconds. The next 12 seconds use the actual
+review frames and the corresponding interval of the game's effects bus.
+The first campaign uses Natural, the second Acrylic. The chapter list and
+source times are in `SHOTS`. The output has AAC stereo and H.264 at 720p24.
