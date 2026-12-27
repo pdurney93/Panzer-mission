@@ -18826,7 +18826,7 @@ class Ir {
         .filter(
           (v) =>
             v.cls !== "artillery" &&
-            !v.reactionUsed &&
+            !v.withdrawal && !v.reactionUsed &&
             v.ammo > 0 &&
             Gt(v) !== "broken",
         )
@@ -19078,7 +19078,7 @@ class Ir {
           r.id !== e.id &&
           r.cls === "artillery" && !r.parts?.includes("gun") &&
           r.ammo > 0 &&
-          !r.supportUsed &&
+          !r.withdrawal && !r.supportUsed &&
           r.suppression < 4,
       )
       .filter((r) => ut(r, t) <= r.range)
@@ -20097,12 +20097,14 @@ class Ir {
         for (let A = E; A < m.length; A++)
           ((m[A].pulse = p), (m[A].simTime = d + T));
       };
-      const displaced = unit => metricMap && (unit.withdrawal || m.some(event =>
-        event.type === "retreat" && event.unitId === unit.id));
+      // A pending withdrawal suppresses outgoing fire, but the exposed
+      // defender is still a target until its posture actually changes.
+      const displaced = unit => metricMap && m.some(event =>
+        event.type === "retreat" && event.unitId === unit.id);
       for (const E of w) {
         const T = E.shooter,
           A = this.getUnit(E.targetId);
-        if (displaced(T) || (A && displaced(A))) continue;
+        if (T.withdrawal || displaced(T) || (A && displaced(A))) continue;
         if (
           !A ||
           T.strength <= 0 ||
@@ -20132,7 +20134,7 @@ class Ir {
           U = !1;
         const O = () => {
             if (
-              N || displaced(T) || displaced(A) ||
+              N || T.withdrawal || displaced(T) || displaced(A) ||
               T.strength <= 0 ||
               A.strength <= 0 ||
               T.ammo <= 0 ||
@@ -20153,7 +20155,7 @@ class Ir {
           },
           R = () => {
             if (
-              U ||
+              U || A.withdrawal ||
               displaced(T) || displaced(A) ||
               u.has(A.id) ||
               A.strength <= 0 ||

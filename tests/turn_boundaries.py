@@ -41,6 +41,26 @@ if __name__ == "__main__":
           };
           if(repeat()!==repeat())throw Error("Withdrawal save drift");
         }""")
+        ev("""()=>{
+          const e=copy(), actor=e.getUnit(2), enemy=e.getUnit(10);
+          e.wegoSecond=55;
+          if(!e.tryRetreat(actor,enemy,[]))throw Error("No withdrawal queued");
+          const near=e.ops.api.adjacent(actor.q,actor.r).map(p=>e.getTileAt(p.q,p.r))
+            .find(t=>t && !e.getUnitsAt(t.q,t.r).length && t.key!==actor.withdrawal.to);
+          Object.assign(enemy,{q:near.q,r:near.r,initiative:20});
+          e.ops.place(enemy);
+          // Isolate the pending-order check from terrain and spotting.
+          e.acquired=()=>true;
+          e.lineClear=()=>true;
+          e.canWegoFireAt=(a,b)=>a===enemy && b===actor;
+          e.wegoBestTarget=()=>null;
+          e.getSupportUnits=()=>[];
+          const result=e.executeWegoTurn([],[{kind:"attack",unitId:enemy.id,targetId:actor.id}]);
+          if(!result.events.some(v=>v.type==="strike" && v.targetId===actor.id && v.unitId===enemy.id))
+            throw Error("Unit awaiting withdrawal became untargetable");
+          if(result.events.some(v=>v.type==="strike" && v.unitId===actor.id))
+            throw Error("Withdrawing unit fired");
+        }""")
         print("PASS  Deferred withdrawal survives save and takes precedence over stance",flush=True)
         ev("""()=>{
           const e=copy(),o=e.ops,events=[],initial=o.env.he;
