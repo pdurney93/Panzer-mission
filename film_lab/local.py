@@ -11,13 +11,28 @@ CREDIT = (
 )
 
 
+def create_model(cv2):
+    sr = cv2.dnn_superres.DnnSuperResImpl_create()
+    sr.readModel(str(MODEL))
+    sr.setModel("fsrcnn", 2)
+    return sr
+
+
+def compatible(cv2):
+    # Some OpenCV builds expose dnn_superres but cannot read this TensorFlow
+    # graph. Do not advertise an unusable processor or use it as a fallback.
+    try:
+        create_model(cv2)
+    except (AttributeError, cv2.error):
+        return False
+    return True
+
+
 def enhance(source, output, progress=lambda _: None):
     import cv2
 
     cv2.setNumThreads(4)
-    sr = cv2.dnn_superres.DnnSuperResImpl_create()
-    sr.readModel(str(MODEL))
-    sr.setModel("fsrcnn", 2)
+    sr = create_model(cv2)
     capture = cv2.VideoCapture(str(source))
     encoder = None
     try:

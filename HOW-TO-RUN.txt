@@ -89,7 +89,8 @@ FILM LAB
 --------
 Use Film lab in a cinematic review or Open MP4 from the desktop Film lab.
 Save the original first. Desktop video processing needs FFmpeg and ffprobe.
-Install opencv-contrib-python-headless in the launcher’s Python environment
+Large MP4s support playback and saving. Edits are limited to 128 MiB.
+Install opencv-contrib-python-headless==4.14.0.94 in the launcher’s Python environment
 for the included CPU upscaler. Wan needs a separate local model and CUDA.
 Cloud editing needs a Runway API key and paid credits. Check cost computes
 an estimate locally. Send to Runway authorizes a paid edit and upload.

@@ -31,6 +31,8 @@ python3 -m pip install opencv-contrib-python-headless==4.11.0.86
 python3 start-local.py
 ```
 
+OpenCV contrib 4.14.0.94 also passed the local model test. Version 5.1.0.95 exposed the same API but could not read the TensorFlow graph. The launcher now checks model loading before enabling the action. The 128 MiB processing limit applies to edits. Larger MP4s can be played and saved locally.
+
 Once installed, this mode works offline. It runs the included [FSRCNN weights](../CREDITS.md) on each frame. It doubles both dimensions while retaining camera motion, game art and audio. It cannot create photographic scenery or replace character models.
 
 ### Optional local generative edit

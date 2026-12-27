@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import quote
 
 from . import wan
-from .local import CREDIT, MODEL, enhance
+from .local import CREDIT, MODEL, compatible, enhance
 
 RATE = 28  # Aleph 2 credits per second, two second minimum
 MAX_MB = 128
@@ -36,7 +36,7 @@ def capabilities():
         try:
             import cv2
 
-            local = hasattr(cv2, "dnn_superres")
+            local = compatible(cv2)
         except (ImportError, OSError):
             pass
     return {

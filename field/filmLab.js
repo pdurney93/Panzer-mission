@@ -146,11 +146,13 @@ export async function openFilmLab(game) {
     preview,
     flags = {},
     quoted = 0;
+  const tooLarge = () => source?.blob.size > (flags.maxMB || 128) * 1024 ** 2;
   const enable = () => {
+    const unavailable = !!controller || !source || tooLarge();
     el("wan").hidden = !flags.wan;
-    el("wan").disabled = !!controller || !source;
-    el("local").disabled = !!controller || !source || !flags.local;
-    el("cloud").disabled = !!controller || !source || !flags.cloud;
+    el("wan").disabled = unavailable;
+    el("local").disabled = unavailable || !flags.local;
+    el("cloud").disabled = unavailable || !flags.cloud;
     el("save").disabled = !!controller || !showing;
     for (const n of ["open", "capture", "compare", "pay", "back", "guide"])
       el(n).disabled = !!controller;
@@ -263,12 +265,11 @@ export async function openFilmLab(game) {
     const file = e.target.files[0];
     if (!file) return;
     e.target.value = "";
-    if (file.size > 128 * 1024 ** 2) {
-      status("Choose an MP4 no larger than 128 MiB.");
-      return;
-    }
+    // Playback and saving share the local File URL. No request body or
+    // decoded copy of a large movie is needed for either action.
     setSource({ blob: file, cuts: [] });
-    status(file.name);
+    status(tooLarge() ? file.name+" · Playback and saving only. Processing limit "+
+      (flags.maxMB || 128)+" MiB." : file.name);
   };
   el("compare").onclick = () => show(showing === source ? edited : source);
   el("save").onclick = () =>
@@ -397,7 +398,7 @@ export async function openFilmLab(game) {
     ? "Wan edits the footage on your GPU. CPU upscaling keeps the original design."
     : flags.local
       ? "Adds resolution with FSRCNN. Keeps the action and sound."
-      : "Requires FFmpeg and opencv-contrib-python-headless on the desktop launcher.";
+      : "Requires FFmpeg and a compatible OpenCV contrib build. Tested with 4.14.0.94.";
   el("cloudInfo").textContent = flags.cloud
     ? "Video restyle · " +
       flags.rate +
