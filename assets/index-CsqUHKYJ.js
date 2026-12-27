@@ -1,3 +1,5 @@
+import { wolverineTurret, wolverineHull } from "../field/equipment.js";
+import { sightMap, sampleSight, reviewSight } from "../field/sight.js";
 import { openFilmLab } from "../field/filmLab.js";
 import { plumeLayer } from "../field/filmFX.js";
 import { armourWorkshop, showArmour } from "../field/armour.js";
@@ -18360,6 +18362,8 @@ class Ir {
         }),
       i?.combatModel === "classic" && (this.state.combatModel = "classic"),
       i?.turnMode === "wego" && (this.state.turnMode = "wego"),
+      i?.crewSight && i.turnMode === "wego" && i.combatModel !== "classic" &&
+        (this.state.crewSight = true),
       this.rebuildIndex(),
       i
         ? (this.addLog(i.openingLog, "info"),
@@ -18412,6 +18416,9 @@ class Ir {
     );
   }
   rebuildIndex() {
+    this.groundSight = this.state.crewSight
+      ? sightMap(this.state.tiles, Wt, wD, ac, wt)
+      : null;
     this.tileLookup.clear();
     for (const e of this.state.tiles) this.tileLookup.set(e.key, e);
   }
@@ -18450,7 +18457,28 @@ class Ir {
       this.state.log.length > 80 &&
         this.state.log.splice(0, this.state.log.length - 80));
   }
+  spots(observer, target) {
+    if (observer.strength <= 0 || target.strength <= 0 ||
+        observer.side === target.side) return false;
+    const distance = ut(observer, target);
+    if (distance > this.effectiveSpotting(observer)) return false;
+    if (distance > 1 && observer.cls !== "recon" &&
+        this.getTileAt(target.q, target.r)?.type === "forest") return false;
+    return this.lineClear(observer, target);
+  }
+  hasReport(observer, target) {
+    return this.reports?.[observer.side].get(target.id) === lt(target.q, target.r);
+  }
+  acquired(observer, target) {
+    if (!this.state.crewSight) return this.canSideSeeUnit(observer.side, target);
+    // Planning can request fire on a known position. Resolution requires
+    // a current contact and either personal sight or a delivered report.
+    if (!this.reports) return this.canSideSeeUnit(observer.side, target);
+    return this.spots(observer, target) ||
+      (this.hasReport(observer, target) && this.canSideSeeUnit(observer.side, target));
+  }
   lineClear(e, t) {
+    if (this.groundSight && !this.groundSight(e, t)) return false;
     if (!this.isHybrid) {
       const l = Lf(e, t);
       for (let u = 1; u < l.length - 1; u++)
@@ -18492,7 +18520,7 @@ class Ir {
       const o = this.effectiveSpotting(r);
       for (const l of this.state.tiles) {
         const u = ut(r, l);
-        u <= o && (u <= 1 || this.lineClear(r, l)) && i.add(l.key);
+        u <= o && ((!this.groundSight && u <= 1) || this.lineClear(r, l)) && i.add(l.key);
       }
     }
     return ((this.visibleCache[e] = i), i);
@@ -18500,6 +18528,7 @@ class Ir {
   canSideSeeUnit(e, t) {
     if (t.strength <= 0) return !1;
     if (t.side === e) return !0;
+    if (this.state.crewSight) return this.getAliveUnits(e).some((unit) => this.spots(unit, t));
     if (!this.getVisibleHexes(e).has(lt(t.q, t.r))) return !1;
     const i = this.getTileAt(t.q, t.r);
     return !i || i.type !== "forest"
@@ -18783,7 +18812,7 @@ class Ir {
           if (
             b < 1 ||
             b > SS(v) ||
-            !this.canSideSeeUnit(v.side, e) ||
+            !this.acquired(v, e) ||
             !this.lineClear(v, e)
           )
             return null;
@@ -18809,7 +18838,7 @@ class Ir {
         v.ammo <= 0 ||
         v.reactionUsed ||
         Gt(v) === "broken" ||
-        !this.canSideSeeUnit(v.side, e) ||
+        !this.acquired(v, e) ||
         !this.lineClear(v, e)
       )
         continue;
@@ -19029,7 +19058,11 @@ class Ir {
           r.suppression < 4,
       )
       .filter((r) => ut(r, t) <= r.range)
-      .filter((r) => i.has(lt(t.q, t.r)) && this.lineClear(r, t))
+      .filter((r) => {
+        if (!this.state.crewSight) return i.has(lt(t.q, t.r)) && this.lineClear(r, t);
+        const enemy = this.getUnitAt(t.q, t.r);
+        return enemy && this.acquired(r, enemy) && this.lineClear(r, enemy);
+      })
       .sort((r, o) => r.id - o.id);
   }
   expectedDamage(e, t, i = !1, r, o) {
@@ -19601,7 +19634,7 @@ class Ir {
     return t.strength <= 0 ||
       t.side === e.side ||
       e.ammo <= 0 ||
-      !this.canSideSeeUnit(e.side, t) ||
+      !this.acquired(e, t) ||
       ut(e, t) > this.getAttackRange(e) ||
       !this.lineClear(e, t)
       ? !1
@@ -19690,6 +19723,8 @@ class Ir {
     const l = new Set(),
       u = new Set(),
       h = [];
+    const observations = [];
+    if (this.state.crewSight) this.reports = [new Map(), new Map()];
     for (let p = 0; p < Bf && this.state.status === "active"; p++) {
       const d = p * Wu,
         m = [],
@@ -19913,6 +19948,8 @@ class Ir {
         h.push(...m);
         break;
       }
+      const sight = this.state.crewSight && sampleSight(this, p);
+      if (sight) observations.push(sight.snapshot);
       const w = [];
       for (const E of this.getAliveUnits()) {
         if (
@@ -19976,7 +20013,7 @@ class Ir {
           T.ammo <= 0 ||
           ut(T, A) > this.getAttackRange(T) ||
           !this.lineClear(T, A) ||
-          !this.canSideSeeUnit(T.side, A) ||
+          !this.acquired(T, A) ||
           (T.cls === "artillery" && T.movedThisTurn)
         )
           continue;
@@ -20001,6 +20038,7 @@ class Ir {
               A.strength <= 0 ||
               T.ammo <= 0 ||
               ut(T, A) > this.getAttackRange(T) ||
+              (this.state.crewSight && !this.acquired(T, A)) ||
               !this.lineClear(T, A)
             )
               return;
@@ -20022,6 +20060,7 @@ class Ir {
               T.strength <= 0 ||
               A.ammo <= 0 ||
               ut(A, T) > this.getAttackRange(A) ||
+              (this.state.crewSight && !this.acquired(A, T)) ||
               !this.lineClear(A, T)
             )
               return;
@@ -20051,7 +20090,9 @@ class Ir {
         this.invalidateVision(),
         this.evaluateResult(m),
         h.push(...m));
+      if (sight) this.reports = sight.reports;
     }
+    this.reports = null;
     if (this.state.status === "active") {
       (this.finishSideTurn(0), this.finishSideTurn(1));
       const p = this.rolloverRound();
@@ -20061,7 +20102,7 @@ class Ir {
     return (
       this.invalidateVision(),
       this.refreshVision(0),
-      { ok: !0, events: h }
+      { ok: !0, events: h, ...(this.state.crewSight ? { observations } : {}) }
     );
   }
   endPlayerTurn() {
@@ -49393,12 +49434,14 @@ function yL(n, e) {
             o * -0.22,
             0,
           ));
+      wolverineTurret(t, i);
       (t.box(i.trim, 0.15, 0.16, 0.24, 0, 0.09, 0.05),
         t.cyl(i.steel, 0.022, 0.022, 0.34, 0.08, 0.12, 0.2, Math.PI / 2, 0, 0),
         t.cyl(i.steel, 0.022, 0.022, 0.34, -0.08, 0.12, 0.2, Math.PI / 2, 0, 0),
         ko(t, i, r, 0.31, 0.13, -0.04));
     },
     hullExtra: (t, i) => {
+      wolverineHull(t, i);
       (t.box(i.steel, 0.4, 0.02, 0.24, 0, 0.5, -0.42),
         t.box(i.trim, 0.56, 0.12, 0.06, 0, 0.34, -0.66));
     },
@@ -54804,6 +54847,7 @@ function PL() {
       autoTurnReview: t.autoTurnReview !== !1,
       combatModel: t.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: t.turnMode === "sequential" ? "sequential" : "wego",
+      crewSight: t.crewSight === true,
     };
   } catch {
     return n;
@@ -64655,6 +64699,7 @@ function GT(n, e) {
     id: `turn-review-${n.round}-${e}`,
     kind: "turn-review",
     ...(t ? { wego: !0 } : {}),
+    ...(n.observations ? { observations: n.observations } : {}),
     round: n.round,
     title: t
       ? `Turn ${n.round} WEGO battle replay`
@@ -64685,6 +64730,7 @@ class c8 {
       (this.autoTurnReview = i.autoTurnReview),
       (this.combatModel = i.combatModel),
       (this.turnMode = i.turnMode),
+      (this.crewSight = !!i.crewSight),
       (this.campaignProgress = xy()),
       (this.selectedCampaignMission = by(
         this.campaignProgress,
@@ -65043,6 +65089,7 @@ class c8 {
       ...e,
       combatModel: this.combatModel,
       turnMode: this.turnMode,
+      crewSight: this.crewSight,
     });
     return (r8(r.state, i ?? ky(r.state), t), r.refreshAfterDeployment(), r);
   }
@@ -65480,6 +65527,7 @@ class c8 {
       autoTurnReview: this.autoTurnReview,
       combatModel: this.combatModel,
       turnMode: this.turnMode,
+      crewSight: this.crewSight,
     });
   }
   toggleMute() {
@@ -65743,13 +65791,15 @@ class c8 {
         ok: !1,
         reason: "Unit is out of ammunition — plot Resupply instead",
       };
-    if (jy(this.engine, i, i.q, i.r, r))
+    if (jy(this.engine, i, i.q, i.r, r)) {
+      if (this.engine.state.crewSight && !this.engine.spots(i, r))
+        this.showBanner("Awaiting a radio report · target must remain spotted for 5s", "info");
       this.wegoOrders.set(i.id, {
         unitId: i.id,
         kind: "attack",
         targetId: r.id,
       });
-    else {
+    } else {
       if (i.cls === "artillery") {
         const v =
           "Artillery cannot move and fire in the same turn — target out of range from battery position";
@@ -65884,6 +65934,7 @@ class c8 {
           owner: _.owner,
         })),
         objectiveMeta: u,
+        observations: d.observations,
         turnMode: "wego",
       },
       ++this.clipCounter,
@@ -66391,7 +66442,9 @@ class c8 {
             directed: !!this.view.cinema?.directed,
             clipId: this.playback.clip.id,
             title: this.playback.clip.title,
-            label: this.playback.label,
+            label: this.playback.label + reviewSight(
+              this.playback.clip, (this.view.elapsed - Na) / fp, Wu,
+            ),
             elapsed: this.playback.elapsed,
             duration: this.playback.duration,
             progress:
@@ -66413,6 +66466,7 @@ class c8 {
       activeCombatModel:
         this.engine.state.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: this.turnMode,
+      crewSight: this.crewSight,
       activeTurnMode: this.activeTurnMode,
       wegoOrders: [...this.wegoOrders.values()]
         .sort((t, i) => t.unitId - i.unitId)
@@ -68504,6 +68558,23 @@ function f8() {
                                 }),
                               ],
                             }),
+                            t.turnMode === "wego" && t.combatModel === "hybrid" &&
+                              M.jsxs("label", {
+                                className: "crew-sight-option",
+                                children: [
+                                  M.jsx("input", {
+                                    type: "checkbox",
+                                    checked: t.crewSight,
+                                    "data-testid": "crew-sight",
+                                    onChange: (event) => {
+                                      d.crewSight = event.target.checked;
+                                      d.persistSettings();
+                                      d.refreshView();
+                                    },
+                                  }),
+                                  "Crew spotting · buildings block sight · 5s radio delay",
+                                ],
+                              }),
                             M.jsxs("button", {
                               className: "primary-cta",
                               onClick: () => d.startSelectedOperation(),

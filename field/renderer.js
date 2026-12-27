@@ -2,7 +2,7 @@ import { grove } from "./grove.js";
 import { undergrowth } from "./undergrowth.js";
 import { equipment } from "./equipment.js";
 import { vegetation } from "./vegetation.js";
-import { landscape } from "./landscape.js";
+import { mapGround } from "./landscape.js";
 import { structures } from "./structures.js";
 import { makeRiver } from "./river.js";
 import { handheld } from "./touch.js";
@@ -182,12 +182,7 @@ export function fieldKit({
     v.cutawayKey = "";
 
     const tiles = engine.state.tiles;
-    const points = tiles.map((t) => ({
-      ...world(t.q, t.r),
-      t,
-      land: t.type !== "river",
-      near: [],
-    }));
+    const { points, nearest, ground } = mapGround(tiles, world, axial, neighbours, noise);
     const xs = points.map((p) => p.x),
       zs = points.map((p) => p.z),
       cx = (Math.min(...xs) + Math.max(...xs)) / 2,
@@ -196,40 +191,9 @@ export function fieldKit({
     v.sun.position.set(cx - 30, 32, cz - 16);
     v.sun.target.position.set(cx, 0, cz);
     v.sun.target.updateMatrixWorld();
-    const byKey = new Map(points.map((p) => [p.t.key, p]));
-    const lookup = (q, r) => byKey.get(q + "," + r);
-    for (const p of points)
-      p.near = [
-        p,
-        ...neighbours(p.t.q, p.t.r)
-          .map((a) => lookup(a.q, a.r))
-          .filter(Boolean),
-      ];
     const width = Math.ceil(Math.max(...xs) - Math.min(...xs)) + 8,
       depth = Math.ceil(Math.max(...zs) - Math.min(...zs)) + 8;
-    function nearest(x, z) {
-      const a = axial(x, z);
-      return lookup(a.q, a.r);
-    }
-    function baseHeight(x, z, p = nearest(x, z)) {
-      if (!p) return 0.24;
-      let w = 0,
-        y = 0;
-      for (const b of p.near) {
-        const r2 = (b.x - x) ** 2 + (b.z - z) ** 2;
-        const f = ease((2.75 - r2) * 0.47);
-        y += f * (b.land ? b.t.height : -0.06);
-        w += f;
-      }
-      const ripple =
-        Math.sin(x * 5 + Math.cos(z * 4)) * Math.sin(z * 3 + x) * 0.021 +
-        Math.sin(13 * x + z * 3) * 0.012 +
-        0.007 * Math.sin(z * 19 + x * 16);
-      return (
-        y / (w || 1) + ripple * clamp(2 * (Math.hypot(p.x - x, p.z - z) - 0.49))
-      );
-    }
-    v.landscape = landscape(points, nearest, baseHeight, noise);
+    v.landscape = ground;
     v.riverTiles = points.filter((p) => !p.land);
     const sample = v.landscape.height;
     v.groundHeight = sample;

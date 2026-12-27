@@ -196,3 +196,53 @@ export function landscape(points, nearest, baseHeight, noise) {
     routes,
   };
 }
+
+// Rendering and tactical sight use the same footprints and road elevations.
+export const houseSizes = [
+  [0.584, 0.274, 0.381, 0.187],
+  [0.492, 0.473, 0.37, 0.156],
+  [0.583, 0.278, 0.414, 0.236],
+];
+
+export function mapGround(tiles, world, axial, neighbours, noise) {
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+  const points = tiles.map((t) => ({
+    ...world(t.q, t.r),
+    t,
+    land: t.type !== "river",
+    near: [],
+  }));
+  const byKey = new Map(points.map((p) => [p.t.key, p]));
+  const lookup = (q, r) => byKey.get(q + "," + r);
+  for (const p of points)
+    p.near = [
+      p,
+      ...neighbours(p.t.q, p.t.r)
+        .map((a) => lookup(a.q, a.r))
+        .filter(Boolean),
+    ];
+  function nearest(x, z) {
+    const a = axial(x, z);
+    return lookup(a.q, a.r);
+  }
+  function baseHeight(x, z, p = nearest(x, z)) {
+    if (!p) return 0.24;
+    let w = 0,
+      y = 0;
+    for (const b of p.near) {
+      const r2 = (b.x - x) ** 2 + (b.z - z) ** 2;
+      const f = ease((2.75 - r2) * 0.47);
+      y += f * (b.land ? b.t.height : -0.06);
+      w += f;
+    }
+    const ripple =
+      Math.sin(x * 5 + Math.cos(z * 4)) * Math.sin(z * 3 + x) * 0.021 +
+      Math.sin(13 * x + z * 3) * 0.012 +
+      0.007 * Math.sin(z * 19 + x * 16);
+    return (
+      y / (w || 1) + ripple * clamp(2 * (Math.hypot(p.x - x, p.z - z) - 0.49))
+    );
+  }
+  return { points, nearest, ground: landscape(points, nearest, baseHeight, noise) };
+}

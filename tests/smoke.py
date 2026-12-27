@@ -110,6 +110,7 @@ def check_landscape(ev):
     return ev("""async()=>{
       const engine=game.engine, map=v.landscape;
       const {profiles,metre,worldMetre,bridgeClear}=await import('./field/scale.js');
+      const {showArmour}=await import('./field/armour.js');
       const kits=new Map();
       for(const [id,{rig}] of v.unitVisuals){
         const type=engine.getUnit(id).archetype;
@@ -135,6 +136,20 @@ def check_landscape(ev):
           body.geometry.computeBoundingBox();
           tube.geometry.computeBoundingBox();
           const box=body.geometry.boundingBox;
+          const visual=v.unitVisuals.get(id);
+          const camera=v.camera.clone();
+          camera.position.copy(visual.root.position);
+          camera.position.z+=worldMetre*150;
+          for(const [fov,close,expected] of [[65,true,false],[12,true,true],[12,false,false]]){
+            camera.fov=fov;
+            camera.zoom=1;
+            camera.updateProjectionMatrix();
+            showArmour(visual,camera,close);
+            if(body.visible!==expected) throw Error("Camera detail selection "+type);
+          }
+          const reach=rig.turret.position.z+rig.gun.position.z+
+            tube.geometry.boundingBox.max.z-body.position.z-box.min.z;
+          if(Math.abs(reach/metre-overall)>.004) throw Error("Imported gun reach "+type);
           const actualWidth=type==="panzer4"?3.29:width;
           if(Math.abs((box.max.z-box.min.z)/metre-length)>.004 ||
              Math.abs((box.max.x-box.min.x)/metre-actualWidth)>.004 ||

@@ -1,7 +1,7 @@
 // Models by Joanthan To, CC BY 4.0. See CREDITS.md and tools/armour.
 // One offline buffer per chassis. A bad asset leaves that unit's original
 // procedural kit in service and does not prevent a mission from loading.
-import { metre, profiles } from "./scale.js";
+import { metre, profiles, worldMetre } from "./scale.js";
 const stock = new Map();
 await Promise.all(
   ["sherman", "pershing", "panzer4", "panther"].map(async (type) => {
@@ -236,8 +236,11 @@ export function showArmour(unit, camera, close) {
   const rig = unit.rig;
   if (!rig.detail) return;
   const { full, proxy, radius } = rig.detail;
-  const enabled =
-    !!close && unit.root.position.distanceToSquared(camera.position) < 16;
+  const distance2 = unit.root.position.distanceToSquared(camera.position);
+  // Perspective projection includes both vertical FOV and optical zoom.
+  // Keep close shots detailed and promote distant armour above 4% of the frame.
+  const scale = camera.projectionMatrix.elements[5] * 2.5 * worldMetre / 2;
+  const enabled = !!close && (distance2 < 16 || scale * scale > .04 ** 2 * distance2);
   for (const piece of proxy) piece.visible = !enabled;
   for (const piece of full) piece.visible = enabled;
   if (enabled)

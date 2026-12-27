@@ -7,9 +7,9 @@ from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
-APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v20.apk"
+APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v21.apk"
 HOME = "https://appassets.androidplatform.net/"
-UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/20"
+UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/21"
 
 
 def exercise(page, apk):

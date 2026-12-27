@@ -1,9 +1,9 @@
-IRON FRONT COMMAND    /    V20    /    OFFLINE EDITION
+IRON FRONT COMMAND    /    V21    /    OFFLINE EDITION
 =======================================================
 
 ANDROID
 -------
-Open Iron-Front-Command-v20.apk to install on Android 9 or newer with a current
+Open Iron-Front-Command-v21.apk to install on Android 9 or newer with a current
 Android System WebView and WebGL2. Play in landscape. No server is required.
 Drag to pan and pinch to zoom. Tap a unit, then a highlighted hex or enemy.
 Tap the unit name at the bottom for more orders, or the eye to inspect.
@@ -76,6 +76,9 @@ legacy sample clearly marked v10. New replays use the updated renderer.
 - WEGO simultaneous turns (default for new operations): both sides plot orders first
   with zero combat rolls during planning, then execute together over 12 five-second
   pulses (60 simulated seconds) with a shared T+XXs cinematic replay.
+    * Optional Crew spotting in Hybrid WEGO makes buildings and rises block
+      sight. Another crew can use a report after five seconds if the target
+      remains spotted in the same hex and the firing lane stays open.
     * Click a highlighted hex to plot a move; click a spotted enemy to plot fire
       (auto-plots Advance & fire to a reachable firing hex if out of range).
     * Fortify / Resupply / Plot turn queue stance orders. Backspace/Delete or the

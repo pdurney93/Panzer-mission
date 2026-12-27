@@ -223,8 +223,9 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
     const { seed } = e;
     const miss = e.outcome === "miss";
     const bounce = e.outcome === "ricochet";
+    // Multiple incoming rounds can be separated by only a few milliseconds.
     const fatal =
-      Math.abs((c.unitDeathTime.get(e.targetId) ?? Infinity) - e.time) < 0.06;
+      Math.abs((c.unitDeathTime.get(e.targetId) ?? Infinity) - e.time) < 1e-6;
     const centre = e.from.clone();
     if (miss) {
       const a = seed * 2.4;
@@ -245,9 +246,9 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
     const s = miss ? 0.61 : bounce ? 0.45 : fatal ? 0.96 : 0.7;
     if (!miss && burst > 0) {
       const q = centre.clone();
-      q.y += 0.054;
+      q.y += 0.008;
       light(q, 0.31 * s * burst * burst);
-      puff(q, 0.52 * s, 0.41 * s, flash, 0.71 * burst, 0, 0, 0, 0, -2);
+      puff(q, 0.19 * s, 0.14 * s, flash, (fatal ? 0.56 : 0.24) * burst, 0, 0, 0, 0, -2);
     }
     // Fast fragments give way to heavier ballistic clods and their trails.
     if (age < 1.28)
@@ -299,7 +300,7 @@ export function plumeLayer(view, atlas, { Geometry, Attribute, Shader, Mesh }) {
       q.y += s * (rise * (0.026 + 0.173 * random(k + 2)) + 0.15 * age);
       const w =
         s * (0.047 + 0.17 * rise + 0.17 * age) * (0.65 + 0.68 * random(k + 3));
-      const hot = miss
+      const hot = miss || (!fatal && e.outcome !== "penetration")
         ? 0
         : Math.exp(-age * (fatal ? 6.2 : 15)) * (1.1 + random(k + 4) * 2.45);
       puff(

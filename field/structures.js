@@ -1,3 +1,4 @@
+import { houseSizes } from "./landscape.js";
 import { bridgeClear, worldMetre } from "./scale.js";
 // Local +Z is the house front and the bridge's longitudinal axis.
 // Build each kit once per map, then instance it at every selected site.
@@ -155,11 +156,7 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
     if (!sites.length) continue;
     const barn = kind === 2,
       brick = kind === 1;
-    const [w, h, d, rise] = [
-      [0.584, 0.274, 0.381, 0.187],
-      [0.492, 0.473, 0.37, 0.156],
-      [0.583, 0.278, 0.414, 0.236],
-    ][kind];
+    const [w, h, d, rise] = houseSizes[kind];
     const wall = new Parts(),
       roof = new Parts(),
       trim = new Parts(),

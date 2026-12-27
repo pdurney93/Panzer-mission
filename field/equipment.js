@@ -1038,3 +1038,54 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
   }
   return { crew, gunner, leg, infantry, rifle, fit, weatherSteel };
 }
+
+// Late M10 open fighting compartment. The rear counterweights rotate with
+// the turret. Deck tools and the spare shoes remain fixed to the hull.
+export function wolverineTurret(parts, c) {
+  const steel = 0x585442, shadow = 0x26251f;
+  parts.box(shadow, .46, .02, .34, 0, .035, -.05);
+  for (const side of [-1, 1]) {
+    const x = side * .186;
+    parts.profile(c.turret, [
+      [-.466, .128], [-.442, .059], [-.29, .048],
+      [-.264, .243], [-.428, .207],
+    ], .181, x);
+    parts.box(steel, .175, .014, .15, x, .227, -.35, -.21);
+    for (const z of [-.39, -.313])
+      parts.cyl(c.trim, .009, .009, .014, x + side * .09, .143, z, 0, 0, Math.PI/2, 6);
+    // Seats, stowed rounds, rim reinforcement and lifting eyes.
+    parts.cyl(0x493721, .062, .059, .024, x, .106, -.12);
+    parts.cyl(steel, .012, .012, .08, x, .068, -.12);
+    for (let j = 0; j < 4; j++)
+      parts.cyl(0x806331, .014, .017, .121, side * (.088 + j * .034), .115, -.22);
+    for (const z of [-.19, .09]) {
+      const edge = side * (.276 - (z + .04) * .22);
+      parts.box(c.trim, .017, .042, .013, edge, .282, z);
+      parts.box(c.trim, .017, .042, .013, edge, .282, z + .04);
+      parts.box(steel, .017, .01, .05, edge, .304, z + .02);
+    }
+    parts.box(c.turret, .106, .17, .066, .095*side, .123, .247, -.2);
+    parts.cyl(steel, .024, .029, .014, .095*side, .123, .287, Math.PI/2);
+  }
+  parts.box(c.trim, .131, .135, .098, 0, .11, .212, -.18);
+  parts.box(steel, .16, .035, .14, 0, .185, .186, -.18);
+}
+
+export function wolverineHull(parts, c) {
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 7; j++)
+      parts.box(0x39372b, .156, .018, .014, side * .123, .512, -.545 + j*.027, .21);
+    for (let j = 0; j < 3; j++) {
+      const z = -.178 + .206*j;
+      parts.box(0x403c31, .024, .072, .09, side*.404, .435, z);
+      parts.box(c.trim, .028, .022, .088, side*.419, .447, z);
+      parts.cyl(0x857961, .009, .009, .034, side*.427, .428, z, 0, 0, Math.PI/2, 6);
+    }
+    // Front crew hatch with offset periscope and protective hood.
+    const x = side*.212;
+    parts.cyl(c.trim, .092, .096, .025, x, .483, .306, 0, 0, 0, 16);
+    parts.box(c.hull, .082, .042, .061, x, .513, .33, -.14);
+    parts.box(0x202720, .062, .016, .012, x, .515, .36);
+    parts.box(c.trim, .034, .039, .034, x, .498, .232);
+  }
+}
