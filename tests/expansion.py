@@ -252,15 +252,15 @@ def run(page, url):
     page.set_default_timeout(120000)
     disk_origin(page)
     page.route("**/assets/index-*.js", manual_clock)
-    page.goto(url)
+    page.goto(url + "?metricGeometry=1")
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     ev = page.evaluate
     ev("window.dbg = __IRON_DEBUG__; window.v = game.view;")
 
     # Clean slate for unlock tests (both in memory and localStorage):
     ev("""() => {
-      localStorage.removeItem('iron-front.campaign.v1');
-      localStorage.removeItem('iron-front.save.v1');
+      localStorage.removeItem('iron-front.campaign.metric.v1');
+      localStorage.removeItem('iron-front.save.metric.v1');
       game.campaignProgress = {version: 1, unlocked: {}, records: {}, runs: {}};
       game.hasSaved = false;
       game.refreshView();
@@ -539,6 +539,12 @@ def run(page, url):
         assert det["same"], (sid, det)
     print("PASS  Deterministic WEGO across repeated fresh runs on Allied hold, Allied conquest and Axis maps", flush=True)
 
+    assert not errors, errors
+    check_progress(page, errors)
+
+
+def check_progress(page, errors):
+    ev = page.evaluate
     # 6. Campaign core carry-over, unlocks, replacements, restart and persisted records for all 3 new campaigns:
     camp_info = [
         {"cid": "arnhem-airborne", "ids": ["wolfheze-landing", "arnhem-bridge", "oosterbeek-perimeter", "driel-linkup"]},
@@ -548,7 +554,7 @@ def run(page, url):
     for info in camp_info:
         cid = info["cid"]
         cres = ev("""(info) => {
-          localStorage.removeItem('iron-front.campaign.v1');
+          localStorage.removeItem('iron-front.campaign.metric.v1');
           game.campaignProgress = {version: 1, unlocked: {}, records: {}, runs: {}};
           game.startCampaignMission(info.cid, 0, {difficulty: 'standard'});
           const s = game.engine.state;
@@ -573,7 +579,7 @@ def run(page, url):
           if (!rec || !rec.completed || rec.bestRound !== 6 || rec.decisive !== false || rec.wins !== 1) throw Error('bad record ' + JSON.stringify(rec));
           const run = cp.runs[info.cid];
           if (!run || run.missionIndex !== 1 || run.core.length !== 12 || run.core[0] !== null) throw Error('bad run core');
-          const persisted = JSON.parse(localStorage.getItem('iron-front.campaign.v1'));
+          const persisted = JSON.parse(localStorage.getItem('iron-front.campaign.metric.v1'));
           if (!persisted || persisted.unlocked[info.cid] !== 1) throw Error('campaign progress not persisted to localStorage');
 
           game.advanceToNextMission();
@@ -619,6 +625,7 @@ def run(page, url):
           return {cid: info.cid, missions: info.ids.length, ok: true};
         }""", info)
         assert cres["ok"], (cid, cres)
+        print("PASS  Campaign progress", cid, flush=True)
     print("PASS  Campaign veteran carry-over, replacements, XP, unlocks, records, restart and final-mission cleanup (3 new campaigns)", flush=True)
 
     # 7. Save/resume at round > 12 via game.continueGame() AND via UI Continue button after reload:
@@ -629,7 +636,7 @@ def run(page, url):
       }
       if (game.engine.state.round !== 13 || game.engine.state.status !== 'active') throw Error('could not reach round 13 active state');
       game.persistSave(false);
-      window.savedRound13 = localStorage.getItem('iron-front.save.v1');
+      window.savedRound13 = localStorage.getItem('iron-front.save.metric.v1');
     }""")
     cont = ev("""() => {
       game.returnToTitle();
@@ -641,9 +648,11 @@ def run(page, url):
 
     # Reload page with save in localStorage and click the title Continue button:
     ev("game.persistSave(false)")
+    progress = ev("game.campaignProgress")
     page.reload()
     page.wait_for_function("window.__IRON_DEBUG__ != null")
     ev("window.dbg = __IRON_DEBUG__; window.v = game.view;")
+    assert ev("game.campaignProgress") == progress
     cont_btn = page.locator(".home nav button").filter(has_text="Continue operation")
     assert cont_btn.count() == 1, "Continue operation button not shown on title after reload"
     cont_btn.click()
