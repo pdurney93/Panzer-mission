@@ -123,17 +123,17 @@ function stepLeg(leg, hip, reach, lift, pitch) {
   const a = Math.hypot(knee[1], knee[2]);
   const b = Math.hypot(ankle[1] - knee[1], ankle[2] - knee[2]);
   const down = hip - 0.039 - lift;
-  const distance = Math.min(a + b, Math.hypot(down, reach));
+  const distance = Math.max(Math.abs(a-b)+1e-6, Math.min(a + b, Math.hypot(down, reach)));
   const direction = Math.atan2(reach, down);
   const femur =
     direction +
     Math.acos(
-      Math.min(1, (distance * distance + a * a - b * b) / (2 * a * distance)),
+      Math.max(-1, Math.min(1, (distance * distance + a * a - b * b) / (2 * a * distance))),
     );
   const tibia =
     direction -
     Math.acos(
-      Math.min(1, (distance * distance + b * b - a * a) / (2 * b * distance)),
+      Math.max(-1, Math.min(1, (distance * distance + b * b - a * a) / (2 * b * distance))),
     );
   top.position.y = hip - leg.position.y;
   top.rotation.x = Math.atan2(knee[2], -knee[1]) - femur;
@@ -145,9 +145,31 @@ function stepLeg(leg, hip, reach, lift, pitch) {
   boot.rotation.x = pitch;
 }
 
+// Measure both ends of the sole relative to the unposed figure. Sampling
+// the last animated boot would feed the previous frame into a backward seek.
+function plantLeg(view,man,leg,hip,reach,lift=0,pitch=0){
+  const world=man.group.matrixWorld.elements;
+  if (Math.abs(world[5])<1e-6) return stepLeg(leg,hip,reach,lift,pitch);
+  const x=leg.position.x+leg.joints.ankle[0];
+  const point=view.dummy.position;
+  function surface(z){
+    point.set(world[12]+world[0]*x+world[8]*z,
+      world[13]+world[1]*x+world[9]*z,
+      world[14]+world[2]*x+world[10]*z);
+    return (view.filmGround(point)-point.y)/world[5];
+  }
+  const heel=surface(reach-.03), toe=surface(reach+.062);
+  // Limit ankle flex across a sharp step and relax the foot on the upswing.
+  const slope=Math.max(-.48,Math.min(.48,(toe-heel)/.092));
+  const support=1-clamp(lift/.075);
+  const ground=Math.max(-.061,Math.min(.054,heel+.03*slope));
+  const sole=.039*(Math.hypot(1,slope)-1);
+  stepLeg(leg,hip,reach,lift+support*(ground+sole),pitch-support*Math.atan(slope));
+}
+
 // V inspection shares the film joint solver. Bind values are absolute so
 // repeated draws at one clock value cannot lower the hips a second time.
-export function inspectSquad(visual,enabled,time) {
+export function inspectSquad(view,visual,enabled,time) {
   if(!enabled && !visual.posedForInspection)return;
   visual.posedForInspection=enabled;
   visual.rig.soldiers.forEach((man,i)=>{
@@ -171,7 +193,7 @@ export function inspectSquad(visual,enabled,time) {
       if(enabled){
         const sign=leg.joints.ankle[2]>0?1:-1;
         const reach=sign>0 ? .05+drop*.48 : -.04-drop*.76;
-        stepLeg(leg,hip,reach,0,0);
+        plantLeg(view,man,leg,hip,reach);
       }else{
         leg.straight.visible=true;
         leg.flex.visible=false;
@@ -230,8 +252,8 @@ function followSquad(view, c, id, time) {
         sign * Math.cos(cycle) * 0.126,
         pace,
       );
-      stepLeg(
-        leg,
+      plantLeg(
+        view,man,leg,
         hip,
         reach,
         0.082 * swing,

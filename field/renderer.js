@@ -1,4 +1,4 @@
-import { pasture } from "./illustration.js";
+import { pasture, skyWash } from "./illustration.js";
 import { deformGround } from "./groundDamage.js";
 import { destruction } from "./destruction.js";
 import { wheelMarks, rutSampler } from "./ruts.js";
@@ -215,25 +215,30 @@ export function fieldKit({
       fog: false,
       depthWrite: false,
     });
+    v.terrainStyle = { value: 0 };
+    const sunshine = { value: 0 };
     v.updateSky=()=>{
       const sunny=v.qualityTier!=="low" && v.daylight && v.weather==="clear";
+      sunshine.value=sunny?1:0;
       skyMat.map=sunny?v.daylight:mist;
       v.sky.rotation.y=sunny?.04:2.4;
     };
     // Fade the distant sky into the mission fog at the horizon.
     skyMat.onBeforeCompile = (shader) => {
+      shader.uniforms.illustrated = v.terrainStyle;
+      shader.uniforms.sunshine = sunshine;
       shader.uniforms.haze = { value: v.scene.fog.color };
       shader.vertexShader =
-        "varying float altitude;\n" +
+        "varying float altitude;varying vec3 skyRay;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\n altitude=position.y/119.;",
+          "#include <begin_vertex>\n altitude=position.y/119.;skyRay=mat3(modelMatrix)*position;",
         );
       shader.fragmentShader =
-        "varying float altitude;uniform vec3 haze;\n" +
+        skyWash + "varying float altitude;uniform vec3 haze;\n" +
         shader.fragmentShader.replace(
           "#include <opaque_fragment>",
-          "outgoingLight=mix(haze,outgoingLight,smoothstep(.008,.187,altitude));\n#include <opaque_fragment>",
+          "outgoingLight=illustrated>.5 ? cloudPaint(outgoingLight,haze) : mix(haze,outgoingLight,smoothstep(.008,.187,altitude));\n#include <opaque_fragment>",
         );
     };
     if(v.daylight) {
@@ -313,7 +318,7 @@ export function fieldKit({
     v.ruts = wheelMarks(v, tracks, fromCanvas(v,tracks,true), Vector, deformGround(geo,nx,nz));
     const uniforms = {
       ...v.ruts.uniforms,
-      illustrated: (v.terrainStyle = {value:0}),
+      illustrated: v.terrainStyle,
       closeTurf: { value: texture(v, "leafy_grass_diff") },
       closeNormal: { value: texture(v, "leafy_grass_nor_gl", true) },
       litter: { value: texture(v, "forest_leaves_04_diff") },
@@ -480,6 +485,11 @@ export function fieldKit({
       if (Math.min(...[0, 1, 2].map((j) => pos.getY(idx[i + j]))) < 0.13)
         ids.push(idx[i], idx[i + 1], idx[i + 2]);
     water.setIndex(ids);
+    // Retain bed depth at the same vertices as the terrain. The material
+    // reads it only in the desktop illustration style.
+    const bedDepth = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) bedDepth[i] = .11 - pos.getY(i);
+    water.setAttribute("bedDepth", new Attribute(bedDepth, 1));
     const linePositions = [];
     for (const p of points)
       for (let j = 0; j < 6; j++) {

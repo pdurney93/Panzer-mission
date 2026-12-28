@@ -89,3 +89,30 @@ export function houseTrim(trim,w,h,d,side,brick) {
       trim.box(0x29372b,.001,.122,.001,shutter+dx,.132,z+side*.017);
   }
 }
+
+// Hinges pivot at the outer posts of each leaf. Rails and braces sit in
+// the same plane, with the lower end of each brace at the hinge side.
+export function barnTrim(trim,w,h,d,side) {
+  const z=side*d*.5, iron=0x333233, beam=0x74563c;
+  const railZ=z+side*.029;
+  trim.box(0x423628,.005,.204,.008,0,.108,railZ);
+  for (const hand of [-1,1]) {
+    const x=hand*.062;
+    for (const y of [.044,.177]) {
+      trim.box(beam,.118,.012,.009,x,y,railZ);
+      trim.box(iron,.052,.004,.004,hand*.102,y,z+side*.035);
+      trim.cyl(iron,.003,.003,.019,hand*.13,y,z+side*.033,0,0,0,6);
+    }
+    trim.box(0x805f43,.011,.149,.008,x,.11,railZ,0,0,hand*.62);
+    trim.box(iron,.009,.021,.003,hand*.014,.105,z+side*.036);
+  }
+  trim.box(0x564d3d,.048,.005,.008,0,.109,z+side*.04);
+  // Louvered hayloft opening on the gable end.
+  const x=w*.5*side;
+  trim.box(0x231e1b,.007,.077,.093,x,h+.083,0);
+  for(const dz of [-.05,.05])
+    trim.box(beam,.013,.091,.008,x,h+.083,dz);
+  for(let i=0;i<5;i++)
+    trim.box(0x6d543f,.015,.006,.094,x+side*.008,h+.052+i*.015,0,0,0,-side*.36);
+  trim.box(beam,.018,.009,.121,x,h+.04,0);
+}

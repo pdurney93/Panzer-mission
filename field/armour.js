@@ -1,3 +1,4 @@
+import { figurePaint } from "./illustration.js";
 // Models by Joanthan To, CC BY 4.0. See CREDITS.md and tools/armour.
 // One offline buffer per chassis. A bad asset leaves that unit's original
 // procedural kit in service and does not prevent a mission from loading.
@@ -56,6 +57,7 @@ function material(view, maps, type, british = false) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       coat: { value: maps.paint },
+      illustrated: view.terrainStyle,
       grime: { value: maps.grit },
       axisPaint: { value: camo ? 1 : 0 },
       stencil: { value: british ? [-100,-100,1] : stencil },
@@ -73,10 +75,15 @@ function material(view, maps, type, british = false) {
       wear=patina;
     `,
       );
-    shader.fragmentShader =
+    shader.fragmentShader = figurePaint +
       io +
       "uniform sampler2D coat,grime;uniform float axisPaint;uniform vec3 stencil;\n" +
       shader.fragmentShader
+        .replace("#include <opaque_fragment>", `
+      if(illustrated>.5)
+        outgoingLight=figureLight(outgoingLight,diffuseColor.rgb,normal,vViewPosition,sheet,1.);
+      #include <opaque_fragment>
+    `)
         .replace(
           "#include <color_fragment>",
           `

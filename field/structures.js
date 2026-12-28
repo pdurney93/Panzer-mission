@@ -1,4 +1,4 @@
-import { houseShell, alignMasonry, houseTrim } from "./rooms.js";
+import { houseShell, alignMasonry, houseTrim, barnTrim } from "./rooms.js";
 import { houseSizes } from "./landscape.js";
 import { bridgeClear, worldMetre } from "./scale.js";
 // Local +Z is the house front and the bridge's longitudinal axis.
@@ -16,21 +16,29 @@ export function structures(v, { Parts, merge, texture, instances, shade, rooms }
         ...(normal ? { normalMap: texture(v, normal, true) } : {}),
       });
       m.normalScale.set(0.55, 0.55);
+      const tiles = map === "clay_roof_tiles_02_diff";
+      m.customProgramCacheKey = () => tiles ? "roof-tiles" : "masonry";
       m.onBeforeCompile = (shader) => {
         shader.uniforms.stains = { value: stains };
         shader.vertexShader =
-          "varying vec3 wallPos;\n" +
+          "varying vec3 wallPos; varying float age;\n" +
           shader.vertexShader.replace(
             "#include <begin_vertex>",
-            "#include <begin_vertex>\nwallPos=position;",
+            `
+            #include <begin_vertex>
+            wallPos=position;
+            // Seed by the lot, so adjacent buildings of the same type
+            // age differently and a cutaway cannot change the colour.
+            age=fract(dot(instanceMatrix[3].xz,vec2(.371,.817)));
+            `,
           );
         shader.fragmentShader =
-          "varying vec3 wallPos;uniform sampler2D stains;\n" +
+          "varying vec3 wallPos;varying float age;uniform sampler2D stains;\n" +
           shader.fragmentShader.replace(
             "#include <color_fragment>",
             `
           #include <color_fragment>
-          vec2 tc=wallPos.xy+wallPos.z*vec2(.78,.53);
+          vec2 tc=wallPos.xy+wallPos.z*vec2(.78,.53)+vec2(age,.31*age);
           vec3 grain=texture2D(stains,tc*vec2(3.4,1.92)).rgb;
           float patina=texture2D(stains,tc*.64).r;
           diffuseColor.rgb*=clamp(.14+grain.r*1.45+patina*.81,.46,1.81);
@@ -41,6 +49,14 @@ export function structures(v, { Parts, merge, texture, instances, shade, rooms }
           diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.64,.53),damp);
           diffuseColor.rgb*=.92+.18*streak;
           diffuseColor.rgb+=grain.g*.024;
+          ${tiles ? `
+            // Broken runs of moss and damp clay along the low courses.
+            float eave=smoothstep(.094,.21,abs(wallPos.z));
+            float dampTiles=eave*smoothstep(.47,.79,streak+.26*grain.g+.19*age);
+            vec3 clay=mix(vec3(1.19,1.07,.94),vec3(.68,.82,.95),age);
+            diffuseColor.rgb*=mix(clay,vec3(.41,.67,.52),dampTiles*.74);
+          ` : ""}
+
         `,
           );
       };
@@ -306,7 +322,8 @@ export function structures(v, { Parts, merge, texture, instances, shade, rooms }
           top / 2,
           z + side * 0.017,
         );
-      if (barn)
+      if (barn && rooms) barnTrim(trim,w,h,d,side);
+      else if (barn)
         for (const e of [-1, 1])
           trim.box(
             0x886f54,

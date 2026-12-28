@@ -1,3 +1,4 @@
+import { figurePaint } from "./illustration.js";
 import { enfield } from "./infantryKit.js";
 
 // Figures and equipment share the same mesh builder as the vehicle rigs.
@@ -1054,6 +1055,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       m.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, {
           coat: { value: paint },
+          illustrated: v.terrainStyle,
           grime: { value: grit },
         });
         const fields =
@@ -1067,10 +1069,15 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
          localP=position;localN=normal;bindHeight=uv.y;surfaceKind=floor(uv.x/16.+.5);
        `,
           );
-        shader.fragmentShader =
+        shader.fragmentShader = figurePaint +
           fields +
           "uniform sampler2D coat,grime;\n" +
           shader.fragmentShader
+            .replace("#include <opaque_fragment>", `
+      if(illustrated>.5)
+        outgoingLight=figureLight(outgoingLight,diffuseColor.rgb,normal,vViewPosition,sheet*4.,paint);
+      #include <opaque_fragment>
+    `)
             .replace(
               "#include <color_fragment>",
               `

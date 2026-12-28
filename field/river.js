@@ -1,4 +1,4 @@
-import { strokes } from "./illustration.js";
+import { channel } from "./illustration.js";
 
 // Reflect a dedicated scenery layer. Unit meshes, smoke, contacts, UI and the
 // river itself never enter this layer, including when a replay is scrubbed.
@@ -20,13 +20,13 @@ export function makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh }) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
-      "varying vec4 projected;varying vec2 surfaceXZ;\n" +
+      "varying vec4 projected;varying vec2 surfaceXZ; varying float waterDepth; attribute float bedDepth;\n" +
       shader.vertexShader.replace(
         "#include <project_vertex>",
-        "#include <project_vertex>\n projected=gl_Position;surfaceXZ=position.xz;",
+        "#include <project_vertex>\n projected=gl_Position;surfaceXZ=position.xz;waterDepth=bedDepth;",
       );
-    shader.fragmentShader = strokes +
-      "varying vec4 projected;varying vec2 surfaceXZ; uniform float reflecting,clock; uniform sampler2D mirrorMap;\n" +
+    shader.fragmentShader = channel +
+      "varying vec4 projected;varying vec2 surfaceXZ; varying float waterDepth; uniform float reflecting,clock; uniform sampler2D mirrorMap;\n" +
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
@@ -43,15 +43,7 @@ export function makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh }) {
      vec3 depthTint=mix(vec3(.018,.042,.036),vec3(.09,.125,.12),grazing);
      outgoingLight=outgoingLight*.46+image*(.19+.52*grazing)+depthTint*.44;
      outgoingLight+=vec3(.14,.16,.17)*crest*(.25+.75*grazing);
-     if(illustrated>.5){
-       vec2 current=p+vec2(.15*sin(p.y*3.),.05*sin(p.x*3.+p.y));
-       float ripple=brokenStroke(current*vec2(2.5,21.));
-       float sparkle=brokenStroke(current*vec2(7.,49.));
-       vec3 wash=mix(vec3(.032,.089,.099),vec3(.13,.233,.258),
-                     .5+.35*sin(p.y*5.+sin(p.x*2.))+.15*cos(p.x*4.));
-       outgoingLight=mix(outgoingLight,wash,.68-.43*grazing);
-       outgoingLight+=vec3(.38,.42,.4)*(max(0.,ripple)+.53*max(0.,sparkle));
-     }
+     if(illustrated>.5) outgoingLight=riverPaint(outgoingLight,p,waterDepth,grazing);
      #include <opaque_fragment>
    `,
       );

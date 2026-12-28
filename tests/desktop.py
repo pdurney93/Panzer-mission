@@ -1,4 +1,5 @@
 """Hardware budget, preferences and field-rule shell replay on desktop WebGL2."""
+from argparse import ArgumentParser
 from functools import partial
 from http.server import ThreadingHTTPServer
 import shutil
@@ -9,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from smoke import LocalHandler, ROOT, manual_clock
 
 
-def exercise(page, url):
+def exercise(page, url, cpu=False):
     errors = []
     page.set_default_timeout(120000)
     page.on("pageerror", lambda e: errors.append(e.stack))
@@ -19,17 +20,24 @@ def exercise(page, url):
     page.goto(url)
     page.wait_for_function("window.__IRON_DEBUG__!=null")
     ev = page.evaluate
-    ev("""async()=>{
+    ev("""async cpu=>{
         window.dbg=__IRON_DEBUG__;
         window.v=game.view;
         dbg.startMission("havel-gate","standard");
-        // Exercise multisampling even on a headless Mesa worker.
-        v.softwareGL=false;
+        if (cpu) {
+            const gl=v.renderer.getContext();
+            const info=gl.getExtension("WEBGL_debug_renderer_info");
+            if (!info || !/SwiftShader/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
+                throw Error("CPU test requires SwiftShader");
+        } else {
+            // Exercise multisampling even on a headless Mesa worker.
+            v.softwareGL=false;
+        }
         dbg.setQualityMode("high");
         await Promise.all(v.battlefieldTextures.map(t=>t.userData.pending?.decode?.()));
         game.update(.1);
         game.pause();
-    }""")
+    }""", cpu)
     style = page.get_by_text("Visual style", exact=True)
     quality = page.get_by_text("Graphics quality", exact=True)
     assert not ev("!!v.acrylic")
@@ -42,7 +50,8 @@ def exercise(page, url):
     scale.click()
     assert ev("!v.fieldSize")
     style.click()
-    assert ev("v.acrylic && v.display.samples===4")
+    assert ev("v.acrylic")
+    assert ev("v.display.samples") == (0 if cpu else 4)
     style.click()
     assert page.get_by_text("Military Illustration", exact=True).is_visible()
     assert ev("v.illustrated && !v.acrylic")
@@ -59,6 +68,14 @@ def exercise(page, url):
         if(!v.finish.uniforms.illustrated.value || !v.terrainStyle.value || !v.daylightProbe)throw Error("Style inactive");
         if(!v.optics.uniforms.illustrated.value || v.bloomPass.enabled)
             throw Error("Illustration should have full focus and no bloom");
+        const water=v.battlefieldRoot.children.find(m=>m.geometry?.attributes.bedDepth);
+        if(!water)throw Error("Missing river bed");
+        const bed=water.geometry.attributes.bedDepth;
+        const land=v.fieldSurface.geometry.attributes.position;
+        if(bed.count!==land.count)throw Error("Misaligned river grid");
+        for(let i=0;i<bed.count;i+=83){
+            if(!(Math.abs(bed.getX(i)+land.getY(i)-.11)<1e-5))throw Error("Invalid water depth");
+        }
         for(let i=0;i<2;i++){
             dbg.autoPlotWegoPlayer();
             dbg.executeWego(true);
@@ -110,9 +127,19 @@ def exercise(page, url):
 
 
 if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--cpu", action="store_true", help="Use SwiftShader without hardware acceleration")
+    cpu = parser.parse_args().cpu
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(LocalHandler, directory=str(ROOT))) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=[
-            "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"])
-        exercise(browser.new_page(viewport={"width": 960, "height": 580}), f"http://127.0.0.1:{server.server_port}/")
+        flags = [
+            "--disable-gpu", "--disable-gpu-compositing", "--use-gl=angle",
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-background-networking",
+        ] if cpu else [
+            "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer",
+        ]
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=flags)
+        page = browser.new_page(viewport={"width": 960, "height": 580},
+                                device_scale_factor=.4 if cpu else 1)
+        exercise(page, f"http://127.0.0.1:{server.server_port}/", cpu)
         browser.close()

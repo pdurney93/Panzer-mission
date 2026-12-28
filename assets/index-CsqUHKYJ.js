@@ -50101,7 +50101,7 @@ function QM(n, e = 256, t = 96) {
   const r = i.getContext("2d");
   n(r, e, t);
   const o = new _c(i);
-  return ((o.colorSpace = zi), (o.minFilter = Gn), { canvas: i, texture: o });
+  return ((o.colorSpace = zi), (o.minFilter = Os), { canvas: i, texture: o });
 }
 function _L(n, e, t) {
   const i = n.clone();
@@ -50615,10 +50615,10 @@ class k1 {
           (u.textAlign = "center"),
           (u.fillStyle = "#f3f0df"),
           (u.font = '700 28px "Noto Sans Condensed", sans-serif'),
-          u.fillText(e, h / 2, 47),
+          u.fillText(e, h / 2, 47, h - 24),
           (u.fillStyle = "#c9cfb9"),
           (u.font = '600 18px "Noto Sans Condensed", sans-serif'),
-          u.fillText(t, h / 2, 74));
+          u.fillText(t, h / 2, 74, h - 24));
       }),
       l = new pf(new Wf({ map: o, transparent: !0, depthTest: !1 }));
     return (l.scale.set(r, r * 0.375, 1), (l.renderOrder = 25), l);
@@ -51234,7 +51234,7 @@ class k1 {
       r.fillStyle = accent;
       r.fillRect(0, 0, 12, 96);
       r.fillStyle = "#fff7dc";
-      r.font = '800 55px "Noto Sans Condensed"';
+      r.font = '800 55px "Noto Sans Condensed", sans-serif';
       r.fillText(e.shortName, 25, 67, 134);
       r.fillStyle = e.strength < 5 ? "#fc9b72" : accent;
       r.textAlign = "right";
@@ -54444,7 +54444,7 @@ class k1 {
       if (u.footShade) {
         const close = u.root.visible && (this.inspecting || this.cinema?.directed)
           && this.camera.position.distanceToSquared(u.root.position)<9;
-        if (!this.cinema) inspectSquad(u,close && u.unitId===this.inspectedId,this.elapsed);
+        if (!this.cinema) inspectSquad(this,u,close && u.unitId===this.inspectedId,this.elapsed);
         u.footShade.visible=!!close;
         if(close)this.squads.contact(u);
       }
@@ -54545,9 +54545,9 @@ class k1 {
     const illustrated = !handheld && this.qualityTier === "high" && this.illustrated;
     if (this.terrainStyle) this.terrainStyle.value = illustrated ? 1 : 0;
     if (illustrated) {
-      this.scene.fog.color.lerp(new bt(0xa9bdc8), .52);
+      this.scene.fog.color.lerp(new bt(0x96adbf), .64);
       this.scene.fog.near *= 1.07;
-      this.scene.fog.far = dist + (1.25 - .4 * closeBlend) * (this.scene.fog.far - dist);
+      this.scene.fog.far = dist + (1.25 - .22 * closeBlend) * (this.scene.fog.far - dist);
       this.sun.color.lerp(new bt(0xffdda4), .46);
       this.hemi.color.lerp(new bt(0xb5d4ff), .45);
     }

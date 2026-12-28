@@ -25,9 +25,10 @@ export function vegetation(
     vertexColors: true,
   });
   const windTime = { value: 0 };
+  const grassRange = { value: 0 };
   function canopy(name, threshold) {
     const m = v.material({
-      map: name==="herbs" ? null : texture(v, name + ".webp"),
+      map: name==="herbs" || name==="pasture" ? null : texture(v, name + ".webp"),
       side: DoubleSide,
       alphaTest: threshold,
       vertexColors: true,
@@ -40,12 +41,25 @@ export function vegetation(
     // The closure injects different shader code for grass, ferns and trees.
     m.customProgramCacheKey = () => "foliage-" + name;
     m.onBeforeCompile = (s) => {
-      if(name==="sward" || name==="herbs") {
+      if(name==="sward" || name==="herbs" || name==="pasture") {
         Object.assign(s.uniforms,v.ruts.uniforms);
         s.vertexShader=rutSampler+s.vertexShader.replace("#include <begin_vertex>",`
           #include <begin_vertex>
           vec3 tr=tracksAt((instanceMatrix*vec4(position,1.)).xz);
           transformed.y*=1.-.97*smoothstep(.08,.7,tr.r+tr.g*.64);
+        `);
+      }
+      if(name==="pasture"){
+        // Plant bins are quantised to thirds of a world unit. Taper the
+        // blades into the soil before their bin leaves the active radius.
+        s.uniforms.grassRange=grassRange;
+        s.vertexShader="uniform float grassRange;\n"+s.vertexShader.replace(
+          "#include <project_vertex>", `
+          float rangeToTuft=distance(cameraPosition,instanceMatrix[3].xyz);
+          float retreat=smoothstep(grassRange-1.19,grassRange-.31,rangeToTuft);
+          transformed.y=mix(transformed.y,-.014,retreat);
+          transformed.xz*=1.-retreat;
+          #include <project_vertex>
         `);
       }
       s.uniforms.windTime = windTime;
@@ -60,6 +74,17 @@ export function vegetation(
         `,
       );
       if (name === "bough" || name === "needles") {
+        // Interpolate the crown tint with the branch geometry. It follows
+        // wind and moving trees without another per-pixel noise texture.
+        s.uniforms.illustrated = v.terrainStyle;
+        s.vertexShader = "varying vec2 crownWash;\n" + s.vertexShader.replace(
+          "#include <project_vertex>", `
+          float canopyY=clamp(position.y*${name==="needles" ? ".72" : ".95"},0.,1.);
+          float crownHue=sin(dot(rootXZ,vec2(2.4,3.65))+.8*sin(rootXZ.y));
+          crownWash=vec2(canopyY,crownHue);
+          #include <project_vertex>
+        `);
+        s.fragmentShader = "uniform float illustrated; varying vec2 crownWash;\n" + s.fragmentShader;
         // Thin twigs otherwise disappear when alpha is averaged in the mip chain.
         s.fragmentShader = s.fragmentShader.replace("#include <alphatest_fragment>", `
           float footprint = max(length(dFdx(vMapUv)),length(dFdy(vMapUv)));
@@ -70,6 +95,15 @@ export function vegetation(
         s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
           // Keep some skylight inside a dense double-sided canopy.
           outgoingLight+=diffuseColor.rgb*vec3(.14,.18,.12);
+          if(illustrated>.5){
+            float heightTint=smoothstep(.23,.97,crownWash.x);
+            float value=dot(outgoingLight,vec3(.23,.68,.09));
+            vec3 evergreen=vec3(.52,1.04,.78);
+            vec3 olive=vec3(1.06,1.14,.47);
+            vec3 leaf=mix(evergreen,olive,${name==="needles" ? ".16" : ".55"}+.24*crownWash.y);
+            vec3 sunTip=mix(vec3(.012,.026,.026),vec3(.057,.068,.014),heightTint);
+            outgoingLight=mix(outgoingLight,leaf*value,.48)+sunTip*(.33+.65*vMapUv.y);
+          }
           float peakLeaf=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
           outgoingLight/=1.+max(0.,peakLeaf-.56)*.78;
           #include <opaque_fragment>
@@ -87,6 +121,7 @@ export function vegetation(
     };
     return m;
   }
+  const pastureMaterial=handheld ? null : canopy("pasture",0);
   const deciduous = canopy("bough", 0.385),
     conifer = canopy("needles", 0.215),
     blade = canopy("sward", 0.48);
@@ -202,6 +237,7 @@ export function vegetation(
     } of buckets) {
       items.length = 0;
       const range = limit * (v.qualityTier === "low" ? .62 : v.qualityTier === "balanced" ? .82 : 1);
+      if(batch.material===pastureMaterial)grassRange.value=range;
       const d = range * range;
       if (p.y < range + 2 || far)
         for (let i = 0; i < sites.length; i++) {
@@ -293,7 +329,7 @@ export function vegetation(
           .add(
             new Vector(
               Math.sin(az) * extent,
-              extent * (pine ? .46*f-.23 : 0.45 + rnd() * 0.56),
+              extent * (pine ? .52*f-.24+.21*Math.sin(az*3.1+j) : 0.45 + rnd() * 0.56),
               Math.cos(az) * extent,
             ),
           );
@@ -307,7 +343,7 @@ export function vegetation(
         if (pine) {
           // A drooping bough has short upward leaders and paired lateral
           // shoots. Their stems meet the branch, including at grazing angles.
-          const pitch=1.54-.57*f+.41*(rnd()-.5);
+          const pitch=1.39-.55*f+.65*(rnd()-.5);
           const count=handheld ? 1 : 3;
           for(let q=0;q<count;q++) {
             const progress=(q+.24)/count;
@@ -387,6 +423,16 @@ export function vegetation(
       spray(crown,new Vector(0,h*(.28+.6*f),0),j*2.399,.22,.12,
         .53-.28*f,.44-.13*f,0x99ac8d);
     }
+    // At map scale the vertical fans are nearly edge-on. Stagger short,
+    // outward-reaching sprays in the gaps around a deciduous crown.
+    if(!bush && !pine && !handheld) {
+      for(let j=0;j<9;j++){
+        const az=2.399*j+.94, level=.55+.065*(j%5);
+        const root=new Vector(.085*Math.sin(az),level,.085*Math.cos(az));
+        spray(crown,root,az,1.24-.12*(j%3),.32*Math.sin(j*4.3),
+          .47+.08*Math.cos(j),.36+.06*Math.sin(az),j%3 ? 0xc5d79d : 0xe2ce98);
+      }
+    }
     const layers=bush ? 3 : pine ? 9 : 7;
     for(let j=0;j<layers;j++){
       const f=j/(layers-1);
@@ -399,7 +445,7 @@ export function vegetation(
         const base=new Vector(spread*Math.sin(a),level+.029*side*Math.cos(j),spread*Math.cos(a));
         const width=bush ? .29 : pine ? .64-.44*f : .65-.24*f;
         const length=bush ? .23 : pine ? .51-.29*f : .44-.11*f;
-        const tilt=pine ? 1.10-.57*f : .86-.54*f;
+        const tilt=pine ? 1.01-.55*f+.15*Math.cos(j*4+side) : .86-.54*f;
         const tint=pine ? (side<0 ? 0xabc1a2 : 0xc8d3ad) :
           (j+side)%3===0 ? 0xe2cc99 : 0xcddfae;
         spray(crown,base,a,tilt+.24*side,.56*side*Math.sin(j*3.7+.9),
@@ -417,6 +463,39 @@ export function vegetation(
   stand(oaks);
   stand(pines, true);
   stand(shrubs, false, true);
+  // One small shared mesh per patch. Vary height and the direction of the
+  // tips within it, so the viewer never looks along a flat grass card.
+  function pastureTuft(items, mat) {
+    if (!items.length) return;
+    const clump = new Parts();
+    for (let j=0; j<21; j++) {
+      const a=j*2.39996;
+      const f=noise(j,27,4);
+      const r=.046*Math.sqrt(f);
+      const h=(.061+.047*noise(j,27,5))*(1-.48*f);
+      const lean=(.014+.041*f)*(.65+.55*noise(j,27,6));
+      const halfWidth=.0016+.0014*noise(j,27,7);
+      const bladeGeo=new Plane(1,1,1,2);
+      const {position,normal,uv}=bladeGeo.attributes;
+      for(let k=0;k<position.count;k++){
+        const t=uv.getY(k);
+        const side=2*uv.getX(k)-1;
+        position.setXYZ(k,side*halfWidth*(1.-.97*t*t),
+          t*h-.006,lean*t*t);
+        normal.setXYZ(k,side*.25,.58+.41*t,.76-.64*t);
+      }
+      const hue=j%6 ? 0x919b5a : 0xc1ab74;
+      clump.add(bladeGeo,hue,r*Math.sin(a),0,r*Math.cos(a),0,a);
+      const attributes=clump.geos.at(-1).attributes;
+      const color=attributes.color;
+      for(let k=0;k<color.count;k++) {
+        const t=attributes.uv.getY(k);
+        const light=.19+.63*t;
+        color.setXYZ(k,color.getX(k)*light,color.getY(k)*light,color.getZ(k)*light);
+      }
+    }
+    tier(merge(clump.geos,false),mat,items,false,3.6);
+  }
   function meadow(items, rush) {
     const clump = new Parts();
     for (let j = 0; j < (rush ? 4 : 3); j++) {
@@ -476,10 +555,11 @@ export function vegetation(
     }
     tier(merge(clump.geos,false),mat,scatter,false,wet?2.8:1.85);
   }
-  meadow(grass, false);
+  if (handheld) meadow(grass, false);
   meadow(reeds, true);
   if (!handheld) {
     const mat=canopy("herbs",0);
+    pastureTuft(grass,pastureMaterial);
     herbs(grass,false,mat);
     herbs(reeds,true,mat);
   }
