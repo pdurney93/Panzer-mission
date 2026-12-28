@@ -177,3 +177,19 @@ screen held silently for three seconds. The next 12 seconds use the actual
 review frames and the corresponding interval of the game's effects bus.
 The first campaign uses Natural, the second Acrylic. The chapter list and
 source times are in `SHOTS`. The output has AAC stereo and H.264 at 720p24.
+
+### Offline screening folder
+
+`python tools/cinematic/review_pack.py films Iron-Front-Films.zip` assembles
+the Havel gameplay film, portable Elbe, both campaigns, field record, contact
+sheet, matching cameras and credits. The script requires the finished files
+`Iron-Front-Gameplay.mp4`, `Elbe-Crossing-Acrylic-Portable.mp4`,
+`Iron-Front-Campaigns.mp4`, `Campaigns.jpg` and `Havel-Turn-3.html` in
+`films/`. It verifies the MP4s, tests the viewer through the bundled local
+server with all other requests blocked, exercises the four comparison
+sliders and checks the downloaded bytes before writing the archive.
+
+Extract the folder and open `index.html` where local pages are supported.
+If your browser restricts local page navigation, use `python3 start-local.py`
+or the Windows batch launcher. All three movies can also be played directly
+without the gallery or a server.

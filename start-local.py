@@ -25,6 +25,9 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
     }
 
     def do_POST(self):
+        if not (ROOT / "film_lab").is_dir():
+            self.send_error(405, "Read-only playback folder")
+            return
         from film_lab.http_api import handle
         handle(self)
 
@@ -83,6 +86,9 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
     def copyfile(self, source, outputfile):
         try:
             super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            # Media seeking and clip changes can cancel a range request.
+            pass
         finally:
             try:
                 source.close()

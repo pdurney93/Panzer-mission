@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Iron Front Command · Field films</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f0cd88;--muted:#b6beb4;--line:#41493e}
+body{margin:0;background:#121612;color:#f3f0df;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1450px;padding:0 4vw 48px;margin:auto}
+header,.bar,nav,.actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+.brand{display:flex;gap:14px;align-items:center;font-weight:850;text-transform:uppercase;letter-spacing:.1em}
+.insignia{width:22px;height:25px;transform:skew(-16deg);background:repeating-linear-gradient(90deg,var(--gold) 0 5px,transparent 5px 8px)}
+a,button,input{font:inherit;cursor:pointer;accent-color:var(--gold)}
+a{color:var(--gold);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+nav{font-size:14px}
+h1,h2{font:500 clamp(31px,4.4vw,68px)/1.1 Georgia,serif;letter-spacing:-.025em;margin:6px 0 20px}
+h2{font-size:clamp(30px,3.2vw,52px)}
+small,.kicker{font:600 12px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+.kicker{margin:30px 0 0}
+.screen{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(257px,1fr);gap:32px}
+video,.pair,img{width:100%;display:block}
+video{aspect-ratio:16/9;background:black}
+button{border:none;border-top:1px solid var(--line);display:flex;width:100%;background:transparent;color:inherit;text-align:left;gap:15px;padding:19px 10px 19px 14px;align-items:center;line-height:1.3}
+button img{width:29%;aspect-ratio:16/9;object-fit:cover}
+button b{display:block;font-size:16px}
+button small{display:block;font-size:11px;letter-spacing:.03em;margin-top:5px}
+button[aria-pressed=true]{background:#2a3127;box-shadow:inset 3px 0 var(--gold)}
+button:hover{background:#343d32}
+aside p,p,footer{color:var(--muted);font-size:15px}
+.actions{justify-content:space-between;margin:14px 0 0}
+.save{font-weight:650;background:var(--gold);color:#191b14;padding:10px 18px;text-decoration:none}
+.save:hover{color:#181d16;background:#ffe9b6}
+#caption{max-width:72ch}
+section+section,footer{border-top:1px solid var(--line);margin-top:36px}
+.pair{position:relative;overflow:hidden}
+.pair img:last-of-type{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split,50%))}
+.pair:after{content:"";position:absolute;width:2px;top:0;bottom:0;left:var(--split,50%);background:#ffe2a5}
+.bar{padding:12px 0}.bar input{flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+figure{margin:0}figcaption{margin:12px 0 0;color:var(--muted);font-size:14px}
+footer{padding-top:20px}
+:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:880px){.screen,.grid{grid-template-columns:1fr;gap:14px}button{padding:12px}button img{max-width:106px}header{gap:12px}.brand{font-size:14px}nav{gap:12px}.kicker{margin-top:20px}}
+</style>
+</head>
+<body><main>
+<header><div class="brand"><span class="insignia"></span>Iron Front Command</div>
+<nav><a href="Havel-Turn-3.html">Tactical map →</a><a href="#compare">Compare renders</a><a href="CREDITS.md">Credits</a></nav></header>
+<section>
+<div class="kicker">Field films &nbsp; / &nbsp; Recorded WEGO turns</div>
+<h1 id="title">Havel Gate</h1>
+<div class="screen"><div>
+<video controls playsinline preload="metadata" poster="Havel.jpg" src="Iron-Front-Gameplay.mp4" aria-label="Selected turn recording"></video>
+<div class="actions"><small id="format">01:03 · 720p · 30 fps</small><a id="download" class="save" href="Iron-Front-Gameplay.mp4" download>Save MP4 ↓</a></div>
+<p id="caption">Three seconds of plotted orders, then the complete third turn of Western Shield’s opening mission at normal speed. Follow the same action on the tactical map.</p>
+</div><aside>
+<button aria-pressed="true" data-src="Iron-Front-Gameplay.mp4"><img src="Havel.jpg" alt=""><span><b>Havel Gate</b><small>01:03 · 720p · 30 fps</small></span></button>
+<button aria-pressed="false" data-src="Elbe-Crossing-Acrylic-Portable.mp4" data-caption="A complete 60-second review of Elbe Crossing, turn two. The desktop Acrylic finish runs over the live 3D scene. Crew spotting is enabled."><img src="Elbe.jpg" alt=""><span><b>Elbe Crossing</b><small>01:00 · 720p · 30 fps</small></span></button>
+<button aria-pressed="false" data-src="Iron-Front-Campaigns.mp4" data-caption="Six 15-second chapters, one per campaign mission. Each begins with the plotted orders followed by twelve seconds of the recorded review. Western Shield uses Natural and Iron Ring uses Acrylic."><img src="Campaign.jpg" alt=""><span><b>Both campaigns</b><small>01:30 · 720p · 24 fps</small></span></button>
+<p>Recorded locally from the game. The campaign runs use automated player orders. The game resolved every outcome. Different builds and settings can produce different turns.</p>
+<a href="Campaigns.jpg">View the six missions →</a>
+</aside></div></section>
+<section id="compare"><div class="kicker">Matched cameras &nbsp; / &nbsp; Havel Gate</div>
+<h2>Before and after</h2>
+<p>Move the divider to inspect changes in the same frame. Each pair uses the same camera, resolution and quality setting.</p>
+<div class="grid">
+<figure><div class="pair"><img src="Scout-before.jpg" alt="Scout vehicle before fittings"><img src="Scout-after.jpg" alt="Scout vehicle with fittings"></div>
+<label class="bar">Before<input aria-label="Compare scout fittings" type="range" value="50">After</label>
+<figcaption>Scout fittings · Desktop High, Natural · 1280 × 720</figcaption></figure>
+<figure><div class="pair"><img src="Sherman-before.png" alt="Sherman before material correction"><img src="Sherman-after.png" alt="Sherman with revised material"></div>
+<label class="bar">Before<input aria-label="Compare Sherman materials" type="range" value="50">After</label>
+<figcaption>Sherman paint · Godot Forward+, frame 259 · 960 × 540</figcaption></figure>
+<figure><div class="pair"><img src="House-0-0-before.jpg" alt="Cottage before changes"><img src="House-0-0-after.jpg" alt="Cottage with fittings and interior"></div>
+<label class="bar">Before<input aria-label="Compare cottage" type="range" value="50">After</label>
+<figcaption>Cottage details · Desktop High · 1280 × 720</figcaption></figure>
+<figure><div class="pair"><img src="House-1-1-before.jpg" alt="Brick house before changes"><img src="House-1-1-after.jpg" alt="Brick house with visible rooms"></div>
+<label class="bar">Before<input aria-label="Compare brick house" type="range" value="50">After</label>
+<figcaption>Brickwork and rooms · Desktop High · 1280 × 720</figcaption></figure></div>
+</section>
+<footer>Adapted vehicle models by Joanthan To (Toshueyi), CC BY 4.0. See <a href="CREDITS.md">credits and licences</a>. These films were rendered offline. Playback speed gives no indication of live game performance.</footer>
+</main>
+<script>
+const find=s=>document.querySelector(s), video=find("video"), buttons=[...document.querySelectorAll("aside button")];
+buttons[0].dataset.caption=find("#caption").textContent;
+for(const b of buttons)b.onclick=()=>{
+  if(b.getAttribute("aria-pressed")==="true")return;
+  video.pause();
+  buttons.forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  find("#title").textContent=b.querySelector("b").textContent;
+  find("#format").textContent=b.querySelector("small").textContent;
+  find("#caption").textContent=b.dataset.caption;
+  find("#download").href=video.src=b.dataset.src;
+  video.poster=b.querySelector("img").src;
+  video.load();
+};
+for(const slider of document.querySelectorAll("input")){
+  slider.oninput=()=>slider.closest("figure").querySelector(".pair").style.setProperty("--split",slider.value+"%");
+  slider.oninput();
+}
+</script></body></html>
