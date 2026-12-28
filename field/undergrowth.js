@@ -146,17 +146,18 @@ export function undergrowth(
   v.updateGrass = () => {
     const p = v.camera.position;
     mesh.visible =
-      v.qualityTier === "high" && p.y < 2.8 && v.controls.getDistance() < 6;
+      (v.qualityTier === "high" || (!handheld && (v.inspecting || v.cinema?.directed))) && p.y < 2.8 && v.controls.getDistance() < 6;
     if (!mesh.visible) return;
+    const radius = v.qualityTier === "high" ? 2 : 1;
     const u = Math.floor(p.x),
       w = Math.floor(p.z),
-      center = u + "/" + w;
+      center = u + "/" + w + "/" + radius;
     if (previous === center) return;
     previous = center;
     const next = new Map();
     let count = 0;
-    for (let i = u - 2; i <= u + 2; i++)
-      for (let j = w - 2; j <= w + 2; j++) {
+    for (let i = u - radius; i <= u + radius; i++)
+      for (let j = w - radius; j <= w + radius; j++) {
         const key = i + "/" + j;
         const chunk = cache.get(key) ?? build(i, j);
         next.set(key, chunk);

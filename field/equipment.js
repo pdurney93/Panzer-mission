@@ -15,12 +15,30 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       for (let i = 0; i < u.count; i++) u.setX(i, kind * 16);
     }
   }
+  function shadedRings(p, g, col, n, folds, x=0, y=0, z=0) {
+    g.computeVertexNormals();
+    const normal=g.attributes.normal;
+    for(let i=0;i<normal.count;i+=n+1) {
+      const seam=new Vector().fromBufferAttribute(normal,i)
+        .add(new Vector().fromBufferAttribute(normal,i+n)).normalize();
+      normal.setXYZ(i,seam.x,seam.y,seam.z);
+      normal.setXYZ(i+n,seam.x,seam.y,seam.z);
+    }
+    p.add(g,col,x,y,z);
+    const {color}=p.geos.at(-1).attributes;
+    const index=g.index.array;
+    for(let j=0;j<color.count;j++){
+      const shade=folds[index[j]];
+      color.setXYZ(j,color.getX(j)*shade,color.getY(j)*shade,color.getZ(j)*shade);
+    }
+  }
   function along(p, col, start, end, r0, r1 = r0, n = 7, fold = false) {
     const a = new Vector(...start),
       b = new Vector(...end),
       d = b.clone().sub(a),
       h = d.length();
     const g = new Cylinder(r1, r0, h, n, fold ? 10 : 1, true);
+    const folds=[];
     if (fold) {
       const xyz = g.attributes.position;
       for (let i = 0; i < xyz.count; i++) {
@@ -33,9 +51,10 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
         );
         const f =
           1 +
-          0.055 * bunch +
+          0.095 * bunch +
           0.062 * Math.sin(wave * 4 - u * 5) +
           0.11 * Math.sin(u * pi);
+        folds.push(.81+.19*bunch);
         xyz.setXYZ(
           i,
           x * f,
@@ -43,12 +62,12 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
           z * f,
         );
       }
-      g.computeVertexNormals();
     }
     g.rotateX(Math.acos(d.y / h));
     g.rotateY(Math.atan2(d.x, d.z));
     a.lerp(b, 0.5);
-    p.add(g, col, a.x, a.y, a.z);
+    if(fold) shadedRings(p,g,col,n,folds,a.x,a.y,a.z);
+    else p.add(g, col, a.x, a.y, a.z);
   }
   function line(p, color, r, points) {
     for (let i = 1; i < points.length; i++)
@@ -78,59 +97,68 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     p.add(g, col, x, y, z);
   }
   function parcel(p, col, x, y, z, w, h, d, r, rot = 0) {
-    const g = new Box(w, h, d, 4, 4, 4),
-      pos = g.attributes.position;
-    for (let j = 0; j < pos.count; j++) {
-      const a = new Vector().fromBufferAttribute(pos, j);
-      const b = a
-        .clone()
-        .clamp(
-          new Vector(r - w / 2, r - h / 2, r - d / 2),
-          new Vector(w / 2 - r, h / 2 - r, d / 2 - r),
-        );
-      const v = a.sub(b).normalize().multiplyScalar(r).add(b);
-      pos.setXYZ(j, v.x, v.y, v.z);
+    // Move intermediate rows to the seam instead of rounding only the
+    // corners of the original box. Analytic normals meet across face splits.
+    const g = new Box(w,h,d,4,4,4);
+    const {position,normal}=g.attributes;
+    const half=new Vector(w/2,h/2,d/2);
+    const point=new Vector(), outward=new Vector();
+    for(let j=0;j<position.count;j++){
+      point.fromBufferAttribute(position,j);
+      for(const axis of ["x","y","z"]){
+        const sign=Math.sign(point[axis]);
+        outward[axis]=Math.abs(point[axis])>half[axis]*.8 ? sign : 0;
+        point[axis]=sign*(half[axis]-r);
+      }
+      outward.normalize();
+      point.addScaledVector(outward,r);
+      position.setXYZ(j,point.x,point.y,point.z);
+      normal.setXYZ(j,outward.x,outward.y,outward.z);
     }
-    g.computeVertexNormals();
-    p.add(g, col, x, y, z, rot);
+    p.add(g,col,x,y,z,rot);
   }
   function face(p, c, x, y, z, axis, crew, variant) {
     const skin = [0xb98765, 0xc79270, 0xab7959, 0xc1906e][variant];
     let begin = p.geos.length;
-    form(
-      p,
-      skin,
-      x,
-      y,
-      z,
-      [
-        [-0.05, 0.003, 0.002, 0.023],
-        [-0.047, 0.014, 0.018, 0.018],
-        [-0.038, 0.025, 0.028, 0.012],
-        [-0.025, 0.03, 0.036, 0.006],
-        [-0.011, 0.034, 0.042, 0.003],
-        [0.001, 0.034, 0.04, 0.002],
-        [0.014, 0.035, 0.043],
-        [0.033, 0.032, 0.036],
-        [0.044, 0.006, 0.01],
-      ],
-      16,
-    );
-    p.cyl(0x956246, 0.024, 0.027, 0.058, x, y - 0.052, z - 0.021, 0.33);
-    form(
-      p,
-      skin,
-      x,
-      y,
-      z + 0.04,
-      [
-        [-0.019, 0.002, 0.002, 0.003],
-        [-0.016, 0.008, 0.005, 0.006],
-        [-0.012, 0.006, 0.007, 0.008],
-        [0.008, 0.004, 0.004, 0.001],
-      ],
-      8,
-    );
+    // A single skin surface joins the jaw, cheeks, bridge and brow. Pack
+    // more samples around the eyes and lips than at the back of the skull.
+    const jaw=[1,.91,1.08,.96][variant];
+    const nose=[1,1.12,.91,1.04][variant];
+    const profile=[
+      [-.050,.002,.003,.024],[-.047,.013*jaw,.016,.022],
+      [-.043,.019*jaw,.022,.019],[-.037,.024*jaw,.027,.014],
+      [-.033,.027*jaw,.031,.009],[-.029,.028*jaw,.034,.008],
+      [-.026,.029*jaw,.035,.007],[-.022,.030,.035,.006],
+      [-.018,.031,.036,.005],[-.016,.032,.037,.004],
+      [-.013,.033,.038,.004],[-.009,.034,.039,.004],
+      [-.005,.035,.039,.003],[0,.035,.039,.002],
+      [.004,.035,.040,.002],[.008,.035,.042,.002],
+      [.014,.035,.043,0],[.031,.032,.038,0],[.044,.007,.008,0],
+    ];
+    const segments=32;
+    const skull=new Cylinder(1,1,1,segments,profile.length-1,true);
+    const pos=skull.attributes.position,shades=[];
+    const falloff=t=>Math.exp(-t*t);
+    for(let i=0;i<pos.count;i++){
+      const [h,w,d,offset]=profile[profile.length-1-Math.floor(i/(segments+1))];
+      const u=2*(i%(segments+1))/segments-1;
+      const angle=pi*u*(.36+.64*u*u);
+      const px=w*Math.sin(angle),side=Math.abs(px),front=Math.max(0,Math.cos(angle));
+      const socket=falloff((side-.014)/.008)*falloff(h/.0045);
+      const cheek=falloff((side-.018)/.010)*falloff((h+.011)/.007);
+      const brow=falloff((side-.013)/.012)*falloff((h-.005)/.003);
+      const bridge=falloff(px/.0047)*falloff((h+.007)/.012);
+      const tip=falloff(px/.0068)*falloff((h+.014)/.004);
+      const wing=falloff((side-.005)/.003)*falloff((h+.016)/.003);
+      const relief=.004*cheek-.003*socket+.002*brow+
+        nose*(.007*bridge+.006*tip+.004*wing);
+      pos.setXYZ(i,px,h,offset+d*Math.cos(angle)+front*relief);
+      const beard=Math.min(1,Math.max(0,(-h-.019)*62))*[.22,.11,.32,.16][variant];
+      const brim=Math.max(0,Math.min(1,(h+.013)/.025));
+      shades.push(1-beard-.31*brim-front*(.27*socket+.17*wing-.08*cheek));
+    }
+    shadedRings(p,skull,skin,segments,shades,x,y,z);
+    p.cyl(0x956246,.024,.027,.058,x,y-.052,z-.021,.33);
     for (const s of sides) {
       p.sphere(
         skin,
@@ -152,43 +180,19 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
         1.5,
         0.75,
       );
-      p.sphere(0x85533b, 0.0085, x + s * 0.015, y, z + 0.038, 1.11, 0.49, 0.47);
-      p.box(
-        0xb68662,
-        0.013,
-        0.0026,
-        0.003,
-        x + s * 0.015,
-        y + 0.0003,
-        z + 0.041,
-        0,
-        s * 0.28,
-      );
-      p.sphere(
-        0x3c2e23,
-        0.0023,
-        x + s * 0.015,
-        y + 0.0006,
-        z + 0.043,
-        1,
-        0.86,
-        0.74,
-      );
-      p.box(
-        0x5c3a27,
-        0.016,
-        0.0023,
-        0.005,
-        x + s * 0.016,
-        y + 0.005,
-        z + 0.04,
-        0,
-        s * 0.37,
-        s * 0.045,
-      );
-      p.sphere(0x392e22, 0.002, x + s * 0.004, y - 0.017, z + 0.049);
+      // Recess the eye under the lid, following the curve of the cheek.
+      const lid=[[.007,.0001,.039],[.013,.0018,.038],[.020,.0002,.034]];
+      line(p,0x603f31,.00085,lid.map(([dx,dy,dz])=>[x+s*dx,y+dy,z+dz]));
+      const eye=x+s*.014;
+      p.sphere(0x97775d,.0058,eye,y,z+.0357,1,.31,.45);
+      p.sphere(0x382c22,.0019,eye,y,z+.038,1,.88,.5);
+      along(p,0x593827,[x+s*.006,y+.004,z+.042],
+        [x+s*.023,y+.005,z+.035],.0019,.001,6);
+      p.sphere(0x56372a,.0016,x+s*.004,y-.017,z+.047,.96,.51,.72);
     }
-    p.box(0x744433, 0.017, 0.0021, 0.003, x, y - 0.027, z + 0.042);
+    line(p,0x693f31,.0009,[[-.009,-.028,.040],[0,-.027,.043],[.009,-.028,.040]]
+      .map(([dx,dy,dz])=>[x+dx,y+dy,z+dz]));
+    p.sphere(0xae7056,.005,x,y-.029,z+.041,1.3,.38,.58);
     p.sphere(0x3a2b20, 0.036, x, y - 0.005, z - 0.013, 1, 1.09, 0.89);
     tag(p, begin, SKIN);
     begin = p.geos.length;
@@ -204,7 +208,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       z - 0.005,
       [
         [-0.001, 0.051, 0.062],
-        [0.003, 0.054, 0.064],
+        [0.003, 0.052, 0.063],
         [0.009, 0.049, 0.058],
         [0.033, 0.046, 0.052],
         [0.049, 0.036, 0.041],
@@ -229,8 +233,8 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     for (const s of sides) {
       p.box(0x94805e, 0.006, 0.006, 0.008, x + s * 0.049, y + 0.015, z + 0.002);
       line(p, 0x59462c, 0.0033, [
-        [x + s * 0.046, y + 0.002, z + 0.002],
-        [x + s * 0.032, y - 0.031, z + 0.014],
+        [x + s * 0.046, y + 0.015, z + 0.002],
+        [x + s * 0.029, y - 0.031, z + 0.014],
         [x + s * 0.021, y - 0.049, z + 0.022],
         [x, y - 0.051, z + 0.021],
       ]);
@@ -289,17 +293,50 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
             (0.007 + 0.011 * f) * Math.max(0.24, 1 - (xyz.getY(i) - y) * 11),
         );
       }
-      g.computeVertexNormals();
+      const normals=g.attributes.normal;
+      for(let i=0;i<normals.count;i++){
+        const ny=normals.getY(i);
+        const lift=Math.max(.24,1-(xyz.getY(i)-y)*11);
+        normals.setZ(i,normals.getZ(i)-ny*.172*lift);
+      }
+      g.normalizeNormals();
     }
     tag(p, begin, PAINT);
   }
   function arm(p, cloth, shoulder, elbow, hand, side) {
     const sleeve = p.geos.length;
-    p.sphere(cloth, 0.034, ...shoulder, 0.97, 1.05, 1.08);
-    along(p, cloth, shoulder, elbow, 0.034, 0.026, 10, true);
-    p.sphere(cloth, 0.027, ...elbow, 1.06, 1.03, 1.09);
     const wrist = hand.map((v, i) => v * 0.82 + elbow[i] * 0.18);
-    along(p, cloth, elbow, wrist, 0.027, 0.02, 10, true);
+    const a=new Vector(...shoulder), b=new Vector(...elbow), c=new Vector(...wrist);
+    const upper=b.clone().sub(a).normalize(), lower=c.clone().sub(b).normalize();
+    const across=upper.clone().cross(lower).normalize();
+    const rings=[
+      [a.clone().addScaledVector(upper,-.026),.006,0],
+      [a.clone().addScaledVector(upper,-.016),.024,0],
+      [a,.032,0], [a.clone().lerp(b,.29),.033,0],
+      [a.clone().lerp(b,.51),.029,0], [a.clone().lerp(b,.65),.032,.08],
+      [a.clone().lerp(b,.8),.027,.25], [b,.029,.5],
+      [b.clone().lerp(c,.19),.025,.76], [b.clone().lerp(c,.32),.029,.94],
+      [b.clone().lerp(c,.48),.026,1], [b.clone().lerp(c,.63),.023,1],
+      [b.clone().lerp(c,.78),.026,1], [c,.019,1],
+    ];
+    const n=12, g=new Cylinder(1,1,1,n,rings.length-1,true), shade=[];
+    for(let j=0;j<rings.length;j++){
+      const [center,r,f]=rings[j];
+      const tangent=upper.clone().lerp(lower,f).normalize();
+      const out=across.clone().cross(tangent);
+      for(let k=0;k<=n;k++){
+        const angle=k*2*pi/n;
+        const crease=Math.sin(j*2.9+1.42*Math.sin(angle*2+side)+.5*Math.cos(3*angle));
+        const radius=r*(1+.094*crease);
+        const point=center.clone().addScaledVector(across,radius*Math.sin(angle))
+          .addScaledVector(out,radius*Math.cos(angle))
+          .addScaledVector(tangent,.003*Math.sin(angle*3+j*.55));
+        const idx=(rings.length-1-j)*(n+1)+k;
+        g.attributes.position.setXYZ(idx,point.x,point.y,point.z);
+        shade[idx]=.82+.18*crease;
+      }
+    }
+    shadedRings(p,g,cloth,n,shade);
     along(p, 0x64583f, wrist, hand, 0.021, 0.016, 9);
     tag(p, sleeve, CANVAS);
     const start = p.geos.length;
@@ -395,16 +432,21 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     crew(p, c, 0, 0.115, 0, axis);
   }
   function leg(p, c, side, i, lower, shoe) {
-    const stride = side * (i % 2 ? 0.053 : -0.058);
-    const knee = [0.014 * side, -0.139, stride * 0.5 + 0.036],
-      ankle = [0.021 * side, -0.261, stride];
-    along(p, 0x5d573c, [0, 0.004, 0], knee, 0.037, 0.031, 10, true);
-    p.sphere(0x5b583e, 0.032, ...knee, 1, 1.07, 1.1);
-    tag(p, 0, CANVAS);
-    p = lower;
-    along(p, 0x5d573c, knee, ankle, 0.032, 0.023, 9, true);
-    const top = knee.map((x, i) => x * 0.48 + ankle[i] * 0.52);
-    along(p, 0x736247, top, ankle, 0.031, 0.025, 10);
+    const stride = side * [-.045,.056,-.061,.039,-.036][i%5];
+    const knee = [.009*side,-.139,stride*.5+.026+.008*(i%3)],
+      ankle = [.014*side,-.261,stride];
+    const wool=[0x585138,0x534d3c,0x635841][i%3];
+    along(p,wool,[0,.005,0],knee,.036,.029,12,true);
+    form(p,wool,knee[0],knee[1],knee[2],[
+      [-.022,.022,.021,-.006],[-.01,.03,.028], [.004,.031,.032],
+      [.013,.031,.029,-.002],[.024,.023,.024,-.005]],12,.84);
+    tag(p,0,CANVAS);
+    p=lower;
+    const top=knee.map((x,i)=>x*.47+ankle[i]*.53);
+    const cuff=top.map((v,i)=>v*.8+ankle[i]*.2);
+    along(p,wool,knee,cuff,.029,.023,12,true);
+    along(p,0x63573e,top,ankle,.03,.022,12);
+    p.sphere(wool,.029,...top,1,.7,1);
     for (let j = 0; j < 2; j++) {
       const a = top.map(
         (x, i) => x * (0.86 - 0.48 * j) + ankle[i] * (0.14 + 0.48 * j),
@@ -428,19 +470,13 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     }
     tag(p, 0, CANVAS);
     p = shoe;
-    parcel(
-      p,
-      0x433329,
-      ankle[0],
-      -0.276,
-      stride + 0.016,
-      0.054,
-      0.039,
-      0.096,
-      0.014,
-    );
-    p.box(0x27231d, 0.054, 0.011, 0.096, ankle[0], -0.294, stride + 0.016);
-    p.box(0x352d23, 0.051, 0.009, 0.037, ankle[0], -0.297, stride - 0.014);
+    form(p,0x33271f,ankle[0],-.3,stride,[
+      [.006,.021,.043,.015],[.012,.022,.047,.015],
+      [.021,.022,.045,.014],[.028,.02,.038,.009],
+      [.036,.019,.028,.005],[.047,.021,.024,0]],14);
+    form(p,0x201d19,ankle[0],-.3,stride,[
+      [0,0,0,.016],[0,.022,.048,.016],[.009,.023,.049,.016],
+      [.012,.021,.045,.016]],16);
     for (let j = 0; j < 4; j++)
       p.box(
         0x72583c,
@@ -455,6 +491,8 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     return { knee, ankle };
   }
   function infantry(p, c, axis, i, head, right, left, role) {
+    // A continuous seat under the jacket covers the hip pivots during a stride.
+    p.sphere(0x585138,.071,0,.002,0,1.06,.41,.69);
     const fabric = axis
         ? [0x646d62, 0x595f51, 0x626657, 0x697062]
         : [0x887655, 0x786849, 0x827455, 0x706047],
@@ -467,13 +505,13 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       0,
       0,
       [
-        [-0.024, 0.089, 0.071],
-        [-0.012, 0.089, 0.068],
-        [0.022, 0.08, 0.063],
+        [-.019,.078,.059],[-.013,.081,.061],[.007,.079,.059],
+        [.019,.072,.054],[.029,.077,.06],[.035,.071,.055],
         [0.044, 0.075, 0.063, 0.003],
         [0.061, 0.073, 0.055, 0.004],
         [0.077, 0.081, 0.063, 0.009],
-        [0.095, 0.075, 0.062, 0.01],
+        [.084,.079,.061,.01],[.092,.071,.055,.012],
+        [.1,.079,.061,.011],[.111,.075,.058,.013],
         [0.128, 0.083, 0.062, 0.015],
         [0.156, 0.09, 0.064, 0.022],
         [0.184, 0.088, 0.063, 0.03],
@@ -543,13 +581,21 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       0.009,
       0.18,
     );
-    p.cyl(0x756749, 0.033, 0.03, 0.16, 0, 0.203, -0.075, 0, 0, pi / 2, 12);
+    const roll=i%2 && role!=="radio";
+    if(roll) {
+      along(p,0x736548,[-.084,.198,-.075],[.084,.207,-.075],.026,.024,14,true);
+      for(const s of sides) {
+        for(let j=0;j<3;j++)
+          p.cyl(j===1?0x473b2a:0x766547,.025-j*.007,.025-j*.007,.003,
+            s*(.083+j*.001),.202+s*.0045,-.075,0,0,pi/2,14);
+      }
+    }
     for (const s of sides) {
       p.box(web, 0.015, 0.125, 0.011, s * 0.042, 0.13, -0.125, 0.12);
-      p.cyl(
+      if(roll) p.cyl(
         0x433728,
-        0.034,
-        0.034,
+        0.029,
+        0.029,
         0.013,
         s * 0.042,
         0.203,
@@ -599,7 +645,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       right,
       cloth,
       [0.078, 0.179, 0.032],
-      [0.123, 0.116 + i * 0.006, 0.094],
+      [.105+.004*i, .1+i*.006, .098],
       [0.055, 0.179, 0.143],
       1,
     );
@@ -611,7 +657,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       [0.033, 0.18, 0.255],
       -1,
     );
-    face(head, c, 0.016, 0.251 + 0.003 * i, 0.086, axis, false, i%4);
+    face(head,c,.021,.242+.003*i,.09,axis,false,i%4);
   }
   function rifle(p, c, axis) {
     p.profile(
@@ -978,14 +1024,14 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
           grime: { value: grit },
         });
         const fields =
-          "varying vec3 localP,localN;varying float surfaceKind;\n";
+          "varying vec3 localP,localN;varying float surfaceKind,bindHeight;\n";
         shader.vertexShader =
           fields +
           shader.vertexShader.replace(
             "#include <begin_vertex>",
             `
          #include <begin_vertex>
-         localP=position;localN=normal;surfaceKind=floor(uv.x/16.+.5);
+         localP=position;localN=normal;bindHeight=uv.y;surfaceKind=floor(uv.x/16.+.5);
        `,
           );
         shader.fragmentShader =
@@ -1010,28 +1056,40 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
          float skin=1.-step(.4,abs(surfaceKind-3.));
          float hide=1.-step(.4,abs(surfaceKind-2.));
          float paint=1.-min(1.,fabric+skin+hide);
-         float wet=clamp((.33-P.y)*2.65+2.68*(oxide.r-.5)+1.95*(dust-.5),0.,.95);
+         float mounted=1.-step(-8.,bindHeight);
+         float altitude=mix(P.y*4.,-10.-bindHeight,mounted);
+         float wet=clamp((1.32-altitude)*.6625+2.68*(oxide.r-.5)+1.95*(dust-.5),0.,.95);
+         // Dried splash on the lower hull, narrow runoff on upright plates.
+         vec2 wall=vec2(N.x>N.z?P.z:P.x,altitude*.25);
+         float streak=texture2D(grime,wall*vec2(5.9,.54)).r;
+         float rimDirt=smoothstep(.37,.72,streak+.28*(pepper-.4))*(1.-N.y);
+         float splash=smoothstep(.39,.67,dust*.45+pepper*.39+streak*.24)
+           *(1.-smoothstep(.58,1.44,altitude));
          float scuff=smoothstep(.49,.61,steel.r+pepper*.23-.09+(.5-dust)*.18);
          vec3 base=diffuseColor.rgb;
-         if(surfaceKind==5.){
+         if(abs(surfaceKind-5.)<.4){
            vec2 q=P.zy+P.x*vec2(.52,.16);
-           float band=sin(q.x*28.+1.67*sin(q.y*17.+q.x*7.)+oxide.r*.72);
-           base=mix(base*.78,vec3(.076,.092,.041),smoothstep(.38,.69,band));
-           base=mix(base,vec3(.149,.07,.032),smoothstep(.62,.96,-band));
+           float band=sin(q.x*21.+2.15*sin(q.y*19.+q.x*7.)+oxide.r*1.8
+             +.84*cos(q.x*29.-q.y*14.))*.73+.38*cos(q.y*26.+q.x*9.);
+           base=mix(base*.78,vec3(.076,.092,.041),smoothstep(.1,.39,band));
+           base=mix(base,vec3(.149,.07,.032),smoothstep(.35,.65,-band));
          }
          float l=dot(base,vec3(.32,.54,.14));
          vec3 plate=mix(base,vec3(l),.23)*vec3(.92,.99,.91);
          plate*=clamp(1.+(steel.r-.39)*1.23+(oxide.r-.51)*.72+(dust-.51)*.83,.46,1.56);
          plate=mix(plate,vec3(.17,.114,.063)*(.49+dust),.17*smoothstep(.43,.61,oxide.r)*(.6+localN.y*.33));
          plate=mix(plate,vec3(.058,.037,.02)*(.21+dust*1.6),wet*.77);
-         plate=mix(plate,vec3(.32,.29,.23),scuff*.29);
+         plate=mix(plate,vec3(.32,.29,.23),scuff*.18);
+         plate*=.81+.16*localN.y;
+         plate*=1.-mounted*rimDirt*.38;
+         plate=mix(plate,vec3(.132,.092,.049)*(.35+dust),.72*splash*mounted);
          vec3 textile=base*clamp(.97+1.21*(dust-.5)+1.01*(oxide.r-.51)+.54*(pepper-.39),.53,1.55);
          textile=mix(textile,vec3(.085,.052,.025),.18*wet);
          vec3 flesh=base*vec3(.91,.84,.77)*clamp(.67+.46*dust+.22*oxide.g,.51,1.1);
          flesh*=mix(.66,1.,smoothstep(-.5,.05,localN.y));
-         if(surfaceKind==1.) {
-           float seams=pow(1.-abs(localN.y),3.);
-           textile*=.86+.29*max(localN.y,0.)+.14*seams*pepper;
+         if(fabric>.5) {
+           float seams=pow(max(0.,1.-abs(localN.y)),3.);
+           textile*=.66+.22*localN.y+.13*seams*pepper;
            textile=mix(textile,vec3(.145,.105,.067),wet*.22);
          }
          diffuseColor.rgb=mix(mix(textile,flesh,skin),plate,paint);
@@ -1075,7 +1133,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     finish(uniform);
     return { paint, grit };
   }
-  return { crew, gunner, leg, infantry, rifle, fit, weatherSteel };
+  return { crew, gunner, leg, infantry, rifle, fit, weatherSteel, parcel };
 }
 
 // Late M10 open fighting compartment. The rear counterweights rotate with

@@ -1,6 +1,7 @@
 // Original meshes. Dimensions in metres, +Z forward, pivots in parent space.
 // Bake into the game's model units before merging so wheels and recoil retain
 // uniform scale in every pose.
+import { vehicleFinish } from "./vehicleFinish.js";
 import { metre } from "./scale.js";
 const sides=[-1,1], half=Math.PI/2, tau=2*Math.PI;
 const olive=0x53583d, edge=0x64674c, dark=0x303529, iron=0x393932,
@@ -67,8 +68,8 @@ function jeep({h,t,b,c,field,axle,pivot}){
     for(const x0 of [.704,.723]) h.cyl(dark,.012,.012,.86,s*x0,1.054,-1.051,half);
     h.box(iron,.033,.154,.079,s*.706,1.008,-.669);
     for(let k=0;k<4;k++) h.box(0xb1ad8d,.008,.035,.025,s*.518,.944,.709+.048*k);
-    h.box(canvas,.478,.121,.476,s*.339,.68,-.257);
-    h.box(canvas,.478,.53,.093,s*.339,.908,-.476,-.136);
+    field.parcel(h,canvas,s*.339,.68,-.257,.478,.121,.476,.054);
+    field.parcel(h,canvas,s*.339,.908,-.476,.478,.53,.093,.042,-.136);
     h.box(edge,.05,.512,.41,s*.663,.812,.334);
     h.cyl(olive,.111,.111,.384,s*.338,.732,-.071,half);
     h.cyl(canvas,.081,.081,.269,s*.338,.671,.069);
@@ -179,7 +180,7 @@ function runningGear(ctx,cromwell){
 }
 
 function cromwell(ctx){
-  const {h,t,b,c,plates,pivot}=ctx;
+  const {h,t,b,c,plates,pivot,field}=ctx;
   runningGear(ctx,true);
   h.profile(dark,[[-3,.522],[-2.482,.41],[2.57,.41],[3.175,.741],
     [3.055,.997],[-2.961,1.12]],1.984);
@@ -190,9 +191,19 @@ function cromwell(ctx){
     h.profile(edge,[[-3.175,1.024],[-2.787,1.203],[2.732,1.203],[3.105,1.02],
       [3.09,.972],[2.716,1.142],[-2.786,1.142],[-3.175,.978]],.53,x);
     for(const z of [-2.216,-1.069,.077,1.229]){
-      h.box(olive,.344,.288,1.121,x,1.342,z);
+      field.parcel(h,olive,x,1.342,z,.344,.288,1.121,.024);
+      h.box(dark,.014,.024,1.096,s*1.363,1.46,z);
+      for (const d of [-.39,.39])
+        h.cyl(iron,.017,.017,.136,s*1.358,1.48,z+d,half);
       h.box(edge,.354,.035,1.128,x,1.49,z);
       for(const d of [-.37,.37]) h.box(iron,.04,.127,.056,s*1.369,1.411,z+d);
+    }
+    // The external tow rope drops between the stowage bin brackets.
+    for(let j=0;j<12;j++){
+      const y=k=>1.365-.086*Math.sin(k*Math.PI/12);
+      h.cyl(iron,.02,.02,.34,s*1.393,(y(j)+y(j+1))/2,-2.32+.33*j,
+        half-Math.atan((y(j+1)-y(j))/.33));
+      if(j%5===0) h.box(dark,.055,.093,.039,s*1.391,y(j),-2.32+.33*j);
     }
     lamp(h,s*.923,1.288,2.391);
     h.box(dark,.255,.096,.221,s*.92,1.181,2.38);
@@ -206,6 +217,20 @@ function cromwell(ctx){
     h.box(s>0?0x2e5369:0x823d34,.225,.16,.011,s*1.182,1.32,1.843);
     h.box(0xd1cab1,.126,.044,.013,s*1.182,1.32,1.854);
     h.box(iron,.153,.151,.274,s*.781,.777,3.038);
+    // Towing eyes, glacis edge seam and a row of fasteners.
+    for(const d of [-.071,.071]){
+      h.cyl(edge,.108,.108,.028,s*.781+d,.812,3.054,0,0,half,16);
+      h.cyl(dark,.059,.059,.033,s*.781+d,.812,3.054,0,0,half,12);
+    }
+    h.box(edge,.94,.024,.043,s*.485,.979,3.042,-.15);
+    for(let j=0;j<6;j++)
+      h.cyl(iron,.021,.019,.029,s*(.088+j*.154),1.046,2.985,half-.73,0,0,6);
+    // Spare links have separate pins and guide teeth.
+    for(let j=0;j<5;j++){
+      const z=2.805-j*.128,y=1.261+j*.017;
+      h.cyl(iron,.018,.018,.321,s*.375,y-.027,z+.05,0,0,half,8);
+      h.profile(dark,[[-.042,0],[.042,0],[.021,.081],[-.014,.081]],.055,s*.375,y,z);
+    }
     for(let j=0;j<10;j++) h.box(dark,.739,.055,.046,s*.487,1.572,-2.877+j*.113,-.29);
     h.box(edge,.892,.077,.142,s*.492,1.591,-1.749);
   }
@@ -218,7 +243,9 @@ function cromwell(ctx){
   // Bolted side plates, external mantlet, top hatches and rear turret bin.
   t.profile(olive,[[-1.109,.077],[.99,.077],[.99,.627],[.854,.734],
     [-.919,.734],[-1.109,.52]],1.855);
-  t.box(dark,1.325,.351,.326,0,.344,-1.208);
+  field.parcel(t,dark,0,.344,-1.208,1.325,.351,.326,.032);
+  field.parcel(t,canvas,0,.663,-1.18,1.19,.219,.326,.095);
+  for(const s of sides) t.box(iron,.062,.23,.335,s*.372,.663,-1.18);
   t.box(edge,1.352,.047,.34,0,.527,-1.208);
   for(const s of sides){
     t.box(olive,.137,.56,1.73,s*.947,.388,-.034);
@@ -237,10 +264,25 @@ function cromwell(ctx){
     t.cyl(iron,.081,.081,.043,s*.518,.371,.998,0,0,half,12);
     t.cyl(dark,.26,.27,.04,s*.474,.748,-.352,0,0,0,18);
     t.cyl(olive,.24,.25,.034,s*.474,.783,-.352,0,0,0,18);
+    // Grab handles stand clear of the hatch covers.
+    for (const z of [-.436,-.272])
+      t.cyl(iron,.014,.014,.055,s*.433,.828,z);
+    t.cyl(iron,.013,.013,.186,s*.433,.854,-.354,half);
+    for(let j=0;j<8;j++){
+      const a=tau*j/8;
+      t.cyl(edge,.021,.021,.022,s*.474+.21*Math.sin(a),.807,-.352+.21*Math.cos(a),0,0,0,6);
+    }
+    for(const y of [.156,.581]) for(const x of [.503,.679,.854])
+      t.cyl(edge,.031,.036,.037,s*x,y,1.002,half,0,0,6);
     t.box(edge,.211,.083,.138,s*.583,.756,.476);
     t.box(black,.17,.034,.02,s*.583,.761,.551);
   }
   t.box(dark,.866,.492,.202,0,.361,.998);
+  t.cyl(olive,.266,.266,.792,0,.361,1.011,0,0,half,24);
+  for(let j=0;j<8;j++){
+    const a=tau*j/8;
+    t.cyl(iron,.021,.023,.057,.177*Math.cos(a),.364+.177*Math.sin(a),1.253,half,0,0,6);
+  }
   t.cyl(olive,.177,.228,.312,0,.364,1.201,half,0,0,20);
   t.cyl(iron,.023,.024,.646,.655,.366,1.283,half);
   t.cyl(iron,.007,.012,1.443,-.74,1.41,-.735);
@@ -275,7 +317,15 @@ function sexton(ctx){
     h.cyl(dark,.047,.047,3.007,s*1.27,2.146,.523,half);
     for(const z of [-.774,.185,1.118,1.821])
       h.box(edge,.084,.151,.087,s*1.241,2.151,z);
-    h.box(canvas,.116,.162,1.086,s*1.278,1.854,-.371);
+    field.parcel(h,canvas,s*1.278,1.854,-.371,.116,.162,1.086,.054);
+    for(const z of [.59,1.137]){
+      field.parcel(h,canvas,s*1.28,1.89,z,.145,.308,.502,.062);
+      field.parcel(h,0x8a805a,s*1.33,1.97,z,.048,.124,.479,.022);
+      for (const d of [-.14,.14])
+        h.box(dark,.02,.212,.034,s*1.345,1.91,z+d);
+    }
+    h.cyl(iron,.019,.019,1.32,s*1.254,2.276,.251,half);
+    for(const z of [-.39,.897]) h.box(dark,.065,.07,.053,s*1.25,2.276,z);
     for(const z of [-.754,-.053])h.box(dark,.128,.184,.053,s*1.279,1.854,z);
     bolts(h,s*1.237,1.569,-.965,12,.234);
     lamp(h,s*.76,1.241,2.41);
@@ -371,6 +421,9 @@ export function periodRig(model,{Group,Parts,Point,material,field,plates,c}){
     rig.drive=ctx.drive;
     rig.wheels.sort((a,b)=>a.position.x-b.position.x);
   }
+  const mount=turret.position.clone().multiplyScalar(1/metre);
+  const breech=gun.position.clone().multiplyScalar(1/metre).add(mount);
+  vehicleFinish([[ctx.h,[0,0,0]],[ctx.t,mount.toArray()],[ctx.b,breech.toArray()]]);
   bake(ctx.h,suspension,material);
   bake(ctx.t,turret,material);
   bake(ctx.b,recoilSlide,material);
@@ -398,6 +451,9 @@ export function firefly(rig,Parts,plates,c,material){
   const length=(rear+7.849*metre-turret.position.z-gun.position.z)/metre;
   plates.gun(b,{...c,turret:olive},length,.077,1);
   b.cyl(dark,.118,.147,.419,0,0,.223,half,0,0,22);
+  const mount=turret.position.clone().multiplyScalar(1/metre);
+  const breech=gun.position.clone().multiplyScalar(1/metre).add(mount);
+  vehicleFinish([[h,[0,0,0]],[t,mount.toArray()],[b,breech.toArray()]]);
   bake(h,rig.suspension,material);
   bake(t,turret,material);
   const tube=bake(b,recoilSlide,material);
@@ -412,7 +468,7 @@ export function firefly(rig,Parts,plates,c,material){
 
 // Late production Tiger I. Two steel discs per suspension arm, alternating
 // offsets keep neighbouring 800 mm wheels interleaved on each side.
-function tiger({h,t,b,plates,pivot,c,drive,axle}){
+function tiger({h,t,b,plates,pivot,c,drive,axle,field}){
   const sand=0xa18b61, rim=0x827458;
   for(let j=0;j<8;j++) axle((j-3.5)*.514,1.494,.4,.073,.437);
   h.profile(dark,[[-2.808,.475],[2.791,.475],[3.158,.992],[2.951,1.19],
@@ -462,7 +518,18 @@ function tiger({h,t,b,plates,pivot,c,drive,axle}){
   t.cyl(dark,1.063,1.091,.127,0,.064,0,0,0,0,32);
   t.lathe(sand,[[.01,.096],[1.111,.096],[1.127,.143],[1.127,.92],
     [1.071,.963],[0,.963]],0,0,-.156,36,1.086);
-  t.box(sand,1.618,.505,.47,0,.628,-1.378);
+  field.parcel(t,sand,0,.628,-1.378,1.618,.505,.47,.043);
+  for(const s of sides){
+    t.box(rim,.078,.336,.052,s*.633,.712,-1.616);
+    t.cyl(iron,.015,.015,.38,s*.58,1.036,.391,half);
+    for(const z of [.212,.57]) t.cyl(iron,.018,.018,.09,s*.58,.994,z);
+    // Spare track shoes along the front of the lower hull.
+    for(let j=0;j<6;j++){
+      const x=s*(.08+j*.161);
+      h.box(iron,.146,.366,.07,x,.778,3.015,.62);
+      h.box(rim,.044,.344,.093,x,.776,3.019,.62);
+    }
+  }
   t.box(rim,1.65,.054,.495,0,.9,-1.382);
   t.box(sand,1.711,.794,.571,0,.508,.659);
   t.cyl(rim,.393,.393,1.561,0,.489,.967,0,0,half,22);
@@ -493,7 +560,7 @@ function tiger({h,t,b,plates,pivot,c,drive,axle}){
 
 // Household Cavalry reconnaissance at Driel. A short four-wheel chassis,
 // high mudguards and the boxed 2-pounder mantlet of the Mk II.
-function daimler({h,t,b,axle,pivot,plates,c}){
+function daimler({h,t,b,axle,pivot,plates,c,field}){
   for(const z of [-1.26,1.26]){
     axle(z,1.086,.493,.286);
     h.cyl(iron,.092,.092,2.15,0,.493,z,0,0,half,14);
@@ -514,7 +581,7 @@ function daimler({h,t,b,axle,pivot,plates,c}){
   h.box(edge,.425,.047,.175,0,1.409,1.346,.47);
   for(const s of sides){
     const x=s*.975;
-    h.box(olive,.223,.502,.874,x,.937,-.042);
+    field.parcel(h,olive,x,.937,-.042,.223,.502,.874,.026);
     h.box(edge,.246,.041,.902,x,1.204,-.042);
     h.box(dark,.045,.136,.06,s*1.097,1.122,-.042);
     lamp(h,s*1.047,1.126,1.568);

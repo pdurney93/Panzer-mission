@@ -370,6 +370,12 @@ export function fieldKit({
         grass*=.75+1.63*texture2D(meadow,uv0*vec2(.11,.32)).g;
         vec3 col=mix(grass,texture2D(rock,uv0*1.8).rgb*vec3(.60,.54,.48),smoothstep(.24,1.,ground.r+.9*(dry.r-.17))*.68);
         col=mix(col,mix(texture2D(leaf,uv0*1.31).rgb,leaves*.66,.55),ground.g*.89);
+        // Split the broad brown forest mask into broken leaf litter,
+        // bare earth and moss. Use the same broad pattern as the tuft sites.
+        float tuft=.5+.27*sin(11.*soilXZ.x+17.*soilXZ.y)
+          +.22*cos(23.*soilXZ.y-29.*soilXZ.x);
+        float moss=smoothstep(.45,.89,tuft+.69*(blade.g-.16)+.55*(flecks.g-.14));
+        col=mix(col,blade*vec3(.38,.55,.26)*(.6+leaves.g),moss*.71*ground.g);
         float bank=1.-smoothstep(.115,.2,fieldY+.09*(path.g-.18));
         float road=smoothstep(.16,.94,route.r+path.r*.45+blade.g*.62-.22);
         float rut=smoothstep(.13,.96,route.b+.74*(leaves.g-.21)+.95*(mud.g-.13)+.62*(flecks.r-.24));
@@ -538,13 +544,16 @@ export function fieldKit({
         y,
         s,
         rot,
-        w: small ? s : s*(1.06 + .24*Math.sin(5.7*x + z)),
-        d: small ? s : s*(1.04 + .19*Math.cos(3.2*z - x)),
+        w: small ? s*(1.12+.27*Math.sin(6*x+z)) : s*(1.06 + .24*Math.sin(5.7*x + z)),
+        h: small ? s*(.99+.24*Math.cos(3*x-4*z)) : s,
+        d: small ? s*(1.13+.19*Math.sin(3*z-x)) : s*(1.04 + .19*Math.cos(3.2*z - x)),
         c: pine ? 0xb0b6a7 : c,
       });
 
-      if (!far)
-        shade(x, z, s * (small ? 1.24 : 0.91), small ? 0.42 : 0.56, 0.17 * s);
+      if (!far) {
+        shade(x,z,s*(small ? .56 : .91),small ? .36 : .53,.12*s);
+        shade(x,z,s*(small ? .26 : .14),.56,0);
+      }
     }
     for (const { t, x, z, land } of points) {
       seed = Math.floor(noise(t.q, t.r, 7789) * 2147483647);
@@ -731,14 +740,14 @@ export function fieldKit({
             v.landscape.nearLot(X, Z, 0.08)
           )
             continue;
-          const s = 0.4 + 1.26 * rnd();
+          const s = 0.24 + .67 * rnd();
           ferns.push({
             x: X,
             z: Z,
             y: y - 0.003,
             rot: tau * rnd(),
             s,
-            c: rnd() < 0.47 ? 0xa59a63 : 0x9d9959,
+            c: rnd() < 0.47 ? 0xbcc48a : 0xa6af72,
           });
         }
       }
@@ -1060,7 +1069,7 @@ export function fieldKit({
       if (L !== 1.04) ranges.push([gearStart,vertexCount()]);
     }
   }
-  const { crew, gunner, leg, infantry, rifle, fit, weatherSteel } = equipment({
+  const { crew, gunner, leg, infantry, rifle, fit, parcel, weatherSteel } = equipment({
     Cylinder,
     Vector,
     Box,
@@ -1547,6 +1556,7 @@ export function fieldKit({
     leg,
     infantry,
     rifle,
+    parcel,
     weatherSteel,
   };
 }

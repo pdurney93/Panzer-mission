@@ -145,6 +145,41 @@ function stepLeg(leg, hip, reach, lift, pitch) {
   boot.rotation.x = pitch;
 }
 
+// V inspection shares the film joint solver. Bind values are absolute so
+// repeated draws at one clock value cannot lower the hips a second time.
+export function inspectSquad(visual,enabled,time) {
+  if(!enabled && !visual.posedForInspection)return;
+  visual.posedForInspection=enabled;
+  visual.rig.soldiers.forEach((man,i)=>{
+    if(!man.active)return;
+    const {upper,head,shoulder}=man;
+    const phase=i*2.39+visual.unitId*.67;
+    const breath=Math.sin(time*2.1+phase);
+    const stance=[.036,.129,.013,.061,.021,.095,.017,.067,.022,.12][i];
+    const drop=enabled ? stance+.002*breath : 0;
+    const hip=man.upperRestY-drop;
+    upper.position.y=hip;
+    upper.rotation.set(.055+.018*(i%4)+drop*1.31,
+      (i%2 ? .04 : -.09)+(enabled ? .29*Math.sin(phase)+.025*breath:0),
+      enabled ? .052*Math.cos(phase):0);
+    if(enabled){
+      head.rotation.x-=drop*1.18+.06;
+      head.rotation.y+=.21*Math.cos(phase);
+      shoulder.rotation.x=[.32,-.21,.15,.44,-.08,.19,.33,-.13,.15,-.2][i]+.015*breath;
+    }
+    for(const leg of [man.leftLeg,man.rightLeg]){
+      if(enabled){
+        const sign=leg.joints.ankle[2]>0?1:-1;
+        const reach=sign>0 ? .05+drop*.48 : -.04-drop*.76;
+        stepLeg(leg,hip,reach,0,0);
+      }else{
+        leg.straight.visible=true;
+        leg.flex.visible=false;
+      }
+    }
+  });
+}
+
 function followSquad(view, c, id, time) {
   const unit = view.unitVisuals.get(id);
   if (!unit?.root.visible || unit.wreckApplied) return;
@@ -182,6 +217,8 @@ function followSquad(view, c, id, time) {
     man.upper.rotation.x +=
       0.046 + ready*1.6 + 0.021 * sway + 0.145 * pace + [0.36, 0.445, 0.38, 0.31][i%4] * duck;
     man.head.rotation.x-=ready*1.5;
+    const aim=c.unitStrikePose.get(id)?.aimT ?? 0;
+    man.shoulder.rotation.x=(1-aim)*(.18*pace+[.15,.23,.05,.29][i%4]*(1-pace));
     man.upper.rotation.y += 0.084 * sway + (i % 2 ? 0.23 : -0.26) * duck;
     for (const [leg, sign] of [
       [man.leftLeg, 1],

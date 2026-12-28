@@ -146,6 +146,8 @@ def exercise(page, url):
         check("dbg.getBattlefieldStats().unitVisuals===dbg.getState().units.length")
         check("v.fieldSurface.geometry.attributes.position.array.every(Number.isFinite)")
         bridge_count += check_landscape(ev)
+        if mission == "villers-bocage":
+            check_infantry_inspection(ev)
         check("dbg.executeWego(true).ok && dbg.getState().round===2")
         print("PASS ", mission, flush=True)
     print("PASS ",bridge_count,"bridges, approach lanes and building plots",flush=True)
@@ -161,12 +163,41 @@ def exercise(page, url):
     print("PASS  Sequential turn and browser error checks")
 
 
+def check_infantry_inspection(ev):
+    ev("""()=>{
+    const selected=game.selectedId;
+    const before=JSON.stringify(game.engine.state);
+    const id=game.engine.getAliveUnits(0).find(u=>u.cls==="infantry").id;
+    game.selectedId=id; game.inspectUnit(); v.render();
+    const squad=v.unitVisuals.get(id);
+    const men=squad.rig.soldiers.filter(m=>m.active);
+    if(!squad.footShade.visible || squad.footShade.count<men.length ||
+       !squad.footShade.instanceMatrix.array.every(Number.isFinite)) throw Error("Bad grounding");
+    const pose=()=>JSON.stringify(men.map(m=>[...m.muzzle.matrixWorld.elements,m.upper.position.y]));
+    const check=pose();v.render();
+    if(check!==pose() || !men.every(m=>m.leftLeg.flex.visible)) throw Error("Inspect pose");
+    game.inspectUnit();v.render();
+    if(squad.footShade.visible || men.some(m=>m.leftLeg.flex.visible || m.shoulder.rotation.x!==0)
+       || before!==JSON.stringify(game.engine.state)) throw Error("Restore");
+    game.selectedId=selected;
+  }""")
+
+
 def check_landscape(ev):
     return ev("""async()=>{
       const engine=game.engine, map=v.landscape;
       const {profiles,metre,worldMetre,bridgeClear}=await import('./field/scale.js');
       v.render();
-      const kits=new Map();
+      const kits=new Map(), checked=new Set();
+      function checkSurface(mesh) {
+        if(!mesh.isMesh || checked.has(mesh.geometry))return;
+        checked.add(mesh.geometry);
+        for(const key of ["position","normal","color"]){
+          const data=mesh.geometry.attributes[key];
+          if(data && !data.array.every(Number.isFinite))throw Error("Invalid surface "+key);
+        }
+      }
+      for(const {batch} of v.occluders)if(batch.userData.leaves)checkSurface(batch);
       for(const [id,{rig}] of v.unitVisuals){
         const unit=engine.getUnit(id);
         if(rig.model!==unit.archetype)throw Error("Incorrect model "+unit.archetype);
@@ -174,6 +205,7 @@ def check_landscape(ev):
           airborneJeep:"m8",daimler:"m8",sixPounder:"pak40",seventeenPounder:"pak40",
           shermanUK:"sherman"})[unit.archetype]??unit.archetype;
         if(unit.cls==="infantry"){
+          rig.suspension.traverse(checkSurface);
           const active=rig.soldiers.filter(m=>m.active && m.group.visible);
           if(active.length!==unit.strength || rig.muzzles.length!==unit.strength ||
              rig.soldiers.some(m=>m.group.visible!==m.active))throw Error("Squad roster "+id);

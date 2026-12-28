@@ -27,7 +27,7 @@ export function vegetation(
   const windTime = { value: 0 };
   function canopy(name, threshold) {
     const m = v.material({
-      map: texture(v, name + ".webp"),
+      map: name==="herbs" ? null : texture(v, name + ".webp"),
       side: DoubleSide,
       alphaTest: threshold,
       vertexColors: true,
@@ -37,8 +37,10 @@ export function vegetation(
     });
     // The normals describe the volume of the plant, including on the backs
     // of the leaves. The small transmitted component keeps shaded tips alive.
+    // The closure injects different shader code for grass, ferns and trees.
+    m.customProgramCacheKey = () => "foliage-" + name;
     m.onBeforeCompile = (s) => {
-      if(name==="sward") {
+      if(name==="sward" || name==="herbs") {
         Object.assign(s.uniforms,v.ruts.uniforms);
         s.vertexShader=rutSampler+s.vertexShader.replace("#include <begin_vertex>",`
           #include <begin_vertex>
@@ -58,6 +60,12 @@ export function vegetation(
         `,
       );
       if (name === "bough" || name === "needles") {
+        // Thin twigs otherwise disappear when alpha is averaged in the mip chain.
+        s.fragmentShader = s.fragmentShader.replace("#include <alphatest_fragment>", `
+          float footprint = max(length(dFdx(vMapUv)),length(dFdy(vMapUv)));
+          diffuseColor.a *= 1.+.45*smoothstep(.009,.06,footprint);
+          #include <alphatest_fragment>
+        `);
         // Roll off sunlit tips before bloom, retaining the texture hue.
         s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
           float peakLeaf=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
@@ -72,12 +80,12 @@ export function vegetation(
         )
         .replace(
           "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(.22,.21,.095);",
+          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(.09,.095,.042);",
         );
     };
     return m;
   }
-  const deciduous = canopy("bough", 0.465),
+  const deciduous = canopy("bough", 0.385),
     conifer = canopy("needles", 0.215),
     blade = canopy("sward", 0.48);
   let seed = 697;
@@ -119,14 +127,17 @@ export function vegetation(
     for (let j = 0; j < p.count; j++) {
       const u = uv.getX(j) - 0.5,
         f = uv.getY(j);
-      const x = Math.sin(az) * 0.42 + u * Math.cos(az),
-        z = Math.cos(az) * 0.42 - u * Math.sin(az);
-      n.setXYZ(j, x, 0.68 + f * 0.48, z);
+      // Blend the local spray normal with the radial crown direction.
+      const x = Math.sin(az) * .48 + u * Math.cos(az) + base.x*.85,
+        z = Math.cos(az) * .48 - u * Math.sin(az) + base.z*.85;
+      n.setXYZ(j, x, .32 + f * .57, z);
     }
     out.add(g, new Color(tint), base.x, base.y, base.z);
     const a = out.geos.at(-1).attributes;
     for (let j = 0; j < a.color.count; j++) {
-      const k = (grass ? 0.19 : 0.44) + a.uv.getY(j) * (grass ? 1.6 : 1.02);
+      const tip = a.uv.getY(j);
+      const k = grass ? .18 + 1.09*tip :
+        (.32 + .8*tip) * (.66 + .34*Math.min(1,base.y+Math.hypot(base.x,base.z)));
       a.color.setXYZ(
         j,
         k * a.color.getX(j),
@@ -229,8 +240,19 @@ export function vegetation(
           (rnd() - 0.5) * 1.67,
           size * 1.26,
           size,
-          rnd() < 0.35 ? 0xdabd8a : 0xdce6ba,
+          rnd() < 0.35 ? 0xe7d29c : 0xd3e4b7,
         );
+      }
+    }
+    // Fill the interior at branch forks. Lower sprays hang below the main
+    // crown and break up the flat underside when seen from a vehicle.
+    if (branching && !handheld) {
+      for (let j=0;j<grove.crown.length;j+=3) {
+        const [x,y,z]=grove.crown[j];
+        const az=Math.atan2(x,z-.1);
+        const base=new Vector(x*.78,y-.046,z*.78+.022);
+        spray(tips,base,az+.6*Math.sin(j),1.35+.48*rnd(),.68-rnd(),
+          .18+.08*rnd(),.13+.09*rnd(),0xabb982);
       }
     }
     const h = bush ? 0.25 : pine ? 1.45 : 1.12,
@@ -248,38 +270,56 @@ export function vegetation(
         0.012 * Math.sin(j * 1.24),
       );
       stick(wood, a, b, rad(f) * (j === 0 ? 1.29 : 1), rad((j + 1) / n));
-      const count = pine ? 3 : bush ? 2 : 2;
+      const count = pine ? (handheld ? 3 : 5) : bush ? 3 : 2;
       for (let k = 0; k < count; k++) {
         const az = j * 2.398 + (tau * k) / count + 0.48 * rnd(),
           extent =
-            (bush ? 0.191 : pine ? 0.177 : 0.236) *
+            (bush ? 0.191 : pine ? 0.242 : 0.236) *
             (1.13 - f * 0.71) *
             (0.6 + rnd() * 0.65);
-        const origin = b.clone().lerp(a, 0.12 + rnd() * 0.33);
+        const origin = b.clone().lerp(a, pine ? .09+.78*rnd() : .12+.33*rnd());
         const end = origin
           .clone()
           .add(
             new Vector(
               Math.sin(az) * extent,
-              extent * (pine ? 0.08 : 0.45 + rnd() * 0.56),
+              extent * (pine ? .46*f-.23 : 0.45 + rnd() * 0.56),
               Math.cos(az) * extent,
             ),
           );
         stick(wood, origin, end, rad(f) * 0.59, 0.002);
         const size =
-          (pine ? 0.34 : bush ? 0.156 : 0.291) *
+          (pine ? 0.283 : bush ? 0.156 : 0.291) *
           (0.84 + 0.4 * rnd()) *
           (pine ? 1.12 - f * 0.64 : 1);
-        const tint = pine ? 0xded8c5 : rnd() < 0.35 ? 0xffc572 : 0xe6d1ac;
-        for (let s of pine ? (handheld ? [0] : [-1,0,1]) : [-1, 1]) {
+        const tint = pine ? (j%3 ? 0xbacbb7 : 0xe1dfa6) :
+          rnd() < .35 ? 0xe0c481 : 0xdae1ab;
+        if (pine) {
+          // Whorls start near the trunk, with a low skirt and upright leaders.
+          // The two side fans hang from the main branch in different planes.
+          const pitch=1.65-.83*f+(rnd()-.5)*.47;
+          if (!handheld && k%2===0) {
+            const inner=origin.clone().lerp(end,.36);
+            spray(tips,inner,az+.23,.64+.45*rnd(),rnd()-.5,
+              size*1.13,size*1.04,0x9fb493);
+          }
+          spray(tips,origin,az,pitch,.34-rnd()*.68,size*1.04,size*1.34,tint);
+          if (!handheld) for (const sign of [-1,1]) {
+            const fork=origin.clone().lerp(end,.48+.45*rnd());
+            spray(tips,fork,az+sign*(.52+.35*rnd()),pitch+.44*rnd(),
+              sign*(.52+.54*rnd()),size*.65,size*.76,tint);
+          }
+          continue;
+        }
+        for (const s of [-1, 1]) {
           const start = end.clone().lerp(origin, s === 1 ? 0.16 : 0.46);
           spray(
             tips,
             start,
             az + s * (0.62 + rnd() * 0.55),
-            (pine ? 1.23 - f * 0.38 + .22*s : 0.38 + rnd() * 0.74) - f * 0.24,
+            (bush ? .55 : .38) + rnd() * .84 - f * .24,
             (rnd() - 0.5) * 1.6,
-            size * (pine ? (s===0?.84:.49) : 1.13),
+            size * 1.13,
             size,
             tint,
           );
@@ -298,6 +338,18 @@ export function vegetation(
         pine ? 0.18 : bush ? 0.18 : 0.24,
         0xffedbe,
       );
+    // Root flares cross the soil plane on slopes. Keep the wood in the
+    // existing tree batch so roots fall and disappear with the trunk.
+    if (!bush && !handheld) {
+      for(let k=0;k<6;k++){
+        const angle=k*2.399;
+        const radius=(pine ? .061 : .091)*(1+.25*Math.cos(11*k));
+        const x=radius*Math.sin(angle),z=radius*Math.cos(angle);
+        const buttress=new Vector(x*.46,.036,z*.46);
+        stick(wood,new Vector(0,pine ? .104 : .139,0),buttress,pine ? .014 : .022,.019);
+        stick(wood,buttress,new Vector(x,-.009,z),.019,.006);
+      }
+    }
     const limit = bush ? 3.3 : handheld ? 4.7 : 6.3,
       foliage = pine ? conifer : deciduous;
     tier(merge(wood.geos, false), bark, sites, true, limit);
@@ -311,25 +363,32 @@ export function vegetation(
       bush ? 0.013 : 0.025,
       0.003,
     );
-    for (let j = 0; j < (bush ? 4 : 12); j++) {
-      const az = j * 2.399,
-        f = j / 11,
-        spread = bush ? 0 : (pine ? .035*(1-f) : .045+.025*Math.sin(j*4.3));
-      const base = new Vector(
-        spread*Math.sin(az),
-        bush ? 0.006 : h * (0.21 + f * 0.53),
-        spread*Math.cos(az),
-      );
-      spray(
-        crown,
-        base,
-        az,
-        (pine ? 1.24 : 1.08) - f * .84,
-        .32*Math.sin(j*5.1),
-        bush ? .36 : pine ? .75-.39*f : .72+.11*Math.cos(j*2),
-        bush ? .28 : pine ? .68-.19*f : .54+.09*Math.sin(j*3.7),
-        j%3 === 0 ? 0xd7dea8 : 0xffecbe,
-      );
+    // Match the near crowns at the detail boundary. Paired fans overlap
+    // across the trunk instead of leaving gaps between horizontal shelves.
+    // Upright inner needles fill the gaps when the outer fans are edge-on.
+    if(pine) for(let j=0;j<6;j++){
+      const f=j/6;
+      spray(crown,new Vector(0,h*(.28+.6*f),0),j*2.399,.22,.12,
+        .53-.28*f,.44-.13*f,0x99ac8d);
+    }
+    const layers=bush ? 3 : pine ? 9 : 7;
+    for(let j=0;j<layers;j++){
+      const f=j/(layers-1);
+      const az=j*2.399;
+      const radius=bush ? .075 : pine ? .021*(1-f) : .085+.09*Math.sin(Math.PI*f);
+      const level=bush ? .022+.085*f : h*(pine ? .29+.65*f : .36+.43*f);
+      for(const side of [-1,1]){
+        const a=az+(side<0 ? 2.73 : 0);
+        const spread=radius*(1+side*.23*Math.sin(j*4));
+        const base=new Vector(spread*Math.sin(a),level+.029*side*Math.cos(j),spread*Math.cos(a));
+        const width=bush ? .29 : pine ? .64-.44*f : .65-.24*f;
+        const length=bush ? .23 : pine ? .51-.29*f : .44-.11*f;
+        const tilt=pine ? 1.10-.57*f : .86-.54*f;
+        const tint=pine ? (side<0 ? 0xabc1a2 : 0xc8d3ad) :
+          (j+side)%3===0 ? 0xe2cc99 : 0xcddfae;
+        spray(crown,base,a,tilt+.24*side,.56*side*Math.sin(j*3.7+.9),
+          width,length*(1+.13*side),tint);
+      }
     }
     tier(merge(trunk.geos, false), bark, sites, true, limit, true);
     tier(merge(crown.geos, false), foliage, sites, true, limit, true);
@@ -362,6 +421,50 @@ export function vegetation(
     if (items.length)
       tier(geo, blade, items, false, rush ? 7 : handheld ? 3 : 4.8);
   }
+  // Close to the ground, break the grass silhouette with folded lanceolate
+  // leaves and seed stalks. Reuse existing sites so roads and ruts stay clear.
+  function herbs(sites, wet, mat) {
+    const scatter=sites.filter(({x,z},i)=>noise(i,855,wet?2:1) <
+      (wet ? .23 : .11)*(.68+.32*Math.sin(4*x+2.2*z)));
+    if (!scatter.length) return;
+    const clump=new Parts();
+    for(let j=0;j<(wet?7:9);j++){
+      const angle=j*2.4+.24*rnd();
+      const leaf=new Plane(1,1,2,4);
+      const {position,uv}=leaf.attributes;
+      const height=(wet ? .136 : .054)*(.63+.43*rnd());
+      const reach=(wet ? .046 : .067)*(.44+.7*rnd());
+      const width=wet ? .0024 : .005;
+      for(let k=0;k<position.count;k++){
+        const t=uv.getY(k),side=uv.getX(k)*2-1;
+        const span=width*(.09+.91*Math.sin(t*Math.PI))*(1-.81*t*t);
+        position.setXYZ(k,span*side+.006*t*t,
+          height*t*(1-(wet ? .32 : .75)*t)+span*.32*Math.abs(side),
+          reach*t*t);
+      }
+      leaf.computeVertexNormals();
+      clump.add(leaf,j%3 ? 0x6e833b : 0x98a555,0,0,0,0,angle);
+    }
+    for(let j=0;j<3;j++){
+      const h=(wet ? .165 : .097)*(.71+.17*j);
+      const x=.017*Math.sin(j*2.4),z=.016*Math.cos(j*2.4);
+      const lean=.11+.15*Math.sin(j*3.72);
+      const dx=Math.sin(lean)*h,dy=Math.cos(lean)*h;
+      clump.cyl(0x798242,.00055,.00089,h,x+dx*.5,dy*.5,z,0,0,-lean,5);
+      if(wet) clump.cyl(0x764525,.003,.0035,.027,x+dx,dy-.011,z,0,0,-lean,7);
+      else for(let k=0;k<5;k++){
+        const a=k*2.4;
+        clump.cyl(0xb8a571,.00015,.0011,.009,x+dx-.003*k*Math.sin(lean)+.002*Math.sin(a),
+          dy-.003*k,z+.002*Math.cos(a),.39,a,-lean,4);
+      }
+    }
+    tier(merge(clump.geos,false),mat,scatter,false,wet?2.8:1.85);
+  }
   meadow(grass, false);
   meadow(reeds, true);
+  if (!handheld) {
+    const mat=canopy("herbs",0);
+    herbs(grass,false,mat);
+    herbs(reeds,true,mat);
+  }
 }

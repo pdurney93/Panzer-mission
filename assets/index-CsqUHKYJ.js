@@ -33,6 +33,7 @@ import {
   stride,
   sampleFilm,
   frameFilm,
+  inspectSquad,
   filmLight,
 } from "../field/director.js";
 import {
@@ -49917,6 +49918,14 @@ function xL(n, e, templates, count, team) {
     T.position.set(0,.012,.3);
     S.add(T);
     l.push(T);
+    // Rotate hands and weapon together around the shoulder line while
+    // keeping recoil, casualty release and muzzle transforms local.
+    const shoulder = new xt(), grip = new xt();
+    shoulder.position.set(0,.18,.033);
+    grip.position.copy(shoulder.position).negate();
+    grip.add(b.children[2],b.children[3],S);
+    shoulder.add(grip);
+    b.add(shoulder);
     o.push(figure(m,h,p,d));
     templates.set(key,m);
   }
@@ -50778,6 +50787,14 @@ class k1 {
         wreckApplied: !1,
         contactShadow: T,
       };
+      if(b.soldiers.length) {
+        const shade=new Oi(r,o,b.soldiers.length*3);
+        shade.frustumCulled=false;
+        shade.renderOrder=1;
+        shade.visible=false;
+        g.add(shade);
+        V.footShade=shade;
+      }
       this.squads.pose(V,m,this.elapsed);
       (this.unitVisuals.set(m.id, V),
         this.drawUnitLabel(m, V),
@@ -54421,6 +54438,13 @@ class k1 {
         showArmour(u);
         if(u.rig.soldiers.length)this.squads.pose(u,this.engineRef.getUnit(u.unitId),this.elapsed);
       }
+      if (u.footShade) {
+        const close = u.root.visible && (this.inspecting || this.cinema?.directed)
+          && this.camera.position.distanceToSquared(u.root.position)<9;
+        if (!this.cinema) inspectSquad(u,close && u.unitId===this.inspectedId,this.elapsed);
+        u.footShade.visible=!!close;
+        if(close)this.squads.contact(u);
+      }
       for (const seat of u.rig.gunCrew ?? []) {
         seat.original.visible = false;
         seat.detail.visible = !u.wreckApplied;
@@ -54493,7 +54517,7 @@ class k1 {
     this.sun.shadow.bias = -0.00022 + 0.000185 * closeBlend;
     if (this.sun.castShadow) {
       const radius = Math.max(
-        this.cinema?.directed ? 2.7 : 6,
+        this.inspecting ? 1.8 : this.cinema?.directed ? 2.7 : 6,
         Math.min(35, dist * 0.83),
       );
       const sc = this.sun.shadow.camera;

@@ -17,7 +17,8 @@ const mix=(a,b,t)=>a+(b-a)*t;
 // Clones share the high detail geometry and materials, never joint poses.
 export function figure(group, x, z, yaw) {
   const [leftLeg,rightLeg,upper]=group.children;
-  const [,head,rightArm,leftArm,rifle]=upper.children;
+  const [,head,shoulder]=upper.children;
+  const [rightArm,leftArm,rifle]=shoulder.children[0].children;
   for(const leg of [leftLeg,rightLeg]){
     [leg.straight,leg.flex]=leg.children;
     const [top,calf,boot]=leg.flex.children;
@@ -25,7 +26,7 @@ export function figure(group, x, z, yaw) {
   }
   group.position.set(x,0,z);
   group.rotation.y=yaw;
-  return {group,leftLeg,rightLeg,upper,head,rightArm,leftArm,rifle,
+  return {group,leftLeg,rightLeg,upper,head,shoulder,rightArm,leftArm,rifle,
     upperRestY:.3,rifleRestZ:.175,muzzle:rifle.children[1],x,z,baseYaw:yaw};
 }
 
@@ -34,6 +35,7 @@ function standing(man,i,time) {
   group.position.set(man.x,0,man.z);
   group.rotation.set(0,man.baseYaw,0);
   man.upper.rotation.z=0;
+  man.shoulder.rotation.set(0,0,0);
   const glance=Math.sin(time*.87+i*3.31);
   head.rotation.set(.04*Math.cos(time*1.34+i),.14*glance,.029*glance);
   rightArm.rotation.set(0,0,0);
@@ -47,6 +49,7 @@ function standing(man,i,time) {
 // Evaluate in absolute seconds so a seek does not depend on the frame rate.
 function collapse(man, i, hit, age, view, scale, inverse, orient) {
   const {group,upper,head,rightArm,leftArm,rifle}=man;
+  man.shoulder.rotation.set(0,0,0);
   const seed=i*7+hit.id*13;
   const side=seed%2 ? 1 : -1;
   const forward=seed%3===0;
@@ -210,6 +213,44 @@ export function squadRoster(view) {
     rig.muzzles=rig.soldiers.filter(m=>m.active).map(m=>m.muzzle);
     visual.root.updateMatrixWorld(true);
   }
+  // One transparent batch per nearby squad. Place the occlusion under the
+  // actual boots, including on graded ground, never under a lifted foot.
+  const point=view.dummy.position.clone(), local=point.clone();
+  function contact(visual) {
+    const {root,rig,footShade}=visual;
+    root.updateMatrixWorld(true);
+    inverse.copy(root.matrixWorld).invert();
+    const object=view.dummy;
+    let count=0;
+    function stamp(width,depth,clearance) {
+      const ground=view.filmGround(point);
+      if(point.y-ground>clearance)return;
+      point.y=ground+.00065;
+      local.copy(point).applyMatrix4(inverse);
+      object.position.copy(local);
+      object.scale.set(width,1,depth);
+      const dx=view.filmGround({x:point.x+.008,z:point.z})-ground;
+      const dz=view.filmGround({x:point.x,z:point.z+.008})-ground;
+      object.rotation.set(-Math.atan(dz/.008),0,Math.atan(dx/.008));
+      object.updateMatrix();
+      footShade.setMatrixAt(count++,object.matrix);
+    }
+    for(const man of rig.soldiers){
+      if(!man.group.visible)continue;
+      point.setFromMatrixPosition(man.group.matrixWorld);
+      stamp(.175,.156,.04);
+      if(!man.active)continue;
+      for(const leg of [man.leftLeg,man.rightLeg]){
+        const {ankle,boot}=leg.joints;
+        if(leg.flex.visible)
+          point.set(ankle[0],-.039,.014).applyMatrix4(boot.matrixWorld);
+        else point.set(ankle[0],-.3,ankle[2]+.014).applyMatrix4(leg.matrixWorld);
+        stamp(.055,.071,.009);
+      }
+    }
+    footShade.count=count;
+    footShade.instanceMatrix.needsUpdate=true;
+  }
   function save() {
     return [...history.values()].flatMap(list=>list.flatMap(({id,x,z,yaw},slot)=>[{id,slot,x,z,yaw}]));
   }
@@ -222,5 +263,5 @@ export function squadRoster(view) {
       lose(history,h.id,h.slot+1,h.slot,h,h.yaw,0,"settled");
     }
   }
-  return {live,strike,record,pose,save,restore};
+  return {live,strike,record,pose,contact,save,restore};
 }
