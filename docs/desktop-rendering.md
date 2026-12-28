@@ -132,3 +132,14 @@ trajectory. A full cache contains private tactical information, even if
 its original camera does not show it. Use the restricted allied cache
 when the other side must be excluded. Benchmarks and offline captures keep
 the recorded camera and have no interactive overlay.
+
+For a lower-cost batch of stills, specify the preset explicitly. Use a
+new output path and the same preset for both sides of a comparison.
+
+```sh
+python tools/cinematic/capture_godot.py "$CACHE" performance-stills 259 384 --size 960x540 --performance
+```
+
+The watchdog logs `preset`, `engine_exit` and the verified frames in
+`capture.json`. A shutdown timeout is a failed process even if both PNGs
+are intact. This option does not retry or silently replace a full render.

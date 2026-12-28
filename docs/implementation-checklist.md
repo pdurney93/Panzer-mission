@@ -209,3 +209,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 | Veteran | 71 | 313 | 574 m |
 
 Repeat with `IFC_METRIC=1 IFC_LONG_RANGE=1 IFC_TIMED=1 IFC_CREW=1 python tests/field_stress.py`. Set `IFC_DIFFICULTY=veteran` to run the second pass. These game measurements cannot verify historical accuracy.
+
+## Final integration rerun
+
+- [x] Repeated all 14 browser suites with the engagement changes at 9a0c7f1. All returned zero. [GitHub run 52203416682](https://github.com/pdurney93/Panzer-mission/actions/runs/52203416682) passed. Both plotting and reloading with the two beta options were covered by the metric orders test.
+- [x] The batch capture watchdog now accepts an explicit Performance setting and records the selected preset. At 960×540 on llvmpipe the reduced-cost run saved frames 259 and 384 of the full Havel cache and exited with code 0. Do not mix its output with the default preset when comparing revisions.

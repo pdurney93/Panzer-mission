@@ -62,6 +62,8 @@ def main():
     parser.add_argument("frames", nargs="+", type=int)
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--size", default="1280x720")
+    parser.add_argument("--performance",action="store_true",
+                        help="Use the lower-cost viewer preset, recorded in capture.json")
     parser.add_argument("--idle", type=int, default=300)
     parser.add_argument("--grace", type=int, default=30)
     args = parser.parse_args()
@@ -77,8 +79,11 @@ def main():
                "--audio-driver", "Dummy", "--resolution", args.size, "--",
                str(args.cache.resolve()), "--capture", str(args.out.resolve()),
                ",".join(map(str, args.frames))]
+    if args.performance:
+        command.append("--performance")
     result = watch(command, paths, size, args.idle, args.grace)
-    report = json.dumps(dict(result, frames=args.frames, size=size), indent=2)
+    report = json.dumps(dict(result, frames=args.frames, size=size,
+                             preset="performance" if args.performance else "full"), indent=2)
     (args.out / "capture.json").write_text(report + "\n")
     print(report)
     return {"ok": 0, "shutdown_timeout": 3}.get(result["status"], 2)
