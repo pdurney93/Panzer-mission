@@ -1,7 +1,9 @@
 // The High path is hardware-scaled. Both paths share the terrain and units.
 // Restrict supersampling to small render buffers so a 4K screen stays native.
-export function displayBudget(width, height, dpr, high, mobile, software) {
-  if (!high) return { ratio: 1, samples: 0, shadow: 1024 };
+export function displayBudget(width, height, dpr, quality, mobile, software) {
+  // Boolean values remain valid for callers using the original two tiers.
+  if (quality === "balanced") return { ratio: 1, samples: 0, shadow: 2048 };
+  if (!quality || quality === "low") return { ratio: 1, samples: 0, shadow: 1024 };
   if (mobile || software)
     return {
       ratio: Math.min(dpr, mobile ? 1.2 : 1.5),
@@ -41,15 +43,18 @@ export function outdoorLight(view, close) {
   // near ground level and wet steel reflect the much brighter sky.
   hemi.color.setHex(clear ? 0xc0d6ff : 0xd3dff0);
   hemi.groundColor.setHex(snow ? 0xd1d7dd : 0x928367);
-  hemi.intensity = clear ? 1.41 - 0.12 * close : snow ? 1.88 : 1.47;
+  hemi.intensity = clear ? 1.28 - 0.08 * close : snow ? 1.88 : 1.47;
   sun.color.setHex(clear ? 0xffebcb : 0xe3ecfa);
   sun.intensity = clear ? 3.85 + close * 0.85 : rain ? 1.28 : 1.96;
-  sun.position.y = clear ? 30 - 9 * close : 38;
+  sun.position.y = clear ? 25 - 6 * close : 38;
   scene.environmentIntensity = clear ? 0.72 : 0.53;
   scene.fog.color.setHex(
-    clear ? 0x9cafbf : rain ? 0x91a1af : snow ? 0xd0d5dd : 0xb6c2ca,
+    clear ? 0xb1c1ca : rain ? 0x91a1af : snow ? 0xd0d5dd : 0xb6c2ca,
   );
-  if (clear) scene.fog.far += 33 * close;
+  if (clear) {
+    scene.fog.near *= 0.93;
+    scene.fog.far += 18 * close;
+  }
   sky.material.color.setScalar(clear ? 1.27 : 0.74);
   view.renderer.toneMappingExposure = clear ? 1.04 : 1.01;
 }

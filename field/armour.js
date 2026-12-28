@@ -127,7 +127,10 @@ function material(view, maps, type) {
       float wet=smoothstep(.37,.69,runoff)*(1.-N.y)*smoothstep(.24,.82,P.y);
       float fleck=texture2D(coat,sheet*5.81).r;
       float chips=smoothstep(.55,.76,paint.r*.38+fleck*.42+polished*.6);
-      plate*=1.-.19*wet;
+      // Oxidation collects below broken paint, leaving polished edges exposed.
+      float oxide=chips*runoff*(1.-polished)*(1.-dirt);
+      plate=mix(plate,vec3(.19,.056,.018),oxide*.78);
+      plate*=1.-.24*wet;
       plate=mix(plate,vec3(.23,.206,.158),clamp(polished*.38+chips*.57,0.,1.));
       plate*=clamp(.97+(paint.r-.4)*1.17+(dust-.51)*.86+(fine-.4)*.62,.49,1.59);
       float splash=smoothstep(.48,.66,mud*.42+dust*.28+fleck*.48)*clamp(1.65-P.y,0.,1.);
@@ -145,7 +148,7 @@ function material(view, maps, type) {
         .replace(
           "#include <metalnessmap_fragment>",
           `
-      float metalnessFactor=(.12+.34*steel+.54*polished)*(1.-dirt*.8);
+      float metalnessFactor=clamp(.08+.34*steel+.55*polished+.27*chips-.38*oxide,0.,1.)*(1.-dirt*.8);
     `,
         )
         .replace(

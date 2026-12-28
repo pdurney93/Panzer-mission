@@ -50273,16 +50273,18 @@ function vy(n, e, t, i, r, o) {
   (n.beginPath(), n.roundRect(e, t, i, r, o), n.fill());
 }
 function ML(n, e) {
+  // Desktop Cinematic multisamples its scene target. Keep the canvas
+  // single-sampled so switching to a lighter preset also drops MSAA.
   const t = [
     {
       canvas: n,
-      antialias: e === "high",
+      antialias: handheld && e === "high",
       preserveDrawingBuffer: !0,
       powerPreference: "high-performance",
     },
     {
       canvas: n,
-      antialias: e === "high",
+      antialias: handheld && e === "high",
       preserveDrawingBuffer: !0,
       powerPreference: "default",
     },
@@ -50309,14 +50311,14 @@ class k1 {
     ((this.canvas = e),
       (this.renderer = ML(e, t)),
       (this.softwareGL=this.isSoftwareRenderer()),
-      (this.display=displayBudget(innerWidth,innerHeight,devicePixelRatio,t==="high",handheld,this.softwareGL)),
+      (this.display=displayBudget(innerWidth,innerHeight,devicePixelRatio,t,handheld,this.softwareGL)),
       this.renderer.setPixelRatio(this.display.ratio),
       this.renderer.setSize(window.innerWidth, window.innerHeight, !1),
       (this.renderer.outputColorSpace = zi),
       (this.renderer.toneMapping = l1),
       (this.qualityTier = t),
       (this.renderer.toneMappingExposure = 1.06),
-      (this.renderer.shadowMap.enabled = t === "high"),
+      (this.renderer.shadowMap.enabled = t !== "low"),
       (this.renderer.shadowMap.type = I2),
       (this.renderer.info.autoReset = !1),
       (this.scene.background = new bt(9413538)),
@@ -50359,7 +50361,7 @@ class k1 {
       i.position.set(this.mapCenter.x - 24, 50, this.mapCenter.z + 26),
       i.target.position.set(this.mapCenter.x, 0, this.mapCenter.z),
       this.scene.add(i.target),
-      (i.castShadow = t === "high"),
+      (i.castShadow = t !== "low"),
       i.shadow.mapSize.setScalar(this.display.shadow),
       (i.shadow.camera.left = -32),
       (i.shadow.camera.right = 32),
@@ -50539,7 +50541,7 @@ class k1 {
   battlefieldTextures = [];
   showAllHexes = !1;
   configureDisplay(width,height) {
-    const d=displayBudget(width,height,devicePixelRatio,this.qualityTier==="high",handheld,this.softwareGL);
+    const d=displayBudget(width,height,devicePixelRatio,this.qualityTier,handheld,this.softwareGL);
     if(this.display.ratio!==d.ratio)this.renderer.setPixelRatio(d.ratio);
     if(d.shadow!==this.display.shadow) {
       this.sun.shadow.map?.dispose();
@@ -54622,7 +54624,7 @@ class k1 {
       this.sun.target.position.set(a.x, 0, a.z);
       this.sun.target.updateMatrixWorld();
     }
-    const desktop=!handheld && this.qualityTier==="high";
+    const desktop = !handheld && this.qualityTier !== "low";
     if(desktop) {
       if(!this.daylightProbe && this.daylight?.image?.width){
         this.daylightProbe=SL(this.renderer,this.daylight.image);
@@ -54695,8 +54697,8 @@ class k1 {
     if (e === "high" && !this.composer) this.initPostProcessing(e);
     ((this.qualityTier = e),
       this.configureDisplay(window.innerWidth,window.innerHeight),
-      (this.renderer.shadowMap.enabled = e === "high"),
-      (this.sun.castShadow = e === "high"),
+      (this.renderer.shadowMap.enabled = e !== "low"),
+      (this.sun.castShadow = e !== "low"),
       this.composer &&
         (this.composer.setPixelRatio(this.renderer.getPixelRatio()),
         this.composer.setSize(window.innerWidth, window.innerHeight)),
@@ -55098,7 +55100,7 @@ function PL() {
     const t = JSON.parse(e);
     return {
       muted: !!t.muted,
-      quality: t.quality === "low" ? "low" : "high",
+      quality: !handheld && t.quality === "balanced" ? "balanced" : t.quality === "low" ? "low" : "high",
       acrylic: !handheld && t.acrylic === true,
       fieldSize: !handheld && t.fieldSize === true,
       autoCinema: t.autoCinema !== !1,
@@ -65831,10 +65833,11 @@ class c8 {
       this.refreshView());
   }
   toggleQuality() {
-    ((this.quality = this.quality === "high" ? "low" : "high"),
-      this.view.setQuality(this.quality),
-      this.persistSettings(),
-      this.refreshView());
+    const presets = handheld ? ["high", "low"] : ["high", "low", "balanced"];
+    this.quality = presets[(presets.indexOf(this.quality) + 1) % presets.length];
+    this.view.setQuality(this.quality);
+    this.persistSettings();
+    this.refreshView();
   }
   toggleLabels() {
     ((this.showLabels = !this.showLabels), this.refreshView());
@@ -70360,7 +70363,7 @@ function f8() {
                               M.jsx("span", { children: "Graphics quality" }),
                               M.jsx("b", {
                                 children:
-                                  t.quality === "high" ? (handheld?"High":"Desktop High") : "Performance",
+                                  { high: handheld ? "High" : "Cinematic", balanced: "Balanced", low: "Performance" }[t.quality],
                               }),
                             ],
                           }),

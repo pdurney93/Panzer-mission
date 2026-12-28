@@ -56,7 +56,11 @@ void main(){
     vec3 cloud=textureLod(atlas,(cell+clamp(uv+warp,.024,.976))*.25,0.).rgb;
     float rho=cloud.r*(1.-smoothstep(.35,.475,length(local)));
     float flame=shape.y;
-    rgb*=.27+1.19*cloud.g+.17*(local.y+.5);
+    // Warm backscatter at the thin edges and cool, denser shadowed cores.
+    float rim=smoothstep(.03,.28,rho)*(1.-smoothstep(.28,.73,rho));
+    rgb*=.21+1.25*cloud.g+.19*(local.y+.5);
+    rgb*=mix(vec3(1.),vec3(.78,.83,.9),rho);
+    rgb+=vec3(.12,.092,.058)*rim*cloud.g;
     float heat=flame*clamp(1.43*cloud.b+.25*cloud.g+.06,0.,1.);
     rgb+=vec3(2.9,1.12,.3)*heat*smoothstep(.04,.305,heat)*vec3(1.,clamp(heat,.13,1.6),min(heat*heat,1.3));
     alpha*=rho;

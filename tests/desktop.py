@@ -47,6 +47,8 @@ def exercise(page, url):
     assert ev("v.qualityTier==='low' && v.display.samples===0")
     assert not style.is_visible()
     quality.click()
+    assert ev("v.qualityTier==='balanced' && v.display.shadow===2048 && v.sun.castShadow")
+    quality.click()
     assert ev("v.qualityTier==='high' && v.acrylic")
     ev("""()=>{
         game.resume();

@@ -35,7 +35,12 @@ export function structures(v, { Parts, merge, texture, instances, shade, rooms }
           float patina=texture2D(stains,tc*.64).r;
           diffuseColor.rgb*=clamp(.14+grain.r*1.45+patina*.81,.46,1.81);
           diffuseColor.rgb*=.66+.46*smoothstep(-.18,.13,wallPos.y+.2*(grain.r-.5));
-          diffuseColor.rgb+=grain.g*.042;
+          // Runoff and rising damp break up repeated facades.
+          float streak=texture2D(stains,tc*vec2(9.,.61)).g;
+          float damp=1.-smoothstep(.015,.18,wallPos.y+.08*(streak-.5));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.64,.53),damp);
+          diffuseColor.rgb*=.92+.18*streak;
+          diffuseColor.rgb+=grain.g*.024;
         `,
           );
       };
@@ -389,6 +394,9 @@ export function structures(v, { Parts, merge, texture, instances, shade, rooms }
       for(let j=1;j<=190;j++){
         const x=(rand(j*3)-.5)*w*1.29, z=(rand(j*3+1)-.5)*d*1.61;
         const size=.013+.028*rand(j*3+2);
+        if (j%6===0) {
+          rubble.box(0x873f28,size*1.6,.006,size,x,.018,z,j*.47,j*.81);
+        }
         rubble.box([0x67584a,0xa4947c,0x835945,0x473a33][j%4],
           size,.017,size*.64,x,(Math.abs(x)>w*.52||Math.abs(z)>d*.52 ? .006 : .031)+size*rand(j*7)*.68,z,j*.83,j*1.24,j*.3);
       }

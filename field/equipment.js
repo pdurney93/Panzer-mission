@@ -1023,7 +1023,11 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
          textile=mix(textile,vec3(.085,.052,.025),.18*wet);
          vec3 flesh=base*vec3(.91,.84,.77)*clamp(.67+.46*dust+.22*oxide.g,.51,1.1);
          flesh*=mix(.66,1.,smoothstep(-.5,.05,localN.y));
-         if(surfaceKind==1.) textile*=.93+.19*max(localN.y,0.);
+         if(surfaceKind==1.) {
+           float seams=pow(1.-abs(localN.y),3.);
+           textile*=.86+.29*max(localN.y,0.)+.14*seams*pepper;
+           textile=mix(textile,vec3(.145,.105,.067),wet*.22);
+         }
          diffuseColor.rgb=mix(mix(textile,flesh,skin),plate,paint);
        `,
             )

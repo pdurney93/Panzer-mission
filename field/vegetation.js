@@ -24,6 +24,7 @@ export function vegetation(
     roughness: 1,
     vertexColors: true,
   });
+  const windTime = { value: 0 };
   function canopy(name, threshold) {
     const m = v.material({
       map: texture(v, name + ".webp"),
@@ -45,6 +46,17 @@ export function vegetation(
           transformed.y*=1.-.97*smoothstep(.08,.7,tr.r+tr.g*.64);
         `);
       }
+      s.uniforms.windTime = windTime;
+      s.vertexShader = "uniform float windTime;\n" + s.vertexShader.replace(
+        "#include <project_vertex>",
+        `
+          vec2 rootXZ=instanceMatrix[3].xz;
+          float phase=dot(rootXZ,vec2(1.73,.82))+windTime*1.47;
+          float gust=sin(phase)+.31*sin(phase*2.13+position.y*4.);
+          transformed.xz+=vec2(.016,.006)*gust*clamp(transformed.y,0.,1.2);
+          #include <project_vertex>
+        `,
+      );
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <normal_fragment_begin>",
@@ -145,7 +157,8 @@ export function vegetation(
       .multiplyScalar(3)
       .round()
       .multiplyScalar(1 / 3);
-    const key = [p.x, p.y, p.z].join(",");
+    windTime.value = v.elapsed;
+    const key = [p.x, p.y, p.z, v.qualityTier].join(",");
     if (key === previous) return;
     previous = key;
     v.cutawayKey = null;
@@ -159,8 +172,9 @@ export function vegetation(
       colors,
     } of buckets) {
       items.length = 0;
-      const d = limit * limit;
-      if (p.y < limit + 2 || far)
+      const range = limit * (v.qualityTier === "low" ? .62 : v.qualityTier === "balanced" ? .82 : 1);
+      const d = range * range;
+      if (p.y < range + 2 || far)
         for (let i = 0; i < sites.length; i++) {
           const item = sites[i],
             j = items.length;

@@ -36,7 +36,10 @@ export function makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh }) {
      float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
      vec3 sky=mix(vec3(.065,.079,.059),vec3(.21,.23,.24),grazing);
      vec3 image=mix(sky,reflection,reflecting);
-     outgoingLight=outgoingLight*.53+image*(.15+.38*grazing)+.114*(a.x+b.y);
+     float crest=smoothstep(.16,.45,a.x+b.y*.67);
+     vec3 depthTint=mix(vec3(.018,.042,.036),vec3(.09,.125,.12),grazing);
+     outgoingLight=outgoingLight*.46+image*(.19+.52*grazing)+depthTint*.44;
+     outgoingLight+=vec3(.14,.16,.17)*crest*(.25+.75*grazing);
      #include <opaque_fragment>
    `,
       );

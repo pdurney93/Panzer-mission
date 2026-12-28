@@ -208,7 +208,9 @@ function followSquad(view, c, id, time) {
 // The camera follows a public event. It never moves either combatant or
 // promotes a previously unobserved shooter to the subject of a reverse shot.
 export function frameFilm(view, c, frame) {
-  const { shot, t, time } = frame;
+  const { shot, time } = frame;
+  // Ease camera motion only. Action and cut times follow the recording.
+  const t = frame.t * frame.t * (3 - 2 * frame.t);
   const { s, id, index, kind } = shot;
   const camera = view.camera,
     unit = c.modelScale;
@@ -246,7 +248,7 @@ export function frameFilm(view, c, frame) {
     lead = 0,
     zoom,
     roll = 0;
-  const seconds = shot.at + t * shot.length;
+  const seconds = shot.at + frame.t * shot.length;
   target.y += centre * unit;
   switch (kind) {
     case "establish":

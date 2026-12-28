@@ -375,10 +375,15 @@ export function fieldKit({
         float rut=smoothstep(.13,.96,route.b+.74*(leaves.g-.21)+.95*(mud.g-.13)+.62*(flecks.r-.24));
         float pool=route.b*smoothstep(.23,.31,dry.r+mud.r*.37+path.r*.21);
         float wet=max(bank,max(pool,rut*.65));
+        // A broken gravel shoulder follows the road mask, outside its packed centre.
+        float shoulder=4.*road*(1.-road)*(1.-bank);
+        float gravel=smoothstep(.21,.46,flecks.r+.4*dry.g);
         float exposed=max(road,bank);
         vec3 earth=mix(path*vec3(.97,.8,.68),mud*1.32,clamp(.66+.61*route.b+.44*bank,0.,1.));
         earth=mix(earth,leaves*vec3(.73,.78,.73),.26+.28*bank);
         col=mix(col,earth*vec3(.54,.47,.43)*(1.-.39*wet),exposed);
+        col=mix(col,vec3(.22,.184,.132)*(.42+dry.g),shoulder*gravel*.56);
+        col*=1.-.27*rut*(1.-bank);
         col*=clamp(.68+flecks.r*1.37,.53,1.32);
         col*=.81+1.06*blade.g;
         vec3 marks=tracksAt(soilXZ);
@@ -390,7 +395,7 @@ export function fieldKit({
         col=mix(col,mud*vec3(.93,.69,.48)*(.55+blade.r*1.4),heave*.89);
         float ridge=heave*.0022-gouge*.0026-printDepth*.0016;
         exposed=max(exposed,max(heave,gouge));
-        wet=max(wet,.6*gouge+.26*printDepth);
+        wet=clamp(max(wet,.6*gouge+.26*printDepth),0.,1.);
         diffuseColor.rgb=col*route.g*mix(vec3(.33,.4,.41),vec3(1.),ground.b);
       `,
           )
