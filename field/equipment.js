@@ -1,3 +1,5 @@
+import { enfield } from "./infantryKit.js";
+
 // Figures and equipment share the same mesh builder as the vehicle rigs.
 // A surface tag travels in the unused U coordinate when the parts merge.
 // Positions remain in joint space, including while a wheel or limb rotates.
@@ -8,9 +10,10 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     CANVAS = 1,
     HIDE = 2,
     SKIN = 3,
-    IRON = 4;
-  function tag(p, first, kind) {
-    for (let k = first; k < p.geos.length; k++) {
+    IRON = 4,
+    SMOCK = 6;
+  function tag(p, first, kind, end=p.geos.length) {
+    for (let k = first; k < end; k++) {
       const u = p.geos[k].attributes.uv;
       for (let i = 0; i < u.count; i++) u.setX(i, kind * 16);
     }
@@ -117,7 +120,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     }
     p.add(g,col,x,y,z,rot);
   }
-  function face(p, c, x, y, z, axis, crew, variant) {
+  function face(p, c, x, y, z, axis, crew, variant, kit) {
     const skin = [0xb98765, 0xc79270, 0xab7959, 0xc1906e][variant];
     let begin = p.geos.length;
     // A single skin surface joins the jaw, cheeks, bridge and brow. Pack
@@ -199,6 +202,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     const tin = crew ? 0x645b40 : axis ? 0x54594b : 0x51553a;
     // Raise the brim over the eyes and taper down to protect the neck.
     const shell = p.geos.length;
+    const brim=kit==="commonwealth", para=kit==="airlanding";
     // Rolled rim with a deeper flare over the nape on the German helmet.
     form(
       p,
@@ -206,7 +210,14 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       x,
       y,
       z - 0.005,
-      [
+      brim ? [
+        [.002,.044,.052],[.001,.064,.072],[.004,.064,.072],
+        [.013,.049,.056],[.03,.042,.048],[.044,.029,.035],
+        [.049,.018,.021],[.05,0,0],
+      ] : para ? [
+        [-.003,.048,.055],[.002,.049,.057],[.023,.047,.053],
+        [.039,.042,.045],[.05,.032,.037],[.056,.018,.02],[.058,0,0],
+      ] : [
         [-0.001, 0.051, 0.062],
         [0.003, 0.052, 0.063],
         [0.009, 0.049, 0.058],
@@ -273,7 +284,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       }
     }
     // Cloth strips and foliage tucked into the helmet band.
-    if (!crew && (variant===1 || variant===3)) {
+    if (!crew && (para || variant===1 || variant===3)) {
       for (let j=0;j<12;j++) {
         const angle=j*2.4+variant;
         const r=.045+.004*Math.sin(11*j);
@@ -303,7 +314,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     }
     tag(p, begin, PAINT);
   }
-  function arm(p, cloth, shoulder, elbow, hand, side) {
+  function arm(p, cloth, shoulder, elbow, hand, side, fabric=CANVAS) {
     const sleeve = p.geos.length;
     const wrist = hand.map((v, i) => v * 0.82 + elbow[i] * 0.18);
     const a=new Vector(...shoulder), b=new Vector(...elbow), c=new Vector(...wrist);
@@ -338,7 +349,7 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     }
     shadedRings(p,g,cloth,n,shade);
     along(p, 0x64583f, wrist, hand, 0.021, 0.016, 9);
-    tag(p, sleeve, CANVAS);
+    tag(p, sleeve, fabric);
     const start = p.geos.length;
     p.sphere(0xb88561, 0.016, ...hand, 1, 1.13, 1.33);
     for (let j = 0; j < 4; j++) {
@@ -490,14 +501,17 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
     tag(p, 0, HIDE);
     return { knee, ankle };
   }
-  function infantry(p, c, axis, i, head, right, left, role) {
+  function infantry(p, c, axis, i, head, right, left, role, kit) {
+    const airborne=kit==="airlanding", british=airborne || kit==="commonwealth";
+    const jacket=airborne ? SMOCK : CANVAS;
     // A continuous seat under the jacket covers the hip pivots during a stride.
     p.sphere(0x585138,.071,0,.002,0,1.06,.41,.69);
     const fabric = axis
         ? [0x646d62, 0x595f51, 0x626657, 0x697062]
         : [0x887655, 0x786849, 0x827455, 0x706047],
-      cloth = fabric[i%4],
+      cloth = airborne ? 0x99815b : british ? [0x78694e,0x776444,0x706449,0x726144][i%4] : fabric[i%4],
       web = axis ? 0x483a29 : 0x998354;
+    const torso=p.geos.length;
     form(
       p,
       cloth,
@@ -550,10 +564,12 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       p.box(web, 0.021, 0.024, 0.109, s * 0.045, 0.207, 0.032, 0.08);
       p.box(0x4a4031, 0.029, 0.024, 0.014, s * 0.05, 0.142, 0.082, -0.14);
       p.box(0xb1a077, 0.021, 0.012, 0.016, s * 0.05, 0.142, 0.083, -0.14);
-      parcel(p, 0x615639, s * 0.045, 0.065, 0.074, 0.052, 0.055, 0.039, 0.009);
-      p.box(web, 0.051, 0.022, 0.009, s * 0.045, 0.079, 0.095);
-      p.box(0x463b2d, 0.008, 0.015, 0.005, s * 0.045, 0.067, 0.101);
-      p.box(0xa89876, 0.005, 0.006, 0.006, s * 0.045, 0.069, 0.103);
+      if(!british){
+        parcel(p, 0x615639, s * 0.045, 0.065, 0.074, 0.052, 0.055, 0.039, 0.009);
+        p.box(web, 0.051, 0.022, 0.009, s * 0.045, 0.079, 0.095);
+        p.box(0x463b2d, 0.008, 0.015, 0.005, s * 0.045, 0.067, 0.101);
+        p.box(0xa89876, 0.005, 0.006, 0.006, s * 0.045, 0.069, 0.103);
+      }
       p.box(0x514b34, 0.015, 0.118, 0.016, s * 0.036, 0.13, -0.113, 0.11);
     }
     // Haversack, folded flap, blanket with binding straps, canteen and tool.
@@ -640,14 +656,26 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
         0.0015,
       );
     }
-    tag(p, 0, CANVAS);
+    tag(p,0,CANVAS);
+    if(airborne)tag(p,torso,SMOCK,torso+1);
+    if(british){
+      const first=p.geos.length;
+      // Tall canvas basic pouches, folded flaps and individual closures.
+      for(const s of sides){
+        parcel(p,web,.057*s,.097,.071,.046,.092,.04,.009,-.13);
+        parcel(p,0x867857,.057*s,.132,.091,.048,.025,.011,.005,-.13);
+        p.box(0x52492f,.01,.036,.004,.057*s,.116,.096,-.13);
+        p.cyl(0x9c875b,.003,.003,.004,.057*s,.109,.1,pi/2);
+      }
+      tag(p,first,CANVAS);
+    }
     arm(
       right,
       cloth,
       [0.078, 0.179, 0.032],
       [.105+.004*i, .1+i*.006, .098],
       [0.055, 0.179, 0.143],
-      1,
+      1,jacket,
     );
     arm(
       left,
@@ -655,11 +683,16 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
       [-0.075, 0.181, 0.034],
       [-0.066, 0.119, 0.167],
       [0.033, 0.18, 0.255],
-      -1,
+      -1,jacket,
     );
-    face(head,c,.021,.242+.003*i,.09,axis,false,i%4);
+    face(head,c,.021,.242+.003*i,.09,axis,false,i%4,kit);
   }
   function rifle(p, c, axis) {
+    if (!axis) {
+      enfield(p);
+      tag(p, 0, HIDE);
+      return;
+    }
     p.profile(
       0x654127,
       [
@@ -1052,7 +1085,8 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
          vec3 oxide=texture2D(grime,uvw*.77).rgb;
          float dust=texture2D(grime,sheet*2.82).r;
          float pepper=texture2D(coat,uvw*3.9).r;
-         float fabric=1.-step(.4,abs(surfaceKind-1.));
+         float smock=1.-step(.4,abs(surfaceKind-6.));
+         float fabric=smock+1.-step(.4,abs(surfaceKind-1.));
          float skin=1.-step(.4,abs(surfaceKind-3.));
          float hide=1.-step(.4,abs(surfaceKind-2.));
          float paint=1.-min(1.,fabric+skin+hide);
@@ -1073,6 +1107,15 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
              +.84*cos(q.x*29.-q.y*14.))*.73+.38*cos(q.y*26.+q.x*9.);
            base=mix(base*.78,vec3(.076,.092,.041),smoothstep(.1,.39,band));
            base=mix(base,vec3(.149,.07,.032),smoothstep(.35,.65,-band));
+         }
+         if(smock>.5){
+           // Two overlapping brush directions, anchored to each cloth panel.
+           vec2 q=vec2(P.x+.63*P.z,P.y-.26*P.z);
+           float dry=.34*(pepper-.39)+.46*(dust-.5);
+           float green=sin(83.*q.x+38.*q.y+1.6*sin(48.*q.y)+dry);
+           float brown=sin(71.*q.y-55.*q.x+1.7*cos(34.*q.x)+dry);
+           base*=mix(vec3(1.),vec3(.39,.63,.49),smoothstep(.07,.38,green+dry));
+           base*=mix(vec3(1.),vec3(.64,.41,.34),smoothstep(.38,.58,brown-dry));
          }
          float l=dot(base,vec3(.32,.54,.14));
          vec3 plate=mix(base,vec3(l),.23)*vec3(.92,.99,.91);

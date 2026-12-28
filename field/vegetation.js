@@ -33,7 +33,7 @@ export function vegetation(
       vertexColors: true,
       roughness: 1,
       metalness: 0,
-      envMapIntensity: 0.14,
+      envMapIntensity: 0.30,
     });
     // The normals describe the volume of the plant, including on the backs
     // of the leaves. The small transmitted component keeps shaded tips alive.
@@ -68,6 +68,8 @@ export function vegetation(
         `);
         // Roll off sunlit tips before bloom, retaining the texture hue.
         s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
+          // Keep some skylight inside a dense double-sided canopy.
+          outgoingLight+=diffuseColor.rgb*vec3(.14,.18,.12);
           float peakLeaf=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
           outgoingLight/=1.+max(0.,peakLeaf-.56)*.78;
           #include <opaque_fragment>
@@ -112,12 +114,20 @@ export function vegetation(
     height,
     tint,
     grass = false,
+    twig = false,
   ) {
-    const g = new Plane(width, height, 2, grass ? 1 : 2),
+    const g = new Plane(width, height, 2, twig ? 3 : grass ? 1 : 2),
       { position: p, normal: n, uv } = g.attributes;
     for (let j = 0; j < p.count; j++) {
       const u = uv.getX(j) - 0.5,
         f = uv.getY(j);
+      if(twig) {
+        // Fan out from the stem, then narrow again at the terminal bud.
+        p.setX(j,width*u*(.22+.78*Math.sin(Math.PI*f)));
+        p.setY(j,height*f);
+        p.setZ(j,height*(.65*u*u-.16*f+.39*f*f));
+        continue;
+      }
       p.setY(j, height * f * (grass ? 1 - u * u * 2.01 : 1));
       p.setZ(j, height * (0.44 * u * u - 0.21 * f * f));
     }
@@ -137,7 +147,7 @@ export function vegetation(
     for (let j = 0; j < a.color.count; j++) {
       const tip = a.uv.getY(j);
       const k = grass ? .18 + 1.09*tip :
-        (.32 + .8*tip) * (.66 + .34*Math.min(1,base.y+Math.hypot(base.x,base.z)));
+        (twig ? .68+.79*tip : .42+.76*tip) * (.66 + .34*Math.min(1,base.y+Math.hypot(base.x,base.z)));
       a.color.setXYZ(
         j,
         k * a.color.getX(j),
@@ -295,20 +305,26 @@ export function vegetation(
         const tint = pine ? (j%3 ? 0xbacbb7 : 0xe1dfa6) :
           rnd() < .35 ? 0xe0c481 : 0xdae1ab;
         if (pine) {
-          // Whorls start near the trunk, with a low skirt and upright leaders.
-          // The two side fans hang from the main branch in different planes.
-          const pitch=1.65-.83*f+(rnd()-.5)*.47;
-          if (!handheld && k%2===0) {
-            const inner=origin.clone().lerp(end,.36);
-            spray(tips,inner,az+.23,.64+.45*rnd(),rnd()-.5,
-              size*1.13,size*1.04,0x9fb493);
+          // A drooping bough has short upward leaders and paired lateral
+          // shoots. Their stems meet the branch, including at grazing angles.
+          const pitch=1.54-.57*f+.41*(rnd()-.5);
+          const count=handheld ? 1 : 3;
+          for(let q=0;q<count;q++) {
+            const progress=(q+.24)/count;
+            const knot=origin.clone().lerp(end,progress);
+            const length=size*(.67-.28*progress);
+            for(const side of [-1,1]){
+              const angle=az+side*(.58+.61*rnd());
+              const droop=pitch+.71*(rnd()-.5);
+              const fork=knot.clone().add(new Vector(
+                Math.sin(angle)*length*.64,Math.cos(droop)*length*.58,
+                Math.cos(angle)*length*.64));
+              if(!handheld)stick(wood,knot,fork,.0032,.0009);
+              spray(tips,knot,angle,droop,side*(.34+.57*rnd()),
+                length*1.08,length*1.31,tint,false,true);
+            }
           }
-          spray(tips,origin,az,pitch,.34-rnd()*.68,size*1.04,size*1.34,tint);
-          if (!handheld) for (const sign of [-1,1]) {
-            const fork=origin.clone().lerp(end,.48+.45*rnd());
-            spray(tips,fork,az+sign*(.52+.35*rnd()),pitch+.44*rnd(),
-              sign*(.52+.54*rnd()),size*.65,size*.76,tint);
-          }
+          spray(tips,end,az,pitch-.33,rnd()-.5,size*.66,size*.87,0xd5dfad,false,true);
           continue;
         }
         for (const s of [-1, 1]) {
@@ -343,11 +359,11 @@ export function vegetation(
     if (!bush && !handheld) {
       for(let k=0;k<6;k++){
         const angle=k*2.399;
-        const radius=(pine ? .061 : .091)*(1+.25*Math.cos(11*k));
+        const radius=(pine ? .065 : .105)*(1+.36*Math.cos(11*k));
         const x=radius*Math.sin(angle),z=radius*Math.cos(angle);
-        const buttress=new Vector(x*.46,.036,z*.46);
-        stick(wood,new Vector(0,pine ? .104 : .139,0),buttress,pine ? .014 : .022,.019);
-        stick(wood,buttress,new Vector(x,-.009,z),.019,.006);
+        const buttress=new Vector(x*.37+.009*Math.sin(k),.024,z*.37);
+        stick(wood,new Vector(0,.051+.016*Math.sin(k),0),buttress,pine ? .013 : .018,.011);
+        stick(wood,buttress,new Vector(x,-.004,z),.011,.003);
       }
     }
     const limit = bush ? 3.3 : handheld ? 4.7 : 6.3,

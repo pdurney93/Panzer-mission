@@ -153,7 +153,7 @@ export const finish = {
    vec2 tangent=px*clamp(edge/(min(abs(edge.x),abs(edge.y))+.055),-4.,4.);
    vec3 mid=(texture2D(tDiffuse,vUv+tangent*.28).rgb+texture2D(tDiffuse,vUv-tangent*.28).rgb)*.5;
    float mask=smoothstep(.115,.32,length(edge));
-   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*(film>1.5 ? .038 : .119)*(1.-mask);
+   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*(film>0.5 ? .029 : .105)*(1.-mask);
    float l=luma(c);
    if(desktop>.5){
      float close=clamp(film,0.,1.);
@@ -163,7 +163,9 @@ export const finish = {
      c=mix(vec3(l),c,.96);
      c+=vec3(-.012,.004,.018)*(1.-smoothstep(.14,.54,l))*close;
      c+=vec3(.021,.004,-.015)*smoothstep(.49,.97,l)*close;
-     c=(c-.39)*(1.074+.034*close)+.405;
+     // Ease the toe in close views so shaded fabric and bark retain detail.
+     c=(c-.39)*(1.074-.049*close)+.405;
+     c+=vec3(.012,.014,.017)*close*(1.-smoothstep(.025,.22,l));
      c-=.095*smoothstep(.79,1.18,c)*close;
      vec2 q=vUv-.5;
      c*=1.-(.06+.16*close)*smoothstep(.04,.57,dot(q,q));

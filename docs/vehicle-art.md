@@ -42,3 +42,19 @@ textures or new third-party mesh files are distributed.
   [Vehicle dimensions](https://www.alanhamby.com/technical.html) and
   [hull sections](https://tiger1.info/EN/Hull-dimensions.html) inform the
   6.316 m body, 8.45 m reach and combat tracks.
+
+## Infantry in the 1944 browser missions
+
+The [National Army Museum No. 4](https://collection.nam.ac.uk/detail.php?acc=1982-04-759-4)
+informed the exposed muzzle and rear sight of the British rifle mesh.
+The [Airborne Assault Museum smock history](https://paradata.org.uk/content/4663703)
+and [Oosterbeek photograph](https://paradata.org.uk/archive/non-premium/photos/photos-batch-2/4521258-four-paratroopers-amid-debris-in-oosterbeek)
+informed the sand, green and brown fabric and the airborne silhouette.
+
+The Arnhem and Oosterbeek battles, Wolfheze and Driel use a representative
+British airborne equipment set. Carpiquet, Villers-Bocage, Goodwood and
+Mont Ormel use the brimmed helmet and battledress. The same kit represents
+multiple nationalities at mixed positions. Individual weapons, helmet
+variants and mixed relief units are simplified. Omaha and Best retain US
+rifles. The choice is cosmetic and the rifle follows the existing animation
+and muzzle point.

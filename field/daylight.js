@@ -43,11 +43,15 @@ export function outdoorLight(view, close) {
   // near ground level and wet steel reflect the much brighter sky.
   hemi.color.setHex(clear ? 0xc0d6ff : 0xd3dff0);
   hemi.groundColor.setHex(snow ? 0xd1d7dd : 0x928367);
-  hemi.intensity = clear ? 1.15 - 0.18 * close : snow ? 1.88 : 1.47;
+  hemi.intensity = clear ? 1.19 - .10 * close : snow ? 1.88 : 1.52 + .36 * close;
+  // Cloud cover spreads the key light. Preserve contact below vehicles
+  // without cutting hard black leaf silhouettes into the ground.
+  sun.shadow.intensity = clear ? .94 : (rain ? .58 : .67);
+  sun.shadow.radius = clear ? 1.1 : 2.1;
   sun.color.setHex(clear ? 0xffebcb : 0xe3ecfa);
-  sun.intensity = clear ? 4.95 + close * 1.48 : rain ? 1.78 : 2.52;
+  sun.intensity = clear ? 4.95 + close * 1.48 : rain ? 1.67 : 2.31;
   sun.position.y = clear ? 23 - 6 * close : 38;
-  scene.environmentIntensity = clear ? 0.58 : 0.49;
+  scene.environmentIntensity = clear ? 0.58 : 0.56;
   scene.fog.color.setHex(
     clear ? 0x98afbe : rain ? 0x91a1af : snow ? 0xd0d5dd : 0xb6c2ca,
   );

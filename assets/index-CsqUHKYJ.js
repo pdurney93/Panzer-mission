@@ -1,3 +1,4 @@
+import { infantryKit } from "../field/infantryKit.js";
 import { periodUnits } from "../field/theatre.js";
 import { periodRig, firefly } from "../field/periodVehicles.js";
 import { loadout, chooseRound, expend } from "../field/simulation/ammunition.js";
@@ -49839,7 +49840,8 @@ function $M(n, e) {
     }
   );
 }
-function xL(n, e, templates, count, team) {
+function xL(n, e, templates, count, team, mission) {
+  const kit=infantryKit(mission,n);
   const t = Tc(n), i = new xt(), r = new xt();
   r.position.y = 0.012;
   i.add(r);
@@ -49847,7 +49849,7 @@ function xL(n, e, templates, count, team) {
   for (const [h,p,d] of formation.slice(0,count)) {
     const variant=o.length===0 ? 0 : 1+(o.length-1)%4;
     const role=team?.[o.length]?.role ?? (variant===0 ? "radio" : "rifle");
-    const key=n+":"+variant+":"+role;
+    const key=kit+":"+variant+":"+role;
     if (templates.has(key)) {
       const man=figure(templates.get(key).clone(),h,p,d);
       r.add(man.group);
@@ -49895,7 +49897,7 @@ function xL(n, e, templates, count, team) {
     ((b.position.y = _), m.add(b));
     const w = new Bi();
     const head=new Bi(), right=new Bi(), left=new Bi();
-    field.infantry(w,t,n==="axis",variant,head,right,left,role);
+    field.infantry(w,t,n==="axis",variant,head,right,left,role,kit);
     w.buildInto(b,e);
     for (const [parts,x,y,z] of [[head,.016,.22,.073],[right,.078,.179,.032],[left,-.075,.181,.034]]) {
       const joint=parts.buildInto(b,e);
@@ -49905,9 +49907,9 @@ function xL(n, e, templates, count, team) {
     const S = new xt();
     S.position.set(0.042, 0.198, 0.175);
     b.add(S);
-    if(n==="axis") {
+    if(kit!=="us") {
       const E = new Bi();
-      field.rifle(E,t,true);
+      field.rifle(E,t,kit==="german");
       E.buildInto(S,e);
     } else {
       const rifle=new Tt(fieldMesh("garand",vi,an),e);
@@ -49944,11 +49946,12 @@ function xL(n, e, templates, count, team) {
     wheels: [],
     wheelRadius: 0.12,
     soldiers: o,
+    kit,
     labelHeight: 1.95,
     barrelLength: 0.3,
   };
 }
-function bL(n, e, t, templates) {
+function bL(n, e, t, templates, mission) {
   switch (n.archetype) {
     case "firefly":
     case "shermanUK":
@@ -49974,7 +49977,7 @@ function bL(n, e, t, templates) {
       return $M(e, t);
     default:
       return n.cls === "infantry"
-        ? xL(e, t, templates, n.maxStrength,n.team)
+        ? xL(e,t,templates,n.maxStrength,n.team,mission)
         : n.cls === "antiTank"
           ? $M(e, t)
           : n.cls === "recon"
@@ -50715,7 +50718,7 @@ class k1 {
         custom = theatre && periodRig(theatre,{
           Group:xt, Parts:Bi, Point:pi, material:i, field, plates, c:Tc(v),
         }),
-        b = custom || bL(m, v, m.cls === "infantry" ? uniform : i, templates),
+        b = custom || bL(m, v, m.cls === "infantry" ? uniform : i, templates,e.state.scenarioId),
         _ =
           this.hybridRules || m.facing !== void 0
             ? Ur(ws(m))
@@ -65828,7 +65831,15 @@ class c8 {
     v.camera.position.copy(v.controls.target);
     v.camera.position.x += Math.sin(angle) * radius;
     v.camera.position.z += Math.cos(angle) * radius;
-    v.camera.position.y += 0.65 * fieldScale;
+    // Near eye level with the squad. Clear the terrain on reverse slopes.
+    v.camera.position.y = Math.max(v.camera.position.y +
+      (u.cls === "infantry" ? .29 : .49)*fieldScale, v.filmGround(v.camera.position)+.065);
+    const probe = v.controls.target.clone();
+    for (let i = 2; i < 12; i++) {
+      const f = i / 12;
+      probe.lerpVectors(v.controls.target, v.camera.position, f);
+      v.camera.position.y += Math.max(0, (v.filmGround(probe) + .03 - probe.y) / f);
+    }
     v.controls.update();
     this.hoverHex = null;
     this.hoverScreen = null;

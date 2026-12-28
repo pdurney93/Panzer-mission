@@ -215,7 +215,7 @@ export function fieldKit({
       depthWrite: false,
     });
     v.updateSky=()=>{
-      const sunny=v.qualityTier==="high" && v.daylight && v.weather==="clear";
+      const sunny=v.qualityTier!=="low" && v.daylight && v.weather==="clear";
       skyMat.map=sunny?v.daylight:mist;
       v.sky.rotation.y=sunny?.04:2.4;
     };
@@ -740,7 +740,7 @@ export function fieldKit({
             v.landscape.nearLot(X, Z, 0.08)
           )
             continue;
-          const s = 0.24 + .67 * rnd();
+          const s = 0.18 + .51 * rnd();
           ferns.push({
             x: X,
             z: Z,
