@@ -85,6 +85,8 @@ export function openOrders(g) {
         ? " · damaged " + u.parts.join(", ") + " · repair via Resupply"
         : ""),
   );
+  const wait=o.stoppage(u);
+  if(wait) add("p","Clearing weapon stoppage · "+wait+"s remaining");
   const rack=loadout(u);
   if (rack) add("p","Ammunition · AP "+rack.ap+" · HE "+rack.he+" engagements");
   if (rack && rack.capacityAP>0 && rack.capacityAP<u.maxAmmo) {

@@ -141,7 +141,7 @@ Metric review timing is continuous between recorded events. Authoritative attack
 ## Recording the campaign runs
 
 - [x] GitHub [run 52183685081](https://github.com/pdurney93/Panzer-mission/actions/runs/52183685081) passed. Three checkpoint tests passed locally, including order histories and refusal of changed prior mission orders. The recorder checks the expected core progression, active units and paths and captures the plotted orders screen.
-- [ ] Verify the six-chapter movie after all frames have rendered.
+- [x] All six chapters verified. See the delivery checks below.
 
 ## Artillery relief and replay
 
@@ -172,3 +172,10 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] Captured four Havel Gate lots using fixed cameras in High at 1280×720. Added open window recesses, partition walls, floors, a stove and sideboard, rain pipes and ironwork to both residential kits across maps. The first comparison exposed stretched brick textures. Aligned wall courses in local space and repeated the four shots. See [matched cameras](render-tests/README.md#residential-lots).
 - The Android path retains simplified closed shells. The desktop rooms are visible through the openings. There is no room-by-room pathfinding, window firing logic or simulation of glass.
+
+## Crew service and delivery checks
+
+- [x] Temporary breech stoppages after discharge use an independent deterministic sample per engagement. Metric WEGO vehicles with mixed or HE racks can lose 10 to 25 seconds based on firing interval and crew availability. Rapid fire, wear and fatigue increase the risk. Field resupply services the gun. The default 0.012 base chance per engagement is provisional. Use `stoppageRate: 0` in a scenario to disable it. Classic rules, sequential play and small arms keep their previous behavior.
+- [x] All 45 Node tests and both full campaign order histories passed. The metric Chromium field test forced a stoppage at 55 seconds, checked five seconds remaining at the next turn, then verified restored range and resupply.
+- [x] The 90-second campaign film contains 2160 measured frames at 1280×720, 24 fps and six chapters. Each starts with three seconds of the actual plotted orders followed by a 12-second game review excerpt with game effects. The source was 6cdae17 with the campaign recorder subsequently committed in 4f1eef1. It predates room, mesh relief, stoppage and manual ammunition changes. The six orders histories were also verified after these changes. The 15-second Havel artillery clip used 4950076, with the newer relief and manual ammunition available. All recordings used local rendering.
+- [x] Chromium played, sought and downloaded both movies, verifying SHA-256 against the source bytes. The desktop Film Lab imported and downloaded the campaign movie offline. These checks use a loopback server and an isolated browser profile. They cannot establish how a recipient's ChatGPT client handles attachments.

@@ -38,7 +38,17 @@ def exercise(page, url):
       tile.damage=0;
       m.buildings=new Index([wall]);
       const events=[],strength=target.strength;
+      if(o.rules.metricGeometry){e.wegoSecond=55; o.rules.stoppageRate=1;}
       const result=e.applyStrike(gun,target,false,events);
+      if(o.rules.metricGeometry) {
+        if(e.getAttackRange(gun)!==0 || o.stoppage(gun)!==10) throw Error("Missing stoppage");
+        e.state.round++;e.wegoSecond=0;
+        if(o.stoppage(gun)!==5) throw Error("Stoppage clock");
+        e.wegoSecond=5;
+        if(!e.getAttackRange(gun))throw Error("Stuck weapon");
+        o.repair(gun);
+        if(gun.service)throw Error("Resupply failed to service weapon");
+      }
       if(result.outcome!=="blocked" || tile.damage!==1 || target.strength!==strength ||
          events[0].obstacle!=="building" || !(events[0].flight>0 && events[0].rise>0) ||
          !events[0].targetPost || m.transmission(a,b)>=.5)throw Error("Wall contact");

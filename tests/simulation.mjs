@@ -350,3 +350,20 @@ test("chosen ammunition follows the gun, falls back and resumes after supply",()
   delete u.preferredRound;
   assert.equal(expend(u,false),"HE");
 });
+
+import {checkBreech, firingDelay} from "../field/simulation/service.js";
+test("stoppages expire in battle time and do not consume extra ammunition",()=>{
+  const tank={id:3,ammo:6,magazine:{},crew:[{role:"loader",status:"wounded"}]};
+  assert.equal(checkBreech(tank,8,1,55,1),20);
+  assert.equal(firingDelay(tank,2,0),15);
+  assert.equal(firingDelay(tank,2,15),0);
+  const saved=structuredClone(tank);
+  for(let i=0;i<32;i++){
+    const a=checkBreech(tank,197+i,3+i,5,.35);
+    assert.equal(checkBreech(saved,197+i,3+i,5,.35),a);
+    assert.deepEqual(saved,tank);
+  }
+  assert.equal(tank.ammo,6);
+  assert.equal(checkBreech({id:0},8,2,10,1),0);
+  assert.equal(checkBreech(tank,8,2,10,0),0);
+});

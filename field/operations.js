@@ -1,3 +1,4 @@
+import { checkBreech, firingDelay } from "./simulation/service.js";
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
 import { profiles, vehicleTonnes } from "./scale.js";
 import { canCross, sweptHull, reserveLeg, pivotHits, bridgeRails, routeHits } from "./simulation/motion.js";
@@ -332,7 +333,16 @@ export class Operations {
       this.rules,
     );
   }
+  stoppage(u) {
+    return firingDelay(u,this.e.state.round,this.e.wegoSecond??0);
+  }
+  afterFiring(u) {
+    if(!this.rules.metricGeometry || this.e.wegoSecond==null)return;
+    const delay=checkBreech(u,this.e.state.seed,this.e.state.round,this.e.wegoSecond,this.rules.stoppageRate);
+    if(delay && u.side===0)this.e.addLog(u.name+" · clearing weapon stoppage ("+delay+"s).","info");
+  }
   repair(u) {
+    delete u.service;
     const part = u.parts.shift();
     if (part === "tracks" || !part) u.immobilized = false;
     if (part) this.e.addLog(u.name + " repaired " + part + ".", "info");

@@ -17548,7 +17548,7 @@ function wS(n, e) {
   // Campaign cores may replace the scenario designer's default platform.
   // Rebuild derived positions, people and ammunition for the incoming type.
   if(n.archetype!==t.key) {
-    for (const field of ["crew","magazine","preferredRound","team","line","post"]) delete n[field];
+    for (const field of ["crew","service","magazine","preferredRound","team","line","post"]) delete n[field];
   }
   return (
     (n.archetype = t.key),
@@ -18550,7 +18550,7 @@ class Ir {
     return this.lineClear(e, t);
   }
   getAttackRange(e) {
-    if (e.parts?.includes("gun")) return 0;
+    if (e.parts?.includes("gun") || (this.wegoSecond!=null && this.ops?.stoppage(e))) return 0;
     return D2(e, this.isHybrid ? "hybrid" : "classic");
   }
   getVisibleHexes(e) {
@@ -19104,6 +19104,7 @@ class Ir {
         (r) =>
           r.id !== e.id &&
           r.cls === "artillery" && !r.parts?.includes("gun") &&
+          !(this.wegoSecond!=null && this.ops?.stoppage(r)) &&
           r.ammo > 0 &&
           !r.withdrawal && !r.supportUsed &&
           r.suppression < 4,
@@ -19311,7 +19312,11 @@ class Ir {
   applyStrike(e, t, i, r, o) {
     const round=expend(e,!i && R2(t));
     if(round) o={...o,round};
-    if(this.ops) return this.ops.strike(e,t,i,r,v=>this.resolveStrike(e,v,i,r,o),o?.opportunity);
+    if(this.ops) {
+      const result=this.ops.strike(e,t,i,r,v=>this.resolveStrike(e,v,i,r,o),o?.opportunity);
+      this.ops.afterFiring(e);
+      return result;
+    }
     return this.resolveStrike(e,t,i,r,o);
   }
   resolveStrike(e,t,i,r,o) {
