@@ -497,7 +497,7 @@ export function fieldKit({
         : (a + b - 1) * pos.getY(i + nx + 2) + (1 - b) * y1 + (1 - a) * y2;
     };
     decorate(v, points, v.soilHeight, shade);
-    structures(v, { Parts, merge, texture, instances, shade });
+    structures(v, { Parts, merge, texture, instances, shade, rooms: !handheld });
     makeRiver(v, water, { RenderTarget, ClipPlane, Vector, mesh });
     biome.needsUpdate = true;
   }

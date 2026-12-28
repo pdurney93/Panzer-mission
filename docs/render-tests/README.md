@@ -35,3 +35,19 @@ Desktop High, 1280 × 720, metric crew sight, Elbe Crossing on Standard, second 
 ![Sherman after](Sherman-after.png)
 
 Same capture, unit 7, Havel Gate frame 259 at 960 × 540, Godot 4.7.2 Forward+ on llvmpipe. The older converter used the wreck colour stream. The new one carries over bind-space UV, cavity, wear and material channels to an armour shader. Both images passed PNG validation. The renderer timed out during shutdown for both runs. These are image comparisons, not frame-time benchmarks.
+
+## Residential lots
+
+The left and right images in each row use the same lot, weather, metric Havel
+Gate start, Desktop High, 42° vertical field of view and 1280×720 viewport.
+The baseline is 4950076. The desktop kit now uses recessed openings, rooms,
+floors and ironwork. These are presentation models. The tactical building
+obstruction still uses the outer envelope.
+
+| Before | After |
+| --- | --- |
+| ![Cottage baseline](House-0-0-before.jpg) | ![Cottage rooms](House-0-0-after.jpg) |
+| ![Brick baseline](House-1-1-before.jpg) | ![Brick rooms](House-1-1-after.jpg) |
+
+Use `python tools/cinematic/capture_houses.py captures/lots`. Pass
+`--root` pointing to the baseline checkout to repeat the original views.

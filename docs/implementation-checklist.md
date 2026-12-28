@@ -167,3 +167,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] [GitHub run 52189248954](https://github.com/pdurney93/Panzer-mission/actions/runs/52189248954) succeeded. All 107 runtime files in the desktop archive and locally signed Android v27 APK matched the checkout. The offline touch checks passed the four viewport layouts, inspection, planning, gestures, reload and both turn modes in Chromium. No hardware device installation or Google Play signing was tested.
 - [x] The full Elbe Crossing turn-two Acrylic render from 2ac24a0 recovered its first 1441 frames after a Cloud restart. The 1920×1080 and 1280×720 copies passed media probes for 1800 frames of H.264 at 30 fps with 60 seconds of AAC audio. Chromium verified playback, seeking and byte-identical downloads over loopback. The original framebuffer was rendered offline using software WebGL. Those frame rates describe the exported movies.
+
+## Residential lots
+
+- [x] Captured four Havel Gate lots using fixed cameras in High at 1280×720. Added open window recesses, partition walls, floors, a stove and sideboard, rain pipes and ironwork to both residential kits across maps. The first comparison exposed stretched brick textures. Aligned wall courses in local space and repeated the four shots. See [matched cameras](render-tests/README.md#residential-lots).
+- The Android path retains simplified closed shells. The desktop rooms are visible through the openings. There is no room-by-room pathfinding, window firing logic or simulation of glass.

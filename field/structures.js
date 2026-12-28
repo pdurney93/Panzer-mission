@@ -1,8 +1,9 @@
+import { houseShell, alignMasonry, houseTrim } from "./rooms.js";
 import { houseSizes } from "./landscape.js";
 import { bridgeClear, worldMetre } from "./scale.js";
 // Local +Z is the house front and the bridge's longitudinal axis.
 // Build each kit once per map, then instance it at every selected site.
-export function structures(v, { Parts, merge, texture, instances, shade }) {
+export function structures(v, { Parts, merge, texture, instances, shade, rooms }) {
   const { lots, crossings } = v.landscape;
   const materials = new Map(),
     stains = texture(v, "bark_willow_diff", true);
@@ -167,8 +168,13 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
     const white = brick ? 0xdac5a2 : 0xe0dbca,
       frame = barn ? 0x423023 : 0x50473a;
     base.box(0x938574, w + 0.027, 0.202, d + 0.03, 0, -0.073, 0);
-    wall.box(
-      brick ? 0xd9c3b4 : barn ? 0x95836b : 0xfff1da,
+    const pigment=brick ? 0xd9c3b4 : barn ? 0x95836b : 0xfff1da;
+    if (rooms && !barn) {
+      houseShell(wall,trim,w,h,d,brick,pigment);
+      alignMasonry(wall,w,h,d);
+    }
+    else wall.box(
+      pigment,
       w,
       h - 0.02,
       d,
@@ -233,8 +239,15 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
             rot,
           );
         const out = rot === 0 ? side : Math.sign(x);
-        box(frame, 0.1, 0.141, 0.009, 0, 0, out * 0.004);
-        box(0x202526, 0.076, 0.117, 0.012, 0, 0, out * 0.005);
+        if (rooms && y<h) {
+          for (const edge of [-1,1]) {
+            box(frame,.008,.137,.023,.046*edge,0,-out*.006);
+            box(frame,.084,.008,.023,0,.063*edge,-out*.006);
+          }
+        } else {
+          box(frame, 0.1, 0.141, 0.009, 0, 0, out * 0.004);
+          box(0x202526, 0.076, 0.117, 0.012, 0, 0, out * 0.005);
+        }
         for (const X of [-0.042, 0, 0.042])
           box(white, 0.005, 0.125, 0.008, X, 0, out * 0.011);
         box(white, 0.088, 0.006, 0.009, 0, 0.013, out * 0.011);
@@ -266,6 +279,7 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
         for (const y of [0.04, h - 0.043])
           trim.box(frame, w, 0.018, 0.017, 0, y, z);
       }
+      if(rooms && !barn) houseTrim(trim,w,h,d,side,brick);
       const door = barn ? 0.248 : 0.103,
         top = barn ? 0.213 : 0.187;
       trim.box(
@@ -370,15 +384,7 @@ export function structures(v, { Parts, merge, texture, instances, shade }) {
         if(!ruined && (j<2||j>8))
           tiles.box(0x85614b,w/10+.001,.016,length*.8,x,h+rise*.38,d*.31,slope);
       }
-      // Preserve the courses across adjacent broken wall fragments.
-      for (const geo of masonry.geos) {
-        const {position,normal,uv}=geo.attributes;
-        for(let i=0;i<position.count;i++) {
-          const side=Math.abs(normal.getX(i))>.5;
-          const u=side ? position.getZ(i)/d : position.getX(i)/w;
-          uv.setXY(i,u+.5,(position.getY(i)-.02)/(h-.02));
-        }
-      }
+      alignMasonry(masonry,w,h,d);
       const rubble = new Parts();
       for(let j=1;j<=190;j++){
         const x=(rand(j*3)-.5)*w*1.29, z=(rand(j*3+1)-.5)*d*1.61;
