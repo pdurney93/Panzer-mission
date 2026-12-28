@@ -162,3 +162,8 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] Added optional Timed crossings for metric WEGO. All 44 Node checks passed, including opposing vehicles, staggered traffic, near misses, concurrent crossings and curved approaches. Chromium verified the setup checkbox, save/restore and reverse playback for an eight-metre move taking 5.011 s.
 - [x] With the option enabled, six Standard operations ran to completion with identical outcomes after repeating every turn from a save. Two were victories for the automated player. Alternative arrivals changed the second Elbe turn, so the earlier order fixtures are pinned to the default whole-corridor rule. Both default campaign histories passed all 71 turns again. See [movement assumptions](metric-prototype.md#timed-crossings-beta).
+
+## Release verification at 4950076
+
+- [x] [GitHub run 52189248954](https://github.com/pdurney93/Panzer-mission/actions/runs/52189248954) succeeded. All 107 runtime files in the desktop archive and locally signed Android v27 APK matched the checkout. The offline touch checks passed the four viewport layouts, inspection, planning, gestures, reload and both turn modes in Chromium. No hardware device installation or Google Play signing was tested.
+- [x] The full Elbe Crossing turn-two Acrylic render from 2ac24a0 recovered its first 1441 frames after a Cloud restart. The 1920×1080 and 1280×720 copies passed media probes for 1800 frames of H.264 at 30 fps with 60 seconds of AAC audio. Chromium verified playback, seeking and byte-identical downloads over loopback. The original framebuffer was rendered offline using software WebGL. Those frame rates describe the exported movies.
