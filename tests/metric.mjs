@@ -236,3 +236,16 @@ test("accelerating vehicles share a crossing only at separate times",()=>{
   assert.ok(reserveLeg(other,2,route,3,6,0,18,2));
   assert.throws(()=>reserveLeg([],3,east,3,6,0,12,7),RangeError);
 });
+
+test("map identifies friendly ammunition and ranging without revealing enemy details",()=>{
+  const units=[{id:1,side:0},{id:99,side:1}];
+  const record=playerRecord({kind:"turn-review",initialUnits:units,finalUnits:units,events:[
+    {type:"strike",unitId:1,targetId:99,munition:"AP",to:"1,2",targetPost:{x:97,z:99}},
+    {type:"strike",observerId:1,offmap:"he",spottingRound:true,excavated:true,to:"0,1",targetPost:{x:1,z:2,secret:"hidden"}},
+    {type:"strike",unitId:99,targetId:1,sourceVisible:false,munition:"HE",to:"1,3",from:"secret"},
+  ]});
+  assert.equal(record.events[0].munition,"AP");
+  assert.equal(record.events[1].spottingRound,true);
+  assert.deepEqual(record.events[1].targetPost,{x:1,z:2});
+  assert.doesNotMatch(JSON.stringify(record),/97|99|hidden|secret|"HE"/);
+});

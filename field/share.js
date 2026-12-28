@@ -18,12 +18,21 @@ strong{letter-spacing:.1em;color:#e9c475}canvas{width:100%;display:block;margin:
 button,select{color:inherit;background:#263632;padding:9px 15px;border:1px solid #68766a;border-radius:4px;font:inherit}
 input{flex:1;min-width:100px;accent-color:#e9c475}output{font-variant-numeric:tabular-nums}
 small{color:#bfc7bc}#turn{margin-right:auto}
+nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+#event{flex:1;min-width:190px;color:#e9c475}button:disabled{opacity:.45}
+#roster{display:flex;gap:6px;flex-wrap:wrap}
+#roster button{font-size:13px;padding:6px 9px}
+#roster button[aria-pressed=true]{background:#30597b;border-color:#89bfde}
+#roster button.lost{color:#ac9c8a;text-decoration:line-through}
+
 </style><main><header><strong>IRON FRONT COMMAND</strong><span id=turn></span>
 <small>Blue · friendly &nbsp; Red · observed movement &nbsp; Gold · fire</small></header>
 <canvas width=1440 height=880 aria-label="Turn replay map"></canvas>
 <footer><button id=play>Play</button><input id=seek type=range min=0 value=0 step=.01 aria-label="Elapsed seconds">
 <output></output><select aria-label="Speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option></select></footer>
-<p><small>Player view · Positions between reports are approximate. Contacts disappear when observation ends.</small></p></main>
+<nav aria-label="Review fire"><button id=previous>Previous shot</button><button id=next>Next shot</button><span id=event></span></nav>
+<section id=roster aria-label="Friendly strength"></section>
+<p><small>Choose a unit to trace its route. Numbers show remaining strength. Player view · Positions between reports are approximate. Contacts disappear when observation ends.</small></p></main>
 <script>(${playMap.toString()})(${payload},${distanceAt.toString()})</script>`;
 }
 
@@ -62,10 +71,31 @@ function playMap({record,terrain,radius},positionAt) {
     ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 16px system-ui";ctx.fillText(label,x,y+6);
   };
-  let t=0,playing=false,last;
+  const roster=new Map();
+  const shots=record.events.filter(e=>e.type==="strike" && e.to).sort((a,b)=>a.simTime-b.simTime);
+  const caption=e=>e.offmap?e.offmap.toUpperCase()+
+    (e.spottingRound?" ranging":e.adjusted===true?" adjusted":e.adjusted===false?" uncorrected":""):
+    e.unitId!=null?"Unit "+e.unitId+(e.munition?" · "+e.munition:""):"Incoming fire";
+  let t=0,playing=false,last,selected=null;
+  for(const u of record.initialUnits) {
+    const b=document.createElement("button");
+    b.onclick=()=>{selected=selected===u.id?null:u.id;draw()};
+    $("#roster").append(b);
+    roster.set(u.id,b);
+  }
+  function jump(e) {
+    if(!e)return;
+    playing=false;cancelAnimationFrame(frame);play.textContent="Play";
+    t=e.simTime;draw();
+  }
+  const past=()=>shots.findLast(e=>e.simTime<t-.001);
+  const future=()=>shots.find(e=>e.simTime>t+.001);
+  $("#previous").onclick=()=>jump(past());
+  $("#next").onclick=()=>jump(future());
   function draw(){
     ctx.putImageData(map,0,0);
     const units=new Map(record.initialUnits.map(u=>[u.id,{p:xy(u.q,u.r,u.post),strength:u.strength}]));
+    const route=selected==null?[]:[units.get(selected).p];
     for(const e of record.events){
       const dt=t-(e.simTime||0);
       if(dt<0)continue;
@@ -76,21 +106,51 @@ function playMap({record,terrain,radius},positionAt) {
         const a=i===0&&actor?actor.p:tile(e.path[i]);
         const b=tile(e.path[i+1],i===e.path.length-2?e.post:null);
         const p=a.map((v,k)=>v+(b[k]-v)*(f-i));
-        if(actor)actor.p=p;
+        if(actor) {
+          actor.p=p;
+          if(e.unitId===selected)route.push(p);
+        }
         else if(dt<(e.moveSeconds||5))mark(p,"?","#a34e3c");
       }
       if(e.type==="strike"&&e.to){
         const target=units.get(e.targetId);
         if(target&&dt>=(e.flight||0))target.strength-=e.casualties||0;
-        if(dt>(e.flight||0)+.9)continue;
         const p=tile(e.to,e.targetPost);
+        if(e.excavated && dt>=(e.flight||0)){
+          ctx.fillStyle="#332c20";ctx.strokeStyle="#c6a676";ctx.lineWidth=1;
+          ctx.beginPath();ctx.arc(...p,4,0,2*Math.PI);ctx.fill();ctx.stroke();
+        }
+        if(dt>(e.flight||0)+.9)continue;
         ctx.strokeStyle=e.offmap==="smoke"?"#dedfdd":"#ffe18b";ctx.lineWidth=4;ctx.beginPath();
         if(e.from){ctx.moveTo(...tile(e.from,e.post));ctx.lineTo(...p)}
         if(dt>=(e.flight||0)){ctx.moveTo(p[0]+22,p[1]);ctx.arc(...p,22,0,2*Math.PI)}
         ctx.stroke();
       }
     }
-    if(t>=end)for(const u of record.finalUnits)units.set(u.id,{p:xy(u.q,u.r,u.post),strength:u.strength});
+    if(t>=end){
+      units.clear();
+      for(const u of record.finalUnits)units.set(u.id,{p:xy(u.q,u.r,u.post),strength:u.strength});
+    }
+    if(route.length>1){
+      ctx.strokeStyle="#c7e7ff";ctx.lineWidth=3;ctx.beginPath();
+      for(const p of route)ctx.lineTo(...p);
+      ctx.stroke();
+    }
+    const focused=units.get(selected);
+    if(focused?.strength>0){
+      ctx.beginPath();ctx.arc(...focused.p,21,0,2*Math.PI);
+      ctx.lineWidth=3;ctx.strokeStyle="#f9dfa1";ctx.stroke();
+    }
+    for(const u of record.initialUnits){
+      const b=roster.get(u.id),value=Math.max(0,units.get(u.id)?.strength||0);
+      const label=u.id+" · "+u.archetype+" · "+value;
+      if(b.textContent!==label)b.textContent=label;
+      b.classList.toggle("lost",value===0);
+      b.setAttribute("aria-pressed",String(selected===u.id));
+    }
+    const current=shots.findLast(e=>e.simTime<=t+.001);
+    $("#event").textContent=current?current.simTime.toFixed(2)+" s · "+caption(current)+" → "+current.to:"Start of turn";
+    $("#previous").disabled=!past();$("#next").disabled=!future();
     for(const [id,u] of units)if(u.strength>0)mark(u.p,id,"#245c88");
     seek.value=t;clock.textContent=t.toFixed(1)+" / "+end.toFixed(1)+" s";
   }

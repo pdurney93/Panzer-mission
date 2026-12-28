@@ -23,7 +23,14 @@ export function playerRecord(clip) {
       case "strike":
         const support = own.has(e.observerId) && ["smoke","he"].includes(e.offmap);
         if (!source && !target && !support) break;
-        if (support) row.offmap=e.offmap;
+        if (support) {
+          row.offmap=e.offmap;
+          row.targetPost=offset(e.targetPost);
+          if(e.spottingRound)row.spottingRound=true;
+          if(typeof e.adjusted==="boolean")row.adjusted=e.adjusted;
+        }
+        if(source && ["AP","HE"].includes(e.munition))row.munition=e.munition;
+        if((target || support) && e.excavated)row.excavated=true;
         if (source || e.sourceVisible === true)
           Object.assign(row, { ...(source ? {unitId:e.unitId,post:offset(e.post)} : {}),
             from:e.from, flight:e.flight});
