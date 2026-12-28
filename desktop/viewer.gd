@@ -25,6 +25,9 @@ var stamp := 0
 var peak_memory := 0
 var wreck_material := StandardMaterial3D.new()
 var status: Label
+var timeline: HSlider
+var detached := false
+var looking := false
 var output := ""
 var capture_frames: Array[int] = []
 var rates := [0.25, 0.5, 1.0, 2.0, 4.0]
@@ -114,7 +117,21 @@ func _ready():
     status.position = Vector2(18,16)
     status.add_theme_constant_override("outline_size", 5)
     status.visible = not benchmark
-    if benchmark:
+    status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    if not benchmark and not args.has("--capture"):
+        timeline = HSlider.new()
+        hud.add_child(timeline)
+        timeline.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+        timeline.offset_left = 22
+        timeline.offset_right = -22
+        timeline.offset_top = -47
+        timeline.offset_bottom = -15
+        timeline.max_value = int(manifest.frames)-1
+        timeline.step = 1
+        timeline.focus_mode = Control.FOCUS_NONE
+        timeline.scrollable = false
+        timeline.value_changed.connect(seek_frame)
+    if benchmark or args.has("--capture"):
         DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
     if args.has("--capture"):
         var index := args.find("--capture")
@@ -153,6 +170,8 @@ func capture():
             push_error("Cannot write " + path)
             get_tree().quit(2)
             return
+    # Leave the Vulkan post-draw callback before closing the window.
+    await get_tree().process_frame
     get_tree().quit()
 
 func setup_light():
@@ -349,8 +368,9 @@ func show_frame(f: int):
     frame = clampi(f,0,int(manifest.frames)-1)
     for mat in contact_materials:
         mat.set_shader_parameter("sample_number",float(frame+1))
-    camera.transform = pose(cameras,frame*13)
-    camera.fov = cameras[frame*13+12]
+    if not detached:
+        camera.transform = pose(cameras,frame*13)
+        camera.fov = cameras[frame*13+12]
     for k in flashes.size():
         var fx: Dictionary = manifest.flashes[k]
         var age: float = (times[frame]-fx.at)/fx.length
@@ -376,7 +396,50 @@ func show_frame(f: int):
                 var charred: Material = wreck_material if track.wreck[frame] else null
                 if node.material_override != charred:
                     node.material_override = charred
-    status.text = "%d / %d   [ ]  %sx   Space  Pause    ← →  Step    Home  Restart    H  Hide" % [frame+1,manifest.frames,rates[rate]]
+    if timeline:
+        timeline.set_value_no_signal(frame)
+        refresh_status()
+
+func refresh_status():
+    var mode := "Free" if detached else "Director"
+    var control := "WASD  Move    Q / E  Height    Right drag  Look    Wheel  Lens" if detached else "← →  Step    Home  Restart    [ ]  Speed    H  Hide"
+    status.text = "%05.2f s     %d / %d     %sx     %s     Space  %s     F  Camera\n%s" % [
+        times[frame],frame+1,manifest.frames,rates[rate],mode,"Pause" if playing else "Play",control]
+
+func seek_frame(value: float):
+    playing = false
+    show_frame(roundi(value))
+    seconds = frame / float(manifest.fps)
+
+func toggle_camera():
+    detached = not detached
+    looking = false
+    if detached:
+        camera.rotation.z = 0
+    show_frame(frame)
+
+func _unhandled_input(event):
+    if not detached or not timeline:
+        return
+    if event is InputEventMouseButton:
+        if event.button_index == MOUSE_BUTTON_RIGHT:
+            looking = event.pressed
+        elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            camera.fov = clampf(camera.fov + (-3 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 3), 12, 95)
+    if event is InputEventMouseMotion and looking:
+        if not (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+            looking = false
+            return
+        camera.rotation.y -= event.relative.x * 0.003
+        camera.rotation.x = clampf(camera.rotation.x-event.relative.y*0.003,-1.55,1.55)
+
+func move_camera(delta: float):
+    var travel := Vector3(
+        int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
+        int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
+        int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+    var speed := 28.0 if Input.is_key_pressed(KEY_SHIFT) else 5.0
+    camera.position += travel.normalized().rotated(Vector3.UP,camera.rotation.y) * minf(delta,0.1) * speed
 
 func _unhandled_key_input(event):
     if benchmark or output != "" or not event.pressed or manifest.is_empty():
@@ -386,19 +449,25 @@ func _unhandled_key_input(event):
             rate = clampi(rate + (1 if event.keycode == KEY_BRACKETRIGHT else -1), 0, rates.size()-1)
             show_frame(frame)
         KEY_SPACE:
-            playing = not playing
+            if not event.echo:
+                playing = not playing
+                refresh_status()
+        KEY_F:
+            if not event.echo:
+                toggle_camera()
         KEY_HOME, KEY_LEFT, KEY_RIGHT:
-            playing = false
-            show_frame(0 if event.keycode == KEY_HOME else frame + (1 if event.keycode == KEY_RIGHT else -1))
-            seconds = frame / float(manifest.fps)
+            seek_frame(0 if event.keycode == KEY_HOME else frame + (1 if event.keycode == KEY_RIGHT else -1))
         KEY_H:
             status.visible = not status.visible
+            timeline.visible = status.visible
         KEY_ESCAPE:
             get_tree().quit()
 
 func _process(delta):
+    if detached:
+        move_camera(delta)
     if sound and sound.stream:
-        if not playing or rate != 2:
+        if not playing or rate != 2 or detached:
             sound.stop()
         elif not sound.playing or absf(sound.get_playback_position()-seconds) > 0.2:
             sound.play(seconds)

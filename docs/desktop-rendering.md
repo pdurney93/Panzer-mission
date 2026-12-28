@@ -115,3 +115,20 @@ They do not isolate GPU time, browser compositing or input latency. Record
 the display, CPU, GPU and driver separately. Check the renderer string and
 buffer dimensions before drawing conclusions. For a software-only smoke
 test add `--allow-software --frames 3 --headless` on Linux with Mesa.
+
+## Inspecting a recorded scene
+
+Drag the seek bar to pause at a frame. Press **F** to leave the director
+camera. Right-drag to look around, move with **W A S D**, descend or climb
+with **Q E**, hold Shift to travel faster and use the wheel to adjust the
+horizontal field of view. You can keep the camera still while stepping or
+playing the recorded action. Press **F** again to restore the director's
+pose, lens and audio at the current time. The precomputed sound mix is
+muted away from the original camera. **H** hides both the text and the bar.
+
+The camera can move through surfaces. It is an inspection tool for trusted
+local caches. It does not change visibility, combat state or the recorded
+trajectory. A full cache contains private tactical information, even if
+its original camera does not show it. Use the restricted allied cache
+when the other side must be excluded. Benchmarks and offline captures keep
+the recorded camera and have no interactive overlay.

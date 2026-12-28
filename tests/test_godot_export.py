@@ -162,6 +162,12 @@ class TestReplay(unittest.TestCase):
                 self.assertNotIn("SCRIPT ERROR", check.stdout)
                 self.assertNotIn("SHADER ERROR", check.stdout)
                 self.assertEqual(check.stdout.count("median_ms"), 2)
+                navigation = subprocess.run(["godot","--headless","--path",str(ROOT/"desktop"),
+                    "--script",str(ROOT/"tests"/"navigation.gd"),"--",str(cache)],
+                    capture_output=True,text=True,timeout=45)
+                self.assertIn("PASS native seek",navigation.stdout,navigation.stderr)
+                self.assertEqual(navigation.returncode,0)
+                self.assertNotIn("SCRIPT ERROR",navigation.stderr)
 
 
 if __name__ == "__main__":
