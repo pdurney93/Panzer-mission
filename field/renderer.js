@@ -1,3 +1,4 @@
+import { pasture } from "./illustration.js";
 import { deformGround } from "./groundDamage.js";
 import { destruction } from "./destruction.js";
 import { wheelMarks, rutSampler } from "./ruts.js";
@@ -312,6 +313,7 @@ export function fieldKit({
     v.ruts = wheelMarks(v, tracks, fromCanvas(v,tracks,true), Vector, deformGround(geo,nx,nz));
     const uniforms = {
       ...v.ruts.uniforms,
+      illustrated: (v.terrainStyle = {value:0}),
       closeTurf: { value: texture(v, "leafy_grass_diff") },
       closeNormal: { value: texture(v, "leafy_grass_nor_gl", true) },
       litter: { value: texture(v, "forest_leaves_04_diff") },
@@ -340,7 +342,7 @@ export function fieldKit({
           "#include <begin_vertex>",
           "#include <begin_vertex>\nsoilXZ=position.xz;ground=cover; fieldUV=uv;fieldY=position.y;",
         );
-      shader.fragmentShader = rutSampler +
+      shader.fragmentShader = rutSampler + pasture +
         "varying vec2 soilXZ; varying vec3 ground; varying vec2 fieldUV; varying float fieldY; uniform sampler2D worn,dirt,leaf,rock,fieldMask,mudNormal,meadow,closeTurf,closeNormal,litter;\n" +
         shader.fragmentShader
           .replace(
@@ -392,6 +394,7 @@ export function fieldKit({
         col*=1.-.27*rut*(1.-bank);
         col*=clamp(.68+flecks.r*1.37,.53,1.32);
         col*=.81+1.06*blade.g;
+        if(illustrated>.5) col=landscapePaint(col,soilXZ,ground.g,ground.r,exposed,strip);
         vec3 marks=tracksAt(soilXZ);
         float gouge=smoothstep(.03,.87,marks.r);
         float heave=smoothstep(.05,.83,marks.g)*(.57+.43*smoothstep(.09,.22,mud.r));
@@ -421,7 +424,7 @@ export function fieldKit({
           vec2 fibers=texture2D(closeNormal,closeUV).xy*2.-1.;
           micro.xy+=mat2(.82,-.57,.57,.82)*fibers*.84;
           micro.xy+=texture2D(mudNormal,soilUV*2.1).xy-.5;
-          micro.xy*=mix(.91,.05,wet);
+          micro.xy*=mix(.91,.05,wet)*(1.-.63*illustrated);
           normal=normalize(tbn*micro);
           vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
           vec3 ax=cross(dy,normal),ay=cross(normal,dx);

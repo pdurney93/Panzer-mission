@@ -1,3 +1,5 @@
+import { plate } from "./illustration.js";
+
 // High-quality path only. All filters are spatial: the same frame must
 // render identically even after a seek in the opposite direction.
 const vertexShader = `
@@ -93,6 +95,7 @@ export const finish = {
     tDiffuse: { value: null },
     desktop: { value: 0 },
     film: { value: 0 },
+    illustrated: { value: 0 },
     acrylic: { value: 0 },
     clock: { value: 0 },
   },
@@ -100,8 +103,9 @@ export const finish = {
   fragmentShader: `
  varying vec2 vUv;
  uniform sampler2D tDiffuse;
- uniform float film,clock,desktop,acrylic;
+ uniform float film,clock,desktop,acrylic,illustrated;
  float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+ ${plate}
  // An elongated four-sector Kuwahara filter. Choose the quiet side
  // of a contour to carry the colour without smearing a gun into the sky.
  vec3 paint(vec3 centre, vec2 px, vec2 edge) {
@@ -159,7 +163,8 @@ export const finish = {
      float close=clamp(film,0.,1.);
      // Compress the shoulder gently, preserve dark painted steel and tint
      // indirect light with the sky. No temporal grain on fine foliage.
-     if(acrylic>.5) {c=paint(c,px,edge);l=luma(c);}
+     if(illustrated>.5) {c=illustrate(c,px,edge);l=luma(c);}
+     else if(acrylic>.5) {c=paint(c,px,edge);l=luma(c);}
      c=mix(vec3(l),c,.96);
      c+=vec3(-.012,.004,.018)*(1.-smoothstep(.14,.54,l))*close;
      c+=vec3(.021,.004,-.015)*smoothstep(.49,.97,l)*close;

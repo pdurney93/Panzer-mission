@@ -54542,9 +54542,19 @@ class k1 {
       this.scene.environment=this.weather==="clear" && this.daylightProbe ? this.daylightProbe.target.texture : this.envTarget.texture;
       outdoorLight(this,closeBlend);
     }
+    const illustrated = !handheld && this.qualityTier === "high" && this.illustrated;
+    if (this.terrainStyle) this.terrainStyle.value = illustrated ? 1 : 0;
+    if (illustrated) {
+      this.scene.fog.color.lerp(new bt(0xa9bdc8), .52);
+      this.scene.fog.near *= 1.07;
+      this.scene.fog.far = dist + (1.25 - .4 * closeBlend) * (this.scene.fog.far - dist);
+      this.sun.color.lerp(new bt(0xffdda4), .46);
+      this.hemi.color.lerp(new bt(0xb5d4ff), .45);
+    }
     if (this.optics) {
       const u = this.optics.uniforms;
       u.desktop.value=desktop?1:0;
+      this.finish.uniforms.illustrated.value=illustrated ? 1 : 0;
       this.finish.uniforms.desktop.value=desktop?1:0;
       this.finish.uniforms.acrylic.value=desktop && this.acrylic ? 1 : 0;
       u.near.value = this.camera.near;
@@ -55009,7 +55019,8 @@ function PL() {
     return {
       muted: !!t.muted,
       quality: !handheld && t.quality === "balanced" ? "balanced" : t.quality === "low" ? "low" : "high",
-      acrylic: !handheld && t.acrylic === true,
+      illustrated: !handheld && t.illustrated === true,
+      acrylic: !handheld && !t.illustrated && t.acrylic === true,
       fieldSize: !handheld && t.fieldSize === true,
       autoCinema: t.autoCinema !== !1,
       autoTurnReview: t.autoTurnReview !== !1,
@@ -64932,6 +64943,7 @@ class c8 {
       )),
       (this.engine = new Ir(194504, "standard")),
       (this.view = new k1(e, this.quality)),
+      (this.view.illustrated = !!i.illustrated),
       (this.view.acrylic = !!i.acrylic),
       (this.view.fieldSize = !!i.fieldSize),
       (this.software = this.view.isSoftwareRenderer()) &&
@@ -65723,6 +65735,7 @@ class c8 {
     DL({
       muted: this.audio.muted,
       quality: this.quality,
+      illustrated: this.view.illustrated,
       acrylic: this.view.acrylic,
       fieldSize: this.view.fieldSize,
       autoCinema: this.autoCinema,
@@ -66668,6 +66681,7 @@ class c8 {
       savedAt: this.savedAt,
       muted: this.audio.muted,
       quality: this.quality,
+      illustrated: this.view.illustrated,
       acrylic: this.view.acrylic,
       fieldSize: this.view.fieldSize,
       showLabels: this.showLabels,
@@ -70299,14 +70313,16 @@ function f8() {
                           }),
                           !handheld && t.quality === "high" && M.jsxs("button", {
                             onClick: () => {
-                              d.view.acrylic = !d.view.acrylic;
+                              const natural = !d.view.acrylic && !d.view.illustrated;
+                              d.view.illustrated = d.view.acrylic;
+                              d.view.acrylic = natural;
                               d.persistSettings();
                               d.refreshView();
                             },
                             children: [
                               M.jsx(gg, { size: 15 }),
                               M.jsx("span", { children: "Visual style" }),
-                              M.jsx("b", { children: t.acrylic ? "Acrylic" : "Natural" }),
+                              M.jsx("b", { children: t.illustrated ? "Military Illustration" : t.acrylic ? "Acrylic" : "Natural" }),
                             ],
                           }),
                           M.jsxs("button", {

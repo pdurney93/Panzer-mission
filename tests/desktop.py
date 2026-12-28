@@ -43,17 +43,20 @@ def exercise(page, url):
     assert ev("!v.fieldSize")
     style.click()
     assert ev("v.acrylic && v.display.samples===4")
+    style.click()
+    assert page.get_by_text("Military Illustration", exact=True).is_visible()
+    assert ev("v.illustrated && !v.acrylic")
     quality.click()
     assert ev("v.qualityTier==='low' && v.display.samples===0")
     assert not style.is_visible()
     quality.click()
     assert ev("v.qualityTier==='balanced' && v.display.shadow===2048 && v.sun.castShadow")
     quality.click()
-    assert ev("v.qualityTier==='high' && v.acrylic")
+    assert ev("v.qualityTier==='high' && v.illustrated")
     ev("""()=>{
         game.resume();
         v.render();
-        if(!v.finish.uniforms.acrylic.value || !v.daylightProbe)throw Error("Style inactive");
+        if(!v.finish.uniforms.illustrated.value || !v.terrainStyle.value || !v.daylightProbe)throw Error("Style inactive");
         for(let i=0;i<2;i++){
             dbg.autoPlotWegoPlayer();
             dbg.executeWego(true);
@@ -86,14 +89,20 @@ def exercise(page, url):
             v.render();
             return v.canvas.toDataURL();
         };
+        const plate=frame();
+        game.seekReview(0);
+        if(plate!==frame())throw Error("Illustration seek changed frame");
+        v.illustrated=false;
+        v.acrylic=true;
         const acrylic=frame();
+        if(plate===acrylic || v.terrainStyle.value)throw Error("Illustration did not switch off");
         game.seekReview(0);
         if(acrylic!==frame())throw Error("Acrylic seek changed frame");
         v.acrylic=false;
         if(acrylic===frame())throw Error("Style failed to change frame");
     }""")
     assert not errors, errors
-    print("PASS  Desktop High, style controls, timed shells and identical Acrylic rewind")
+    print("PASS  Desktop High, style controls, timed shells and identical Acrylic and Illustration rewinds")
 
 
 if __name__ == "__main__":
