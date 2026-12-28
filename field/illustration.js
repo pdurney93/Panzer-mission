@@ -44,36 +44,23 @@ vec3 landscapePaint(vec3 base,vec2 xz,float woods,float stone,float bare,float s
 }
 `;
 
-// Display-referred gouache. Gather along contours, rejecting dissimilar
-// colours across thin silhouettes. One-sided ink keeps sky edges clean.
+// Keep the source pixel in focus. Neighbours control only the pigment
+// strength, never the colour of small details like a rifle or lettering.
 export const plate = `
-vec3 illustrate(vec3 centre,vec2 px,vec2 edge){
-  float contrast=length(edge);
-  vec2 along=contrast>.055 ? edge/contrast : vec2(.89,.456);
-  vec2 reach=px*clamp(.00155/px.y,.84,2.25);
-  vec3 pigment=centre*1.6;
-  float weight=1.6, surround=0.;
-  for(int i=0;i<8;i++){
-    float a=float(i)*.785398;
-    vec2 delta=along*cos(a)*1.78+vec2(-along.y,along.x)*sin(a)*.89;
-    vec3 sampleCol=texture2D(tDiffuse,vUv+reach*delta).rgb;
-    vec3 diff=sampleCol-centre;
-    float w=1./(1.+36.*dot(diff,diff));
-    pigment+=w*sampleCol;
-    weight+=w;
-    surround+=luma(sampleCol)*.125;
-  }
-  vec3 c=pigment/weight;
+vec3 illustrate(vec3 c,float surround){
   float y=luma(c);
-  float ink=smoothstep(.026,.23,surround-y);
-  float glint=smoothstep(.05,.35,y-surround);
+  float detail=y-surround;
+  // Taper the adjustment on hard edges to avoid bright sharpening halos.
+  float relief=.18*detail*(1.-smoothstep(.045,.16,abs(detail)));
+  float ink=smoothstep(.038,.23,-detail);
+  float glint=smoothstep(.07,.35,detail);
   vec3 shade=vec3(.062,.109,.146);
   vec3 paper=vec3(1.,.934,.779);
   vec3 tone=mix(shade,paper,smoothstep(.035,.94,y));
   c=mix(vec3(y),c,1.43);
   c=mix(c,tone,.34)+vec3(.022,.017,.004);
-  c=mix(c,shade,ink*.42);
-  c+=paper*glint*.067;
+  c=mix(c,shade,ink*.31);
+  c+=paper*glint*.038+vec3(relief);
   return c;
 }
 `;

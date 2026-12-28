@@ -57,6 +57,8 @@ def exercise(page, url):
         game.resume();
         v.render();
         if(!v.finish.uniforms.illustrated.value || !v.terrainStyle.value || !v.daylightProbe)throw Error("Style inactive");
+        if(!v.optics.uniforms.illustrated.value || v.bloomPass.enabled)
+            throw Error("Illustration should have full focus and no bloom");
         for(let i=0;i<2;i++){
             dbg.autoPlotWegoPlayer();
             dbg.executeWego(true);
@@ -95,6 +97,8 @@ def exercise(page, url):
         v.illustrated=false;
         v.acrylic=true;
         const acrylic=frame();
+        if(v.optics.uniforms.illustrated.value || !v.bloomPass.enabled)
+            throw Error("Acrylic lens settings were not restored");
         if(plate===acrylic || v.terrainStyle.value)throw Error("Illustration did not switch off");
         game.seekReview(0);
         if(acrylic!==frame())throw Error("Acrylic seek changed frame");

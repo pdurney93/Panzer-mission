@@ -54554,7 +54554,8 @@ class k1 {
     if (this.optics) {
       const u = this.optics.uniforms;
       u.desktop.value=desktop?1:0;
-      this.finish.uniforms.illustrated.value=illustrated ? 1 : 0;
+      u.illustrated.value = this.finish.uniforms.illustrated.value = illustrated ? 1 : 0;
+      this.bloomPass.enabled = !illustrated;
       this.finish.uniforms.desktop.value=desktop?1:0;
       this.finish.uniforms.acrylic.value=desktop && this.acrylic ? 1 : 0;
       u.near.value = this.camera.near;

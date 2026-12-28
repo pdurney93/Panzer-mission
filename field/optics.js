@@ -10,6 +10,7 @@ export const lens = {
   uniforms: {
     tDiffuse: { value: null },
     desktop: { value: 0 },
+    illustrated: { value: 0 },
     zBuffer: { value: null },
     near: { value: 0.055 },
     far: { value: 175 },
@@ -21,7 +22,7 @@ export const lens = {
   vertexShader,
   fragmentShader: `
  varying vec2 vUv;
- uniform float near,far,focus,lensScale,directed,closeBlend,desktop;
+ uniform float near,far,focus,lensScale,directed,closeBlend,desktop,illustrated;
  uniform sampler2D tDiffuse,zBuffer;
  float linearDepth(vec2 uv){
    float z=texture2D(zBuffer,uv).r;
@@ -54,7 +55,7 @@ export const lens = {
        axis=rotate*axis;
      }
      float blur=0.;
-     if(directed>.5 || desktop*closeBlend>.8){
+     if(illustrated<.5 && (directed>.5 || desktop*closeBlend>.8)){
        // Leave the depth of the vehicle sharp, including the gun and nearest track.
        float circle=clamp(abs(1.-focus/z)-.39,0.,1.);
        blur=min(1.5+desktop*1.1,circle*size.y*(.0018+desktop*.0014));
@@ -154,17 +155,20 @@ export const finish = {
    vec3 d=texture2D(tDiffuse,vUv+px*vec2(-1., 1.)).rgb;
    vec3 e=texture2D(tDiffuse,vUv+px).rgb;
    vec2 edge=vec2(luma(d+e-a-b),luma(a+d-b-e));
-   vec2 tangent=px*clamp(edge/(min(abs(edge.x),abs(edge.y))+.055),-4.,4.);
-   vec3 mid=(texture2D(tDiffuse,vUv+tangent*.28).rgb+texture2D(tDiffuse,vUv-tangent*.28).rgb)*.5;
-   float mask=smoothstep(.115,.32,length(edge));
-   c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*(film>0.5 ? .029 : .105)*(1.-mask);
+   if(illustrated>.5){
+     c=illustrate(c,luma(.25*(a+b+d+e)));
+   }else{
+     vec2 tangent=px*clamp(edge/(min(abs(edge.x),abs(edge.y))+.055),-4.,4.);
+     vec3 mid=(texture2D(tDiffuse,vUv+tangent*.28).rgb+texture2D(tDiffuse,vUv-tangent*.28).rgb)*.5;
+     float mask=smoothstep(.115,.32,length(edge));
+     c=mix(c,mid,mask*.68)+(c-.25*(a+b+d+e))*(film>0.5 ? .029 : .105)*(1.-mask);
+   }
    float l=luma(c);
    if(desktop>.5){
      float close=clamp(film,0.,1.);
      // Compress the shoulder gently, preserve dark painted steel and tint
      // indirect light with the sky. No temporal grain on fine foliage.
-     if(illustrated>.5) {c=illustrate(c,px,edge);l=luma(c);}
-     else if(acrylic>.5) {c=paint(c,px,edge);l=luma(c);}
+     if(acrylic>.5 && illustrated<.5) {c=paint(c,px,edge);l=luma(c);}
      c=mix(vec3(l),c,.96);
      c+=vec3(-.012,.004,.018)*(1.-smoothstep(.14,.54,l))*close;
      c+=vec3(.021,.004,-.015)*smoothstep(.49,.97,l)*close;
