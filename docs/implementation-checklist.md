@@ -196,3 +196,16 @@ Metric review timing is continuous between recorded events. Authoritative attack
 - [x] The new Long-range fire checkbox is off by default. Scenario authors can configure direct fire limits in metres. The operational survey, limits and test assumptions are described in [metric geometry](metric-prototype.md#long-range-fire-beta). Averages in the source provide context, not per-gun accuracy claims.
 - [x] The setup and reload test placed a target 18 sectors from a Sherman. Changing the target post by 25 m crossed its 1,200 m test limit. A broken gun could not fire. All six Standard long-range stress runs completed and re-executed every turn identically after restoring. Only Teltow was an automated victory. Long-range balance needs additional playtesting. Both default campaigns passed again.
 - [x] All 14 final browser regression suites at 6be3ef8 passed including both spotting, replay, stress and smoke profiles, desktop style switching and campaign progress. The offline APK test passed. The desktop archive and APK both matched 109 runtime files. [GitHub Actions 52199275116](https://github.com/pdurney93/Panzer-mission/actions/runs/52199275116) passed.
+
+## Combined realism options
+
+- [x] 35fec4c passed [GitHub run 52202226233](https://github.com/pdurney93/Panzer-mission/actions/runs/52202226233), local packaging, offline touch and both turn systems. All 110 runtime files matched the desktop zip, signed APK and checkout.
+- [x] Enabled crew sight, Timed crossings and Long-range fire together. Every turn of all six scenarios reproduced from saves in both Standard and Veteran. The automated player won Teltow on each difficulty and lost the other five. These independent scenarios used automatic orders, not the campaign fixtures.
+- [x] Measured direct tank strike events with both endpoints. Excluded support, collateral, obstacle and intervening hits. All 587 checked events were within the configured post range. Maximum 1,159 m. Means below are approximate, weighted from rounded mission means.
+
+| Difficulty | Turns | Tank events | Mean distance |
+| --- | ---: | ---: | ---: |
+| Standard | 71 | 274 | 595 m |
+| Veteran | 71 | 313 | 574 m |
+
+Repeat with `IFC_METRIC=1 IFC_LONG_RANGE=1 IFC_TIMED=1 IFC_CREW=1 python tests/field_stress.py`. Set `IFC_DIFFICULTY=veteran` to run the second pass. These game measurements cannot verify historical accuracy.
