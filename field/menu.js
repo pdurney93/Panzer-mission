@@ -68,7 +68,7 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
                 h("i", {}),
                 "Western Front",
                 h("em", {}),
-                "April 1945",
+                "1944–1945",
               ],
             }),
             hs("h1", {
@@ -97,7 +97,7 @@ export function createMenu(React, { jsx: h, jsxs: hs }) {
                 onClick: () => openFilmLab(),
                 children: "Film lab",
               }),
-            h("b", { children: "V.20" }),
+            h("b", { children: "V.28" }),
             h("i", {}),
             "Offline edition",
           ],

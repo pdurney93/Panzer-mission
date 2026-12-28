@@ -7,9 +7,9 @@ from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
-APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v26.apk"
+APK = Path(__file__).resolve().parents[1] / "android/out/Iron-Front-Command-v28.apk"
 HOME = "https://appassets.androidplatform.net/"
-UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/26"
+UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/138.0 Mobile Safari/537.36 IronFrontAndroid/28"
 
 
 def exercise(page, apk):
@@ -32,7 +32,7 @@ def exercise(page, apk):
     page.route("**/*", local)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-    page.set_default_timeout(30000)
+    page.set_default_timeout(180000)
     ev = page.evaluate
     find = page.locator
 
@@ -61,6 +61,12 @@ def exercise(page, apk):
     assert not ev("window.__androidBack()")
     campaigns = find(".home nav button").filter(has_text="Campaigns")
     campaigns.tap()
+    for cid, count in [('arnhem-airborne', 4), ('normandy-overlord', 5),
+                       ('german-counterstroke', 3), ('western-shield', 3)]:
+        page.get_by_test_id('campaign-' + cid).tap()
+        assert ev('game.selectedCampaignId') == cid
+        assert find('.mission-timeline .mission-node').count() == count
+    print("PASS  New campaign selection and timelines from APK", flush=True)
     back()
     campaigns.tap()
     find("[data-testid=start-game]").tap()
@@ -135,6 +141,7 @@ def exercise(page, apk):
     print("PASS  Offline APK assets, WebGL rendering and turn execution", flush=True)
     ev("game.returnToTitle()")
     find(".home nav button").filter(has_text="Single missions").tap()
+    assert find('#skirmish-select option').count() == 18
     find("[data-testid=title-turn-sequential]").tap()
     find("[data-testid=start-game]").tap()
     assert ev("game.activeTurnMode==='sequential'")

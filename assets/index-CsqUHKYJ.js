@@ -7,6 +7,7 @@ import { metricProfile, switchProfile } from "../field/profile.js";
 import { mapReview } from "../field/share.js";
 import { playerRecord } from "../field/simulation/review.js";
 import { displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
+import { EXTRA_SCENARIOS_1944, EXTRA_CAMPAIGNS_1944 } from "../field/campaigns1944/index.js";
 import { penetration, aimFactor } from "../field/simulation/physics.js";
 import { fieldMesh, sandbags } from "../field/defences.js";
 import { Operations, newField } from "../field/operations.js";
@@ -17810,6 +17811,11 @@ function ED(n, e, t = A2) {
   }
   for (const [[d, m], [g, v]] of t.roads)
     TD(i, r, { col: d, row: m }, { col: g, row: v });
+  if (t.clearRoads)
+    for (const [d, m] of t.clearRoads) {
+      const g = Ei(d, m), v = r.get(lt(g.q, g.r));
+      if (v && v.type !== "river") v.road = !1;
+    }
   for (const d of i) d.height = bS(d.type, d.bridge);
   const u = t.units.map((d) => ({ ...d }));
   if (t.protectSpawns) {
@@ -64648,7 +64654,7 @@ const $B = [
       "Two canal bridges funnel the attack — use PaK 40 guns and artillery to break columns at the water’s edge.",
     ],
   }),
-  q1 = [KB, ZB, QB, JB, e8, t8],
+  q1 = [KB, ZB, QB, JB, e8, t8, ...EXTRA_SCENARIOS_1944.map(Ec)],
   vc = [
     {
       id: "western-shield",
@@ -64668,6 +64674,7 @@ const $B = [
         "Command German armoured formations: counterstroke across the Oder, relief thrust at Spremberg, and a final stand along the Teltow Canal. Includes a hold-at-all-costs finale.",
       missionIds: ["seelow-counterstroke", "spremberg-relief", "teltow-stand"],
     },
+    ...EXTRA_CAMPAIGNS_1944,
   ],
   i8 = new Map(q1.map((n) => [n.id, n])),
   n8 = new Map(vc.map((n) => [n.id, n]));
@@ -68288,6 +68295,18 @@ const d8 = {
   "seelow-counterstroke": "Oderbruch",
   "spremberg-relief": "Spremberg",
   "teltow-stand": "Teltow Canal",
+  "wolfheze-landing": "Wolfheze",
+  "arnhem-bridge": "Arnhem Bridge",
+  "oosterbeek-perimeter": "Oosterbeek",
+  "driel-linkup": "Driel Link-up",
+  "omaha-draws": "Omaha Draws",
+  "carpiquet-airfield": "Carpiquet",
+  "villers-bocage": "Villers",
+  "goodwood-bourguebus": "Goodwood",
+  "mont-ormel-pocket": "Mont Ormel",
+  "arnhem-ss-counterstroke": "Arnhem SS",
+  "oosterbeek-reduction": "Reduce Pocket",
+  "best-corridor": "Best Canal",
 };
 function XT({ mission: n }) {
   return M.jsxs("div", {
@@ -68575,7 +68594,7 @@ function f8() {
                           className: "title-kicker",
                           children: [
                             M.jsx("span", { className: "kicker-line" }),
-                            " Western Front · April 1945",
+                            " Western Front · June 1944 – April 1945",
                           ],
                         }),
                         M.jsxs("h1", {
@@ -68587,7 +68606,7 @@ function f8() {
                         M.jsx("p", {
                           className: "title-deck",
                           children:
-                            "Six operations across two linked campaigns. Every survivor, route, and veteran carries forward.",
+                            `${q1.length} operations across ${vc.length} linked campaigns — Normandy, Arnhem and 1945. Every survivor and veteran carries forward.`,
                         }),
                         M.jsxs("div", {
                           className: "mode-tabs glass-strong",
@@ -68650,9 +68669,10 @@ function f8() {
                                                   }),
                                                   M.jsx("small", {
                                                     children:
-                                                      re.faction === "allies"
+                                                      re.forceLabel ??
+                                                      (re.faction === "allies"
                                                         ? "US task force"
-                                                        : "German korps",
+                                                        : "German korps"),
                                                   }),
                                                 ],
                                               },
@@ -68668,6 +68688,12 @@ function f8() {
                                         }),
                                         M.jsx("div", {
                                           className: "mission-timeline",
+                                          style: {
+                                            gridTemplateColumns:
+                                              R.missionIds.length === 4
+                                                ? "repeat(2, minmax(0, 1fr))"
+                                                : "repeat(3, minmax(0, 1fr))",
+                                          },
                                           role: "group",
                                           "aria-label": "Campaign missions",
                                           children: R.missionIds.map(
@@ -68754,7 +68780,7 @@ function f8() {
                                             M.jsx("label", {
                                               htmlFor: "skirmish-select",
                                               children:
-                                                "Single mission · all six maps unlocked",
+                                                `Single mission · all ${q1.length} maps unlocked`,
                                             }),
                                             M.jsx("select", {
                                               id: "skirmish-select",
@@ -68984,13 +69010,19 @@ function f8() {
                         }),
                         M.jsxs("div", {
                           children: [
-                            M.jsx("b", { children: "10" }),
+                            M.jsx("b", {
+                              children: String(
+                                W.mapSpec.units.filter((u) => u.side === 0).length,
+                              ).padStart(2, "0"),
+                            }),
                             M.jsx("span", { children: "Task force units" }),
                           ],
                         }),
                         M.jsxs("div", {
                           children: [
-                            M.jsx("b", { children: "02" }),
+                            M.jsx("b", {
+                              children: String(vc.length).padStart(2, "0"),
+                            }),
                             M.jsxs("span", {
                               children: ["Campaigns · ", q1.length, " maps"],
                             }),

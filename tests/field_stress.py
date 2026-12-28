@@ -1,4 +1,4 @@
-"""Run both sides through all six operations and replay each turn from a save."""
+"""Run both sides through all 18 operations and replay each turn from a save."""
 from functools import partial
 from http.server import ThreadingHTTPServer
 import os
@@ -52,7 +52,7 @@ SIMULATE = """([id,difficulty,timed=false,longRange=false,crew=false])=>{
       const tile=e.getTile(id), p=e.ops.api.world(tile.q,tile.r);
       return {x:p.x+(post?.x??0), z:p.z+(post?.z??0)};
     };
-    while(e.state.status==="active" && turns<20) {
+    while(e.state.status==="active" && turns<e.state.maxRounds) {
       const phase=e.state.round;
       const obs=e.getAliveUnits(0).find(u=>u.comms);
       const enemy=obs&&e.getVisibleEnemyUnits(0).find(v=>e.spots(obs,v));
