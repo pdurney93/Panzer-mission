@@ -214,3 +214,9 @@ Repeat with `IFC_METRIC=1 IFC_LONG_RANGE=1 IFC_TIMED=1 IFC_CREW=1 python tests/f
 
 - [x] Repeated all 14 browser suites with the engagement changes at 9a0c7f1. All returned zero. [GitHub run 52203416682](https://github.com/pdurney93/Panzer-mission/actions/runs/52203416682) passed. Both plotting and reloading with the two beta options were covered by the metric orders test.
 - [x] The batch capture watchdog now accepts an explicit Performance setting and records the selected preset. At 960×540 on llvmpipe the reduced-cost run saved frames 259 and 384 of the full Havel cache and exited with code 0. Do not mix its output with the default preset when comparing revisions.
+
+## Delivery
+
+- [x] Launched the extracted offline desktop archive and verified HTTP Range returned 206. All 110 game files matched the APK and checkout. All six Film Lab unit tests passed with compatible OpenCV. The native viewer script matched the Linux package.
+- [x] Captured Western Shield turn 3 at Havel Gate from aa3b744 with campaign orders, crew sight off and High Natural selected. The 1,800 frames at 1920×1080 and 30 fps cover 60 seconds at 1×. The 1280×720 film holds on the plotted orders for three seconds before the full turn. Later changes added optional long-range fire and more public map controls. Recorded play uses default range and traffic rules.
+- [x] Local Chromium playback, seeking and SHA-256 download comparisons passed on both Havel films. Film Lab saved the 63-second copy. Verified the offline review ZIP, all three portable movies, four comparison sliders, the 390 px layout and tactical map navigation using the included loopback launcher with non-local requests disabled. The Cloud browser blocked direct file:// navigation. External chat downloads and user hardware remain unverified.
