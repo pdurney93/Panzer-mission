@@ -418,7 +418,10 @@ export function filmLight(view) {
     sun.intensity *= .82;
     scene.fog.color.setHex(0x95aabb);
   }
-  scene.fog.far = day ? 73 : clear ? 17 : view.weather === "rain" ? 10 : 13;
+  // Keep the weather gradient relative to the camera. A short absolute
+  // cutoff flattened entire stands of trees into the horizon colour.
+  const hazeDepth = clear ? (day ? 73 : 46) : view.weather === "rain" ? 29 : 35;
+  scene.fog.far = scene.fog.near + hazeDepth;
   sky.material.color.setScalar(clear ? 1.11 : 0.76);
   return () => {
     sun.position.copy(old[0]);

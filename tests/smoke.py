@@ -168,8 +168,11 @@ def check_landscape(ev):
       v.render();
       const kits=new Map();
       for(const [id,{rig}] of v.unitVisuals){
-        const type=engine.getUnit(id).archetype;
         const unit=engine.getUnit(id);
+        if(rig.model!==unit.archetype)throw Error("Incorrect model "+unit.archetype);
+        const type=({cromwell:"sherman",tiger:"panther",firefly:"sherman",sexton:"priest",
+          airborneJeep:"m8",daimler:"m8",sixPounder:"pak40",seventeenPounder:"pak40",
+          shermanUK:"sherman"})[unit.archetype]??unit.archetype;
         if(unit.cls==="infantry"){
           const active=rig.soldiers.filter(m=>m.active && m.group.visible);
           if(active.length!==unit.strength || rig.muzzles.length!==unit.strength ||
@@ -177,16 +180,45 @@ def check_landscape(ev):
           if(active.some(m=>![m.leftLeg,m.head,m.upper,m.rifle].every(part=>
              part.matrixWorld.elements.every(Number.isFinite))))throw Error("Infantry transform "+id);
         }
+        if(rig.drive || ["m10","priest","wespe","m8","greyhound222","pak40"].includes(type)){
+          const {suspension,turret,gun,recoilSlide,muzzle}=rig;
+          if(turret.parent!==suspension || gun.parent!==turret ||
+             recoilSlide.parent!==gun || muzzle.parent!==recoilSlide)
+            throw Error("Broken gun articulation "+type);
+          for(const group of [suspension,turret,recoilSlide]){
+            const shape=group.children.find(m=>m.isMesh)?.geometry;
+            if(!shape || !shape.attributes.position.array.every(Number.isFinite) ||
+               !shape.attributes.normal.array.every(Number.isFinite))
+              throw Error("Invalid vehicle mesh "+type);
+            if(group===recoilSlide){
+              shape.computeBoundingBox();
+              if(Math.abs(shape.boundingBox.max.z-muzzle.position.z)>.001)
+                throw Error("Detached muzzle "+type);
+            }
+          }
+        }
         if(!profiles[type]) continue;
-        const [length,width,overall]=profiles[type];
+        const [length,width,overall]=({
+          daimler:[3.96,2.69,null],
+          airborneJeep:[3.33,1.575,null],
+          tiger:[6.316,3.72,8.45],
+          cromwell:[6.35,2.91,6.42],
+          sexton:[5.78,2.715,5.865],
+          firefly:[profiles.sherman[0],profiles.sherman[1],7.849],
+        })[rig.model] ?? profiles[type];
         const hull=rig.suspension.children.find(o=>o.isMesh).geometry;
         hull.computeBoundingBox();
         const {min,max}=hull.boundingBox;
         const forward=rig.turret.position.z+rig.gun.position.z+rig.muzzle.position.z-min.z;
         if(Math.abs((max.z-min.z)/metre-length)>.001 ||
            Math.abs((max.x-min.x)/metre-width)>.001 ||
-           Math.abs(forward/metre-overall)>.001)
-          throw Error("Vehicle scale mismatch "+type);
+           (overall!==null && Math.abs(forward/metre-overall)>.001))
+          throw Error("Vehicle scale mismatch "+rig.model+" "+[(max.z-min.z)/metre,(max.x-min.x)/metre,forward/metre]);
+        if(rig.model==="airborneJeep" && (rig.wheels.length!==4 ||
+            Math.abs((rig.wheels[2].position.z-rig.wheels[0].position.z)/metre-2.032)>.001))
+          throw Error("Jeep wheelbase");
+        if(rig.drive && rig.wheels.length!==({cromwell:10,tiger:16,sexton:12})[rig.model])
+          throw Error("Wrong axle count "+rig.model);
         const axles={panzer4:8,sherman:6,panther:8,pershing:6}[type];
         if(!["m8","greyhound222"].includes(type)){
           const t = rig.tracks;
@@ -196,11 +228,11 @@ def check_landscape(ev):
           if(Math.abs(t.count*t.pitch-t.loop.length)>1e-6 ||
              Math.abs(Math.min(...t.loop.points.map(p=>p.y))-.037)>.001)
             throw Error("Belt closure or ground height "+type);
-          if(["m10","priest"].includes(type) &&
+          if(!rig.drive && ["m10","priest"].includes(type) &&
              (!t.gear || t.gear.length!==17 || rig.wheels.some(w=>w.visible)))
             throw Error("Missing suspension trucks "+type);
         }
-        if(axles){
+        if(axles && !rig.drive){
           const [body,top,tube,...pairs]=rig.detail.full;
           if(top.parent!==rig.turret || tube.parent!==rig.recoilSlide ||
               body.parent!==rig.suspension || pairs.length!==2*(axles+2)+(type==="sherman"?1:0))
@@ -222,7 +254,8 @@ def check_landscape(ev):
              box.min.y<0 || box.min.y>.4*metre ||
              Math.abs(tube.geometry.boundingBox.max.z-rig.muzzle.position.z)>.001)
             throw Error("Imported hull or muzzle out of scale "+type);
-          if(!rig.detail.full.every(m=>m.geometry.attributes.patina.count===
+          if(rig.model==="firefly" && !tube.geometry.attributes.color) throw Error("Missing Firefly finish");
+          if(!rig.detail.full.every(m=>(m===tube && rig.model==="firefly") || m.geometry.attributes.patina.count===
              m.geometry.attributes.position.count && m.geometry.index.count>0))
             throw Error("Missing surface data "+type);
         }

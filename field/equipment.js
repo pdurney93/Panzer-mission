@@ -1013,6 +1013,12 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
          float wet=clamp((.33-P.y)*2.65+2.68*(oxide.r-.5)+1.95*(dust-.5),0.,.95);
          float scuff=smoothstep(.49,.61,steel.r+pepper*.23-.09+(.5-dust)*.18);
          vec3 base=diffuseColor.rgb;
+         if(surfaceKind==5.){
+           vec2 q=P.zy+P.x*vec2(.52,.16);
+           float band=sin(q.x*28.+1.67*sin(q.y*17.+q.x*7.)+oxide.r*.72);
+           base=mix(base*.78,vec3(.076,.092,.041),smoothstep(.38,.69,band));
+           base=mix(base,vec3(.149,.07,.032),smoothstep(.62,.96,-band));
+         }
          float l=dot(base,vec3(.32,.54,.14));
          vec3 plate=mix(base,vec3(l),.23)*vec3(.92,.99,.91);
          plate*=clamp(1.+(steel.r-.39)*1.23+(oxide.r-.51)*.72+(dust-.51)*.83,.46,1.56);
@@ -1076,6 +1082,16 @@ export function equipment({ Cylinder, Vector, Box, texture }) {
 // the turret. Deck tools and the spare shoes remain fixed to the hull.
 export function wolverineTurret(parts, c) {
   const steel = 0x585442, shadow = 0x26251f;
+  // Sloped M10 mantlet, trunnion covers and a recessed gunner's optic.
+  parts.profile(c.turret, [[.19,.012],[.294,.036],[.257,.214],[.173,.237]],.374);
+  for (const side of [-1,1]) {
+    parts.cyl(steel,.061,.065,.035,side*.187,.118,.21,0,0,Math.PI/2,16);
+    parts.cyl(c.hub,.026,.027,.042,side*.187,.118,.21,0,0,Math.PI/2,8);
+    for (let j=0;j<4;j++)
+      parts.cyl(c.hub,.007,.007,.014,side*.154,.055+j*.042,.294-j*.009,Math.PI/2,0,0,6);
+  }
+  parts.box(shadow,.06,.037,.019,-.108,.169,.269,-.21);
+  parts.box(steel,.076,.011,.045,-.108,.194,.269,-.21);
   parts.box(shadow, .46, .02, .34, 0, .035, -.05);
   for (const side of [-1, 1]) {
     const x = side * .186;
@@ -1139,6 +1155,13 @@ export function wolverineTurret(parts, c) {
 }
 
 export function wolverineHull(parts, c) {
+  // Spare track links strapped across the glacis.
+  for (let j=-3;j<=3;j++) {
+    const x=j*.065;
+    parts.box(c.track,.062,.018,.102,x,.355,.539,.86);
+    parts.box(0x34332c,.053,.02,.026,x,.366,.551,.86);
+    parts.cyl(c.hub,.009,.009,.064,x,.323,.581,0,0,Math.PI/2,7);
+  }
   for (const side of [-1, 1]) {
     for (let j = 0; j < 7; j++)
       parts.box(0x39372b, .156, .018, .014, side * .123, .512, -.545 + j*.027, .21);
@@ -1172,5 +1195,97 @@ export function wolverineHull(parts, c) {
     parts.box(c.hull, .082, .042, .061, x, .513, .33, -.14);
     parts.box(0x202720, .062, .016, .012, x, .515, .36);
     parts.box(c.trim, .034, .039, .034, x, .498, .232);
+  }
+}
+
+// Model-local fittings are merged into their parent mesh before fitRig.
+// The cradle follows traverse while the barrel keeps its own recoil pivot.
+export function gunCradle(parts, c) {
+  const x = .116;
+  for (const side of [-1, 1]) {
+    parts.profile(c.hull, [[-.14,-.08],[.15,-.08],[.15,.09],[.01,.1]],
+      .032, side*x);
+    parts.cyl(c.trim,.046,.046,.05,side*x,.015,.06,0,0,Math.PI/2,16);
+    parts.cyl(c.hub,.018,.019,.058,side*x,.015,.06,0,0,Math.PI/2,8);
+    parts.cyl(c.steel,.017,.022,.27,side*.052,.103,.005,Math.PI/2);
+  }
+  // Elevation handwheel with a recessed hub and offset winding handle.
+  parts.cyl(c.steel,.009,.009,.09,-x-.038,.002,-.072,0,0,Math.PI/2);
+  for (let i=0;i<12;i++) {
+    const angle=i*Math.PI/6;
+    parts.box(c.trim,.011,.009,.031,-x-.073,.002+.054*Math.cos(angle),
+      -.072+.054*Math.sin(angle),angle);
+    if (i%4===0)
+      parts.box(c.hub,.008,.054,.007,-x-.073,.002+.027*Math.cos(angle),
+        -.072+.027*Math.sin(angle),angle);
+  }
+  parts.cyl(c.wood,.007,.007,.034,-x-.089,.056,-.072,0,0,Math.PI/2);
+  parts.box(0x26251f,.14,.1,.032,0,.016,-.155);
+  parts.box(c.steel,.09,.065,.02,0,.012,-.174);
+}
+
+export function howitzerHull(parts, c, priest) {
+  const sideX=priest ? .38 : .33;
+  const deck=priest ? .48 : .44;
+  const rear=priest ? -.58 : -.4;
+  const top=priest ? .765 : .715;
+  for (const side of [-1,1]) {
+    const x=side*sideX;
+    const lipX=side*(priest?.386:.302);
+    parts.box(c.trim,.034,.016,priest ? .54 : .29,lipX,top,priest ? -.233 : -.26);
+    // Shell rack behind the breech, with exposed brass cases and tapered noses.
+    const rackX=x-side*.082;
+    parts.box(c.trim,.094,.11,.255,rackX,deck+.05,rear+.184);
+    for(let i=0;i<5;i++) {
+      const z=rear+.086+i*.049;
+      parts.cyl(0xa4884d,.02,.021,.133,rackX,deck+.092,z);
+      parts.cyl(0x454630,.006,.019,.062,rackX,deck+.189,z);
+    }
+    parts.box(c.steel,.098,.012,.266,rackX,deck+.104,rear+.184);
+    // Hinged stowage bins, straps and handles along the outer sponsons.
+    parts.box(c.hull,.076,.105,.285,x+side*.058,deck+.09,rear+.204);
+    parts.box(c.trim,.084,.014,.295,x+side*.058,deck+.147,rear+.204);
+    for(const dz of [-.093,.093]) {
+      parts.box(c.steel,.009,.097,.019,x+side*.099,deck+.1,rear+.204+dz);
+      parts.box(c.hub,.013,.022,.025,x+side*.103,deck+.123,rear+.204+dz);
+    }
+    for(let i=0;i<8;i++)
+      parts.cyl(c.hub,.006,.006,.016,lipX+side*.008,top-.046,rear+.157+i*(priest?.065:.039),0,0,Math.PI/2,6);
+  }
+  if (priest) {
+    // Raised circular pulpit, rolled rim and a pintle-mounted receiver.
+    parts.lathe(c.hull,[[.133,0],[.133,.176],[.121,.176],[.121,0],[.133,0]],.285,.696,.228,24);
+    parts.lathe(c.trim,[[.139,0],[.139,.018],[.117,.018],[.117,0],[.139,0]],.285,.861,.228,24);
+    parts.cyl(c.steel,.014,.021,.087,.285,.906,.352);
+    parts.box(0x292c26,.044,.053,.165,.285,.958,.351);
+    parts.box(c.trim,.075,.071,.092,.226,.942,.37);
+    parts.cyl(c.steel,.009,.015,.225,.285,.961,.541,Math.PI/2);
+    parts.cyl(0x282923,.006,.008,.052,.285,.961,.674,Math.PI/2);
+  } else {
+    // Sloping driver's hood, armoured slit and transverse engine louvers.
+    parts.profile(c.hull,[[.174,0],[.47,0],[.38,.152],[.204,.152]],.211,-.219,.424);
+    parts.box(0x1e2524,.134,.027,.022,-.219,.529,.418,-.52);
+    parts.box(c.trim,.156,.017,.042,-.219,.551,.405,-.52);
+    for(let i=0;i<8;i++)
+      parts.box(c.trim,.166,.016,.022,.19,.444,.269+i*.026,-.32);
+    parts.cyl(0x554439,.035,.035,.38,0,.31,-.542,0,0,Math.PI/2);
+    for(const x of [-.13,.13])
+      parts.cyl(c.trim,.039,.039,.018,x,.31,-.542,0,0,Math.PI/2);
+  }
+}
+
+export function fieldGunShield(parts,c) {
+  // Separate lower apron, sight aperture and folding outer plates.
+  parts.box(c.hull,.68,.127,.018,0,.124,.257,-.22);
+  parts.box(0x252722,.103,.055,.013,-.198,.434,.22);
+  parts.box(c.trim,.122,.013,.053,-.198,.47,.23,-.19);
+  for(const side of [-1,1]) {
+    parts.cyl(c.trim,.014,.014,.29,side*.361,.344,.218,.14);
+    for(const y of [.23,.43])
+      parts.cyl(c.hub,.019,.019,.049,side*.361,y,.218,.14);
+    for(let i=0;i<6;i++)
+      parts.cyl(c.hub,.007,.008,.012,side*(.115+.042*i),.496,.216,Math.PI/2,0,0,6);
+    parts.profile(c.steel,[[-.9,0],[-.74,.025],[-.78,.092],[-.886,.12]],.139,side*.45);
+    parts.cyl(c.wood,.012,.012,.42,side*.331,.109,-.47,Math.PI/2,0,side*.34);
   }
 }

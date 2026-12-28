@@ -1,9 +1,10 @@
+import { periodUnits } from "./theatre.js";
 // Adapter from Iron Front's compressed map to the portable metre-space solver.
 // Ground height and object height follow the mesh scale. Horizontal positions
 // and distances follow scenario area. Neither depends on detail level or zoom.
 import { eyePoints, silhouette } from "./simulation/metric.js";
 import { houseSizes } from "./landscape.js";
-import { profiles, worldMetre } from "./scale.js";
+import { footprints as profiles, worldMetre } from "./scale.js";
 import { SurfaceIndex, flight, sweep } from "./simulation/physics.js";
 
 export class PhysicalMap {
@@ -159,7 +160,7 @@ export class PhysicalMap {
     const muzzleSpeed =
       shooter.muzzleSpeed ??
       rules.speeds?.[shooter.archetype] ??
-      rules.velocity;
+      periodUnits[shooter.archetype]?.velocity ?? rules.velocity;
     return flight(a, b, objects, { ...rules, muzzleSpeed }, this.height);
   }
   transmission(a, b, except) {

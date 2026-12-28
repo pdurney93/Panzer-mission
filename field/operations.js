@@ -1,7 +1,7 @@
 import { directFireMetres } from "./data/engagement.js";
 import { checkBreech, firingDelay } from "./simulation/service.js";
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
-import { profiles, vehicleTonnes } from "./scale.js";
+import { footprints as profiles, vehicleTonnes } from "./scale.js";
 import { canCross, sweptHull, reserveLeg, pivotHits, bridgeRails, routeHits } from "./simulation/motion.js";
 import { apShare } from "./data/ammunition.js";
 import { prepareRack } from "./simulation/ammunition.js";
@@ -82,7 +82,7 @@ export class Operations {
     for (const u of engine.getAliveUnits()) {
       u.parts ??= [];
       if(this.rules.metricGeometry)prepareRack(u,(this.rules.apShare ?? apShare)[u.archetype]);
-      if (this.rules.metricGeometry && u.method!=="leg" && !u.crew) {
+      if (this.rules.metricGeometry && !u.crew) {
         const roles=(this.rules.crewStations ?? stations)[u.archetype];
         if (roles?.length) u.crew=roles.map(role=>({role,status:"fit"}));
       }

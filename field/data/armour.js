@@ -1,7 +1,12 @@
+import { periodValues } from "../theatre.js";
+import { rangeRating } from "../simulation/armour.js";
+const bands = Object.fromEntries(Object.entries(periodValues("penetration")).map(
+  ([key,table])=>[key,[457.2,914.4,1371.6].map(d=>Math.round(rangeRating(table,d)))]));
 // Existing scenario balance data. Armour values already fold in the assumed
 // slope. Do not apply a second slope correction to these effective ratings.
 // Bands are near, middle and far, in the original range scale.
 export const armour = {
+    ...periodValues("armour"),
     sherman: { front: 80, side: 40, rear: 38 },
     panzer4: { front: 80, side: 32, rear: 25 },
     panther: { front: 115, side: 45, rear: 40 },
@@ -13,6 +18,7 @@ export const armour = {
     wespe: { front: 20, side: 12, rear: 10 },
 };
 export const penetrationBands = {
+    ...bands,
     sherman: [96, 84, 70],
     pershing: [145, 128, 112],
     m10: [106, 92, 78],

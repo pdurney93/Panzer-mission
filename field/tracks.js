@@ -3,6 +3,9 @@
 import { metre, worldMetre } from "./scale.js";
 
 const patterns = {
+  tiger:   [.725, 1.494, .13, 1.02, "bar"],
+  cromwell:[.394, 1.207, .127, .926, "bar"],
+  sexton:  [.421, 1.101, .1524, 1.082, "chevron"],
   sherman:  [.421, 1.068, .1524, 1.092, "chevron"],
   panzer4:  [.398, 1.215, .120,  1.079, "bar"],
   pershing: [.586, 1.378, .153,  1.259, "chevron"],
@@ -163,7 +166,7 @@ export function trackWorkshop(view, Parts, Instanced, Color) {
           if (dy!==flex[j]) displaced = true;
           flex[j]=dy;
           const wheel = rig.tracks?.gear?.[side*(axles.length+2)+j]
-            ?? (pattern==="wespe" ? rig.wheels[side*axles.length+j] : null);
+            ?? ((pattern==="wespe" || rig.drive) ? rig.wheels[side*axles.length+j] : null);
           if (wheel) wheel.position.y=(y+dy)*metre;
         }
         if (!displaced && distance === travel[side]) continue;

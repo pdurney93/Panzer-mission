@@ -43,13 +43,13 @@ export function outdoorLight(view, close) {
   // near ground level and wet steel reflect the much brighter sky.
   hemi.color.setHex(clear ? 0xc0d6ff : 0xd3dff0);
   hemi.groundColor.setHex(snow ? 0xd1d7dd : 0x928367);
-  hemi.intensity = clear ? 1.28 - 0.08 * close : snow ? 1.88 : 1.47;
+  hemi.intensity = clear ? 1.15 - 0.18 * close : snow ? 1.88 : 1.47;
   sun.color.setHex(clear ? 0xffebcb : 0xe3ecfa);
-  sun.intensity = clear ? 3.85 + close * 0.85 : rain ? 1.28 : 1.96;
-  sun.position.y = clear ? 25 - 6 * close : 38;
-  scene.environmentIntensity = clear ? 0.72 : 0.53;
+  sun.intensity = clear ? 4.95 + close * 1.48 : rain ? 1.78 : 2.52;
+  sun.position.y = clear ? 23 - 6 * close : 38;
+  scene.environmentIntensity = clear ? 0.58 : 0.49;
   scene.fog.color.setHex(
-    clear ? 0xb1c1ca : rain ? 0x91a1af : snow ? 0xd0d5dd : 0xb6c2ca,
+    clear ? 0x98afbe : rain ? 0x91a1af : snow ? 0xd0d5dd : 0xb6c2ca,
   );
   if (clear) {
     scene.fog.near *= 0.93;
@@ -58,3 +58,21 @@ export function outdoorLight(view, close) {
   sky.material.color.setScalar(clear ? 1.27 : 0.74);
   view.renderer.toneMappingExposure = clear ? 1.04 : 1.01;
 }
+
+// Project broken cloud onto the sun-facing plane. Apply only to the key
+// light so shade retains sky bounce, reflections and the light from fires.
+export const cloudLight = `
+#if defined(STANDARD) && defined(USE_ENVMAP) && defined(USE_SHADOWMAP) && ( UNROLLED_LOOP_INDEX == 0 )
+{
+  vec3 site = cameraPosition + geometryPosition * mat3(viewMatrix);
+  vec3 ray = directLight.direction * mat3(viewMatrix);
+  vec2 p = site.xz - site.y * ray.xz / max(.25,ray.y);
+  vec2 ridge = mat2(.81,.59,-.59,.81)*p;
+  float folds = sin(dot(ridge,vec2(.32,.47))) + .47*sin(dot(ridge,vec2(-.97,.64)));
+  float clouds = sin(ridge.y*.39 + folds*.55) + .69*sin(ridge.x*.24 - ridge.y*.17)
+               + .26*folds + .12*sin(dot(p,vec2(1.74,1.28)));
+  float shade = smoothstep(-.34,1.06,clouds);
+  directLight.color *= mix(1.,.55,shade*smoothstep(.8,3.4,directLight.color.r));
+}
+#endif
+`;

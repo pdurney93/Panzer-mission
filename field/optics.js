@@ -55,7 +55,7 @@ export const lens = {
      if(directed>.5 || desktop*closeBlend>.8){
        // Leave the depth of the vehicle sharp, including the gun and nearest track.
        float circle=clamp(abs(1.-focus/z)-.39,0.,1.);
-       blur=min(1.5+desktop*3.,circle*size.y*(.0018+desktop*.0056));
+       blur=min(1.5+desktop*1.1,circle*size.y*(.0018+desktop*.0014));
      }
      if(blur>.28){
        vec3 sum=rgb;
@@ -64,13 +64,17 @@ export const lens = {
          vec2 p=vUv+axis*sqrt((float(j)+.6)/16.)*blur/size;
          float sampleZ=linearDepth(p);
          float w=max(smoothstep(.68,.97,sampleZ/z),desktop*smoothstep(focus*2.,focus*4.,sampleZ));
+         // A thin branch should not borrow the full brightness of the sky.
+         // Only reject much more distant samples on the far side of focus.
+         float background=smoothstep(1.3,2.3,z/max(focus,.001));
+         w*=1.-.94*background*smoothstep(1.6,3.5,sampleZ/z);
          sum+=texture2D(tDiffuse,p).rgb*w;
          weight+=w;
          axis=rotate*axis;
        }
        rgb=sum/weight;
      }
-     float strength=mix(.095*closeBlend*(1.-smoothstep(1.6,3.9,z)),.066+.021*closeBlend,desktop);
+     float strength=mix(.095*closeBlend*(1.-smoothstep(1.6,3.9,z)),.102+.029*closeBlend,desktop);
      rgb*=max(.43,1.-strength*contact);
      // Haze belongs in scene fog. A depth overlay here would also
      // tint transparent smoke the colour of the distant trees behind it.
@@ -159,7 +163,7 @@ export const finish = {
      c=mix(vec3(l),c,.96);
      c+=vec3(-.012,.004,.018)*(1.-smoothstep(.14,.54,l))*close;
      c+=vec3(.021,.004,-.015)*smoothstep(.49,.97,l)*close;
-     c=(c-.39)*(1.031+.017*close)+.406;
+     c=(c-.39)*(1.074+.034*close)+.405;
      c-=.095*smoothstep(.79,1.18,c)*close;
      vec2 q=vUv-.5;
      c*=1.-(.06+.16*close)*smoothstep(.04,.57,dot(q,q));

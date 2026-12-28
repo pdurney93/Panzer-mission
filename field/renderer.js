@@ -366,7 +366,7 @@ export function fieldKit({
         float growth=texture2D(worn,rows*vec2(.032,.118)).r;
         float strip=smoothstep(.087,.21,growth+.04*sin(rows.y*4.+path.r));
         float furrow=.97+.03*sin(rows.y*62.+.46*sin(rows.x*1.8));
-        grass=mix(grass*vec3(.48,.56,.53),grass*vec3(.83,.72,.6)*furrow,strip);
+        grass=mix(grass*vec3(.36,.55,.56),grass*vec3(.97,.76,.5)*furrow,strip);
         grass*=.75+1.63*texture2D(meadow,uv0*vec2(.11,.32)).g;
         vec3 col=mix(grass,texture2D(rock,uv0*1.8).rgb*vec3(.60,.54,.48),smoothstep(.24,1.,ground.r+.9*(dry.r-.17))*.68);
         col=mix(col,mix(texture2D(leaf,uv0*1.31).rgb,leaves*.66,.55),ground.g*.89);
@@ -538,6 +538,8 @@ export function fieldKit({
         y,
         s,
         rot,
+        w: small ? s : s*(1.06 + .24*Math.sin(5.7*x + z)),
+        d: small ? s : s*(1.04 + .19*Math.cos(3.2*z - x)),
         c: pine ? 0xb0b6a7 : c,
       });
 
@@ -695,15 +697,18 @@ export function fieldKit({
           (0.38 + rnd() * 0.52) *
           (d < 0.37 ? 0.46 : 1) *
           (t.type === "forest" ? 0.66 : 1);
+        // Grass follows swathes of damp and dry ground across hex boundaries.
+        const lush = .5 + .29*Math.sin(3.2*X + 1.9*Z + Math.sin(Z*6))
+          + .21*Math.sin(7.3*Z - X*2.8);
         grass.push({
           x: X,
           z: Z,
           y: y - 0.003,
-          w: 0.61 + rnd() * 0.54,
-          d: 0.56,
-          h: scale,
+          w: 0.78 + rnd() * 0.64,
+          d: .72 + lush*.31,
+          h: scale * (.46 + lush*1.04),
           rot: a,
-          c: rnd() < 0.3 ? 0xcfb87b : 0xdde2b1,
+          c: rnd() > lush + .12 ? 0xf1c47a : lush > .6 ? 0xadd48c : 0xdde2b1,
         });
       }
     }
@@ -854,9 +859,14 @@ export function fieldKit({
       group = new Group();
     const disk = (col, radius, depth, x = 0) =>
       part.cyl(col, radius, radius, depth, x, 0, 0, 0, 0, PI / 2, 20);
-    disk(c.rubber, r, w);
-    disk(c.trim, r * 0.82, w + 0.009);
-    disk(c.hull, r * 0.69, w + 0.018);
+    if (tyre) {
+      part.lathe(c.rubber,[[.57,-.41],[.7,-.54],[.84,-.54],[.946,-.44],
+        [.992,-.31],[.992,.31],[.946,.44],[.84,.54],[.7,.54],[.57,.41]]
+        .map(([radius,x])=>[radius*r,x*w]),0,0,0,24);
+      part.geos.at(-1).rotateZ(PI/2);
+    } else disk(c.rubber, r, w);
+    disk(c.trim, r * (tyre ? .69 : .82), w + 0.009);
+    disk(c.hull, r * (tyre ? .59 : .69), w + 0.018);
     disk(c.steel, r * 0.38, w + 0.021);
     disk(c.hub, r * 0.25, w + 0.029);
     for (let i = 0; i < 8; i++) {
@@ -878,14 +888,14 @@ export function fieldKit({
         const a = (tau * j) / 28;
         part.box(
           0x30302e,
-          w * 0.96,
+          w * 0.79,
           0.014,
           r * 0.15,
           0,
           r * Math.cos(a),
           r * Math.sin(a),
           a,
-          0.21,
+          j%2 ? .24 : -.24,
         );
       }
     part.buildInto(group, material);
@@ -1378,6 +1388,7 @@ export function fieldKit({
 
     for (const side of [-1, 1]) {
       const x = side * 0.43;
+      h.box(c.trim,.099,.055,.198,side*.318,.354,.523);
       h.box(c.hull, 0.214, 0.024, 1.19, x, 0.403, -0.01);
       for (const end of [-1, 1]) {
         h.box(c.trim, 0.205, 0.022, 0.173, x, 0.368, end * 0.615, end * 0.49);
@@ -1412,11 +1423,37 @@ export function fieldKit({
     for (let j = -5; j <= 5; j++)
       h.box(c.hull, 0.022, 0.028, 0.21, j * 0.034, 0.519, -0.312);
     if (allied) {
-      g.cyl(0x211f17, 0.142, 0.136, 0.009, 0, 0.205, 0, 0, 0, 0, 19);
       g.cyl(c.trim, 0.012, 0.012, 0.17, -0.15, 0.25, -0.073);
       g.box(c.steel, 0.04, 0.04, 0.12, -0.15, 0.332, -0.073);
       g.cyl(c.steel, 0.009, 0.01, 0.22, -0.15, 0.332, 0.076, PI / 2);
       g.box(c.cloth, 0.21, 0.125, 0.063, 0, 0.14, -0.225);
+      // M8 ring mount, side lockers and fastened lid lips.
+      g.lathe(c.trim,[[.213,0],[.213,.02],[.191,.02],[.191,0],[.213,0]],0,.216,0,24);
+      for (const side of [-1,1]) {
+        g.cyl(c.steel,.009,.011,.052,side*.196,.211,0);
+        h.box(c.hull,.133,.096,.31,side*.437,.461,.168);
+        h.box(c.trim,.145,.017,.32,side*.437,.516,.168);
+        for(const z of [.068,.268])
+          h.box(c.hub,.012,.048,.023,side*.508,.488,z);
+      }
+    } else {
+      // Sd.Kfz. 222 split anti-grenade screens, raised either side of the gun.
+      for (const side of [-1,1]) {
+        const tilt=side*.89;
+        for (let j=0;j<=8;j++) {
+          const r=.022*j;
+          const x=side*(.159-r*Math.cos(tilt)), y=.209+r*Math.sin(.89);
+          const width=j===0 || j===8 ? .009 : .003;
+          g.box(c.steel,width,width,.284,x,y,0);
+        }
+        for (let j=-6;j<=6;j++) {
+          const width=Math.abs(j)===6 ? .009 : .003;
+          g.box(c.trim,width,.176,width,side*.104,.277,j*.0235,0,0,tilt);
+        }
+      }
+      h.cyl(c.rubber,.155,.155,.078,0,.43,-.684,PI/2,0,0,24);
+      h.cyl(c.hull,.096,.096,.085,0,.43,-.684,PI/2,0,0,16);
+      h.cyl(c.trim,.039,.039,.102,0,.43,-.684,PI/2);
     }
   }
   function panzer(t, c, heavy) {
@@ -1497,6 +1534,7 @@ export function fieldKit({
   }
   return {
     texture,
+    crew,
     gunner,
     updateSightline,
     scout,

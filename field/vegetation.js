@@ -57,6 +57,14 @@ export function vegetation(
           #include <project_vertex>
         `,
       );
+      if (name === "bough" || name === "needles") {
+        // Roll off sunlit tips before bloom, retaining the texture hue.
+        s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
+          float peakLeaf=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+          outgoingLight/=1.+max(0.,peakLeaf-.56)*.78;
+          #include <opaque_fragment>
+        `);
+      }
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <normal_fragment_begin>",
@@ -305,21 +313,22 @@ export function vegetation(
     );
     for (let j = 0; j < (bush ? 4 : 12); j++) {
       const az = j * 2.399,
-        f = j / 10;
+        f = j / 11,
+        spread = bush ? 0 : (pine ? .035*(1-f) : .045+.025*Math.sin(j*4.3));
       const base = new Vector(
-        0,
-        bush ? 0.006 : h * (0.24 + f * 0.46),
-        pine ? 0 : 0.134,
+        spread*Math.sin(az),
+        bush ? 0.006 : h * (0.21 + f * 0.53),
+        spread*Math.cos(az),
       );
       spray(
         crown,
         base,
         az,
-        (pine ? 0.87 : 1.08) - f * 0.74,
-        0,
-        bush ? 0.36 : pine ? 0.61 : 0.63,
-        bush ? 0.28 : pine ? 0.66 : 0.55,
-        0xffecbe,
+        (pine ? 1.24 : 1.08) - f * .84,
+        .32*Math.sin(j*5.1),
+        bush ? .36 : pine ? .75-.39*f : .72+.11*Math.cos(j*2),
+        bush ? .28 : pine ? .68-.19*f : .54+.09*Math.sin(j*3.7),
+        j%3 === 0 ? 0xd7dea8 : 0xffecbe,
       );
     }
     tier(merge(trunk.geos, false), bark, sites, true, limit, true);

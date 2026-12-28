@@ -39,7 +39,7 @@ await Promise.all(
   }),
 );
 
-function material(view, maps, type) {
+function material(view, maps, type, british = false) {
   const camo = type === "panther" || type === "panzer4";
   const stencil = {
     sherman: [3.22, 2.23, 0.316],
@@ -58,7 +58,7 @@ function material(view, maps, type) {
       coat: { value: maps.paint },
       grime: { value: maps.grit },
       axisPaint: { value: camo ? 1 : 0 },
-      stencil: { value: stencil },
+      stencil: { value: british ? [-100,-100,1] : stencil },
     });
     const io = "varying vec3 stockP,stockN,wear;\n";
     shader.vertexShader =
@@ -202,8 +202,13 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh, Parts, Ins
     }
     return kits.get(type);
   }
+  let ukPaint;
   return (rig, type) => {
-    if(type==="m8" || type==="greyhound222") {
+    if(rig.drive) {
+      installTracks(rig,rig.drive.pattern,rig.drive.points,0,1);
+      return;
+    }
+    if(type==="m8" || type==="greyhound222" || type==="airborneJeep" || type==="daimler") {
       // Scout tyres follow the sampled terrain independently of hull recoil.
       // Always start at bind height so scrubbing never integrates residuals.
       const rest=rig.wheels.map(w=>w.position.y);
@@ -254,7 +259,9 @@ export function armourWorkshop(view, maps, Geometry, Attribute, Mesh, Parts, Ins
       installTracks(rig, type, axle, rear, 1, (x-.082)/.933);
       return;
     }
-    const { geometries, finish } = kitFor(pattern, asset);
+    const { geometries, finish: stockFinish } = kitFor(pattern, asset);
+    const british=rig.model==="firefly" || rig.model==="shermanUK";
+    const finish=british ? (ukPaint ??= material(view,maps,pattern,true)) : stockFinish;
     const span = profiles[type][0] / profiles[pattern][0];
     const lateral = profiles[type][1] / profiles[pattern][1];
     const wheels = asset.pivots.slice(3,3+asset.axles).map(([y,z],i) =>

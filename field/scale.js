@@ -1,3 +1,4 @@
+import { periodValues } from "./theatre.js";
 // A metre in the modelling space and in the landscape, respectively.
 export const metre = 0.25,
   worldMetre = 0.06,
@@ -75,6 +76,10 @@ export function fitRig(rig, unit) {
 
 // Approximate loaded tonnes for gameplay. Scenarios may override per vehicle.
 export const vehicleTonnes = {
+  ...periodValues("tonnes"),
   sherman: 32, panzer4: 25, panther: 45, pershing: 42, m10: 30,
   priest: 23, wespe: 11, m8: 8, greyhound222: 5,
 };
+
+// Collision and sight use physical dimensions independently of the source mesh.
+export const footprints = {...profiles,...periodValues("dimensions")};

@@ -1,3 +1,5 @@
+import { periodUnits } from "../field/theatre.js";
+import { periodRig, firefly } from "../field/periodVehicles.js";
 import { loadout, chooseRound, expend } from "../field/simulation/ammunition.js";
 import { combinedArms, planSequence, formation as orderFormation, engagementPriority, positionValue, needsRally } from "../field/simulation/doctrine.js";
 import { armour as RD, penetrationBands as PD } from "../field/data/armour.js";
@@ -6,7 +8,7 @@ import { motion, distanceAt } from "../field/simulation/motion.js";
 import { metricProfile, switchProfile } from "../field/profile.js";
 import { mapReview } from "../field/share.js";
 import { playerRecord } from "../field/simulation/review.js";
-import { displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
+import { cloudLight, displayBudget, outdoorLight, paintProbe } from "../field/daylight.js";
 import { EXTRA_SCENARIOS_1944, EXTRA_CAMPAIGNS_1944 } from "../field/campaigns1944/index.js";
 import { penetration, aimFactor } from "../field/simulation/physics.js";
 import { fieldMesh, sandbags } from "../field/defences.js";
@@ -17,7 +19,7 @@ function atPost(point,post) {
   return point;
 }
 import { formation, figure, squadRoster } from "../field/squad.js";
-import { wolverineTurret, wolverineHull } from "../field/equipment.js";
+import { wolverineTurret, wolverineHull, howitzerHull, gunCradle, fieldGunShield } from "../field/equipment.js";
 import { sightMap, sampleSight, reviewSight } from "../field/sight.js";
 import { reviewClock, stepAt } from "../field/replayClock.js";
 import { openFilmLab } from "../field/filmLab.js";
@@ -17053,7 +17055,7 @@ class xD {
 // Resolve before creating terrain, save slots or the renderer.
 const metricMap = metricProfile(location.search, {getItem:key => localStorage.getItem(key)});
 const metricSpacing = Math.sqrt(8000 / Math.sqrt(3));
-const marchSpeed = u => u?.method === "leg" ? 3.5 : u?.cls === "recon" ? 9 : 6.5;
+const marchSpeed = u => periodUnits[u?.archetype]?.march ?? (u?.method === "leg" ? 3.5 : u?.cls === "recon" ? 9 : 6.5);
 const march = (metres,u) => motion(metres, marchSpeed(u), u?.method==="leg" ? 2.4 : u?.cls==="recon" ? 3 : 1.85);
 const Fn = metricMap ? metricSpacing * worldMetre / Math.sqrt(3) : 1.22,
   Jf = 24,
@@ -17273,6 +17275,7 @@ const Ot = {
     },
   },
   Vy = {
+    ...periodUnits,
     m8: {
       key: "m8",
       cls: "recon",
@@ -17869,6 +17872,7 @@ const AD = ["E", "NE", "NW", "W", "SW", "SE"],
   Hy = (n, e, t) => n + (e - n) * t,
   CD = (n) => Math.min(5, Math.floor(n / 3));
 function R2(n) {
+  if(periodUnits[n.archetype]) return !!periodUnits[n.archetype].armour;
   return n.cls === "tank" || n.cls === "recon"
     ? !0
     : n.cls === "antiTank"
@@ -17876,6 +17880,7 @@ function R2(n) {
       : n.archetype === "priest" || n.archetype === "wespe";
 }
 function DD(n) {
+  if(n.archetype==="airborneJeep") return true;
   return (
     n.cls === "infantry" ||
     n.cls === "artillery" ||
@@ -18024,9 +18029,10 @@ function uo(n, e, t, i, r, o = !1, exposure = 1, round) {
     m = Gt(n),
     g = zD[m],
     { zone: v, angleDeg: b } = Jl(e, n),
+    table = n.penetrationTable ?? periodUnits[n.archetype]?.penetration,
     _ = !p ? 0 : metricMap && e.plates ? plateResistance(e.plates,b) : ID(zf(e.archetype), b),
-    w = h ? 0 : (round==="HE" ? .26 : 1)*(metricMap && n.penetrationTable
-      ? rangeRating(n.penetrationTable,postRange(n,e)) : OD(n.archetype, u, n.hardAttack)),
+    w = h ? 0 : (round==="HE" ? .26 : 1)*(metricMap && table
+      ? rangeRating(table,postRange(n,e)) : OD(n.archetype, u, n.hardAttack)),
     S = h || !p ? 1 : LD(w, _),
     E = Math.max(1, n.strength - Math.min(n.suppression, n.strength * 0.6)),
     T = Math.max(1, e.strength - Math.min(e.suppression, e.strength * 0.5)),
@@ -18092,7 +18098,7 @@ function uo(n, e, t, i, r, o = !1, exposure = 1, round) {
     G = o
       ? er(Math.round(2.4 - e.entrenchment * 0.2), 1, 3)
       : er(Math.round(3.8 - e.entrenchment * 0.25), 2, 5);
-    const tt = o ? 0.08 : 0.25;
+    const tt = n.archetype==="airborneJeep" ? 0 : o ? 0.08 : 0.25;
     ((W = P * (S * V + (1 - S) * tt)),
       (ie = P * (S * Ee + (1 - S) * G) + (1 - P) * Z),
       (Q = Ee));
@@ -18121,8 +18127,8 @@ function uo(n, e, t, i, r, o = !1, exposure = 1, round) {
           ? 0.26
           : 0.18
       : 0,
-    immobilizeChanceNonPen: Y ? 0.06 : 0,
-    ricochetCasualtyChance: o ? 0.08 : 0.25,
+    immobilizeChanceNonPen: Y && n.archetype!=="airborneJeep" ? 0.06 : 0,
+    ricochetCasualtyChance: n.archetype==="airborneJeep" ? 0 : o ? 0.08 : 0.25,
   };
 }
 const Bf = 12,
@@ -18144,9 +18150,7 @@ function Eg(n, e, t, i, r) {
   if (!jy(n, e, i, r, t)) return 0;
   const o = n.getTileAt(t.q, t.r),
     u =
-      (t.cls === "infantry" ||
-      t.cls === "artillery" ||
-      (t.cls === "antiTank" && t.method === "leg")
+      (DD(t)
         ? e.softAttack
         : e.hardAttack) *
       Math.max(0.35, e.strength / 10) *
@@ -18440,6 +18444,12 @@ class Ir {
       t.state.units.forEach((unit) => {
         const spec = Vy[unit.archetype];
         if (spec) {
+          // Earlier previews applied period labels to stock equipment.
+          if (!periodUnits[unit.archetype] && (Object.values(periodUnits).some(v=>v.name===unit.name)
+              || (unit.archetype==="sherman" && unit.name==="Sherman"))) {
+            unit.name=spec.name;
+            unit.shortName=spec.shortName;
+          }
           unit.range = spec.range;
           unit.spotting = spec.spotting;
         }
@@ -19134,6 +19144,7 @@ class Ir {
       .sort((r, o) => r.id - o.id);
   }
   expectedDamage(e, t, i = !1, r, o) {
+    if(e.archetype==="airborneJeep" && R2(t)) return {expected:0,ratio:0};
     const l = o ?? t,
       u = this.getTileAt(l.q, l.r),
       h = Ot[u.type],
@@ -19155,7 +19166,7 @@ class Ir {
     return { expected: i ? (0.2 + v * 2.1) * 0.75 : 0.65 + v * 2.25, ratio: v };
   }
   isSoftTarget(e) {
-    return e.cls === "infantry" || e.cls === "artillery";
+    return e.archetype==="airborneJeep" || e.cls === "infantry" || e.cls === "artillery";
   }
   getForecast(e,t) {
     const forecast=this.baseForecast(e,t);
@@ -19342,7 +19353,7 @@ class Ir {
       u = { q: t.q, r: t.r },
       h = t.strength,
       { expected: p, ratio: d } = this.expectedDamage(e, t, i),
-      m = Rn(Math.round(p + (_u(this.state) - 0.5) * 1.8), 0, Math.min(7, h)),
+      m = p===0 ? 0 : Rn(Math.round(p + (_u(this.state) - 0.5) * 1.8), 0, Math.min(7, h)),
       g = this.getTileAt(t.q, t.r);
     t.strength = Math.max(0, t.strength - m);
     const v = Rn(
@@ -34278,6 +34289,7 @@ IncidentLight directLight;
 	for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
 		directionalLight = directionalLights[ i ];
 		getDirectionalLightInfo( directionalLight, directLight );
+		${cloudLight}
 		#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
 		directionalLightShadow = directionalLightShadows[ i ];
 		directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;
@@ -48952,6 +48964,8 @@ function Tc(n) {
         insignia: 15724258,
       };
 }
+import { platework } from "../field/platework.js";
+const plates = platework(vi, an);
 class Bi {
   geos = [];
   add(e, t, i = 0, r = 0, o = 0, l = 0, u = 0, h = 0, p = 1, d = 1, m = 1) {
@@ -49207,7 +49221,7 @@ function dh(n, e, t) {
     wheelCount: t.wheelCount,
     wheelRadius: t.wheelRadius,
   }),
-    u.profile(i.hull, t.hullProfile, t.hullWidth, 0, t.hullBaseY, 0),
+    t.hullBuild ? t.hullBuild(u,i) : u.profile(i.hull, t.hullProfile, t.hullWidth, 0, t.hullBaseY, 0),
     t.hullExtra?.(u, i),
     dL(u, i, t),
     field.tankDetails(u, i, t),
@@ -49221,7 +49235,9 @@ function dh(n, e, t) {
   const m = new xt();
   d.add(m);
   const g = new Bi();
-  (gc(g, i, t.barrelLength, t.barrelRadius, t.brake), g.buildInto(m, e));
+  if (t.hullBuild) plates.gun(g,i,t.barrelLength,t.barrelRadius);
+  else gc(g,i,t.barrelLength,t.barrelRadius,t.brake);
+  g.buildInto(m,e);
   const v = new pi();
   return (
     v.position.set(0, 0, t.barrelLength * 1.03),
@@ -49501,6 +49517,7 @@ function yL(n, e) {
     trackHeight: 0.34,
     wheelCount: 5,
     wheelRadius: 0.12,
+    hullBuild: plates.destroyer,
     hullProfile: [
       [-0.62, 0],
       [0.62, 0],
@@ -49520,45 +49537,7 @@ function yL(n, e) {
     maxRecoil: 0.2,
     labelHeight: 2.12,
     turretBuild: (t, i, r) => {
-      (t.cyl(i.trim, 0.27, 0.28, 0.03, 0, 0.015, 0, 0, 0, 0, 10),
-        t.box(i.turret, 0.56, 0.26, 0.04, 0, 0.13, -0.28, -0.12));
-      for (const o of [-1, 1])
-        (t.box(
-          i.turret,
-          0.04,
-          0.26,
-          0.46,
-          o * 0.29,
-          0.13,
-          -0.04,
-          0,
-          o * -0.22,
-          o * -0.06,
-        ),
-          t.box(
-            i.turret,
-            0.17,
-            0.22,
-            0.04,
-            o * 0.2,
-            0.11,
-            0.21,
-            0,
-            o * 0.65,
-            0,
-          ),
-          t.box(
-            i.trim,
-            0.05,
-            0.03,
-            0.48,
-            o * 0.28,
-            0.26,
-            -0.04,
-            0,
-            o * -0.22,
-            0,
-          ));
+      plates.destroyerTurret(t,i);
       wolverineTurret(t, i);
       (t.box(i.trim, 0.15, 0.16, 0.24, 0, 0.09, 0.05),
         t.cyl(i.steel, 0.022, 0.022, 0.34, 0.08, 0.12, 0.2, Math.PI / 2, 0, 0),
@@ -49580,56 +49559,6 @@ function fy(n, e, t) {
   ((l.position.y = 0.012), o.add(l));
   const u = [],
     h = new Bi();
-  if (r)
-    (h.profile(
-      i.hull,
-      [
-        [-0.6, 0],
-        [0.58, 0],
-        [0.68, 0.11],
-        [0.46, 0.26],
-        [-0.5, 0.28],
-        [-0.64, 0.14],
-      ],
-      0.74,
-      0,
-      0.22,
-      0,
-    ),
-      h.box(i.trim, 0.62, 0.03, 0.14, 0, 0.43, -0.42, 0.3));
-  else {
-    h.profile(
-      i.hull,
-      [
-        [-0.58, 0],
-        [0.56, 0],
-        [0.65, 0.15],
-        [0.26, 0.34],
-        [-0.54, 0.34],
-        [-0.62, 0.16],
-      ],
-      0.78,
-      0,
-      0.22,
-      0,
-    );
-    for (const E of [-1, 1])
-      h.box(i.trim, 0.04, 0.16, 0.72, E * 0.4, 0.32, -0.05, 0, 0, E * -0.18);
-  }
-  for (const E of [-0.28, 0.28])
-    h.cyl(
-      i.hub,
-      0.032,
-      0.036,
-      0.05,
-      E,
-      0.35,
-      r ? 0.55 : 0.58,
-      Math.PI / 2,
-      0,
-      0,
-      8,
-    );
   h.box(i.trim, 0.38, 0.11, 0.14, 0, 0.53, -0.52);
   for (const E of [-1, 1])
     h.box(i.hull, 0.055, 0.12, 0.1, E * 0.32, 0.5, -0.46);
@@ -49645,17 +49574,8 @@ function fy(n, e, t) {
   (m.position.set(0, r ? 0.49 : 0.55, r ? -0.02 : -0.06), l.add(m));
   const g = new Bi(),
     v = r ? 0.68 : 0.62;
-  if (r)
-    (g.cyl(i.turret, 0.21, 0.24, 0.17, 0, 0.085, 0, 0, 0, 0, 10),
-      g.cyl(i.trim, 0.18, 0.2, 0.04, 0, 0.18, 0, 0, 0, 0, 10),
-      g.cyl(i.steel, 0.018, 0.018, 0.24, 0, 0.16, -0.22, Math.PI / 2, 0, 0, 6),
-      ko(g, i, e, 0.21, 0.09, 0));
-  else {
-    g.add(new wn(0.19, 0.25, 0.2, 6), i.turret, 0, 0.1, 0, 0, Math.PI / 6, 0);
-    for (let E = 0; E < 3; E++)
-      g.box(i.trim, 0.36, 0.018, 0.02, 0, 0.205, 0, 0, (E * Math.PI) / 3, 0);
-    (g.box(i.trim, 0.04, 0.025, 0.34, 0, 0.21, 0), ko(g, i, e, 0.21, 0.1, 0));
-  }
+  plates.scout(h,g,i,r);
+  ko(g,i,e,r ? .219 : .206,.102,0);
   field.scout(h, g, i, r);
   h.buildInto(l, t);
   g.buildInto(m, t);
@@ -49665,8 +49585,8 @@ function fy(n, e, t) {
   b.add(_);
   const w = new Bi();
   (r
-    ? gc(w, i, v, 0.032, "none")
-    : (gc(w, i, v, 0.026, "box"),
+    ? plates.gun(w,i,v,.032)
+    : (plates.gun(w,i,v,.026,1),
       w.cyl(i.steel, 0.013, 0.013, 0.4, -0.08, 0, 0.18, Math.PI / 2, 0, 0, 6)),
     w.buildInto(_, t));
   const S = new pi();
@@ -49708,33 +49628,9 @@ function XM(n, e) {
     wheelCount: 6,
     wheelRadius: 0.105,
   }),
-    l.profile(
-      t.hull,
-      [
-        [-0.64, 0],
-        [0.62, 0],
-        [0.67, 0.1],
-        [0.44, 0.3],
-        [-0.56, 0.31],
-        [-0.64, 0.22],
-      ],
-      0.82,
-      0,
-      0.17,
-      0,
-    ),
-    l.box(t.hull, 0.3, 0.3, 0.5, -0.26, 0.62, 0.12),
-    l.box(t.trim, 0.26, 0.02, 0.28, -0.26, 0.78, 0.08),
-    l.box(t.hull, 0.06, 0.32, 0.88, -0.38, 0.63, -0.14),
-    l.box(t.hull, 0.06, 0.28, 0.88, 0.38, 0.61, -0.14),
-    l.box(t.hull, 0.36, 0.24, 0.05, -0.2, 0.58, 0.34),
-    l.box(t.hull, 0.24, 0.24, 0.05, 0.26, 0.58, 0.34),
-    l.box(t.trim, 0.2, 0.05, 0.05, 0.06, 0.68, 0.34),
-    l.box(t.hull, 0.76, 0.26, 0.05, 0, 0.6, -0.58),
-    l.box(t.trim, 0.16, 0.15, 0.17, 0.3, 0.78, 0.32),
-    l.cyl(t.steel, 0.016, 0.016, 0.28, 0.3, 0.8, 0.52, Math.PI / 2, 0, 0, 6),
+    plates.howitzer(l,t,true),
+    howitzerHull(l, t, true),
     l.cyl(t.steel, 0.004, 0.006, 0.58, -0.32, 0.98, -0.05, 0, 0, 0, 5),
-    l.box(t.trim, 0.24, 0.1, 0.16, -0.2, 0.84, -0.32),
     l.cyl(t.cloth, 0.04, 0.04, 0.3, 0.12, 0.52, -0.54, 0, 0, Math.PI / 2, 8),
     l.buildInto(r, e));
   const u = new xt();
@@ -49742,6 +49638,7 @@ function XM(n, e) {
   const h = new Bi();
   (h.box(t.trim, 0.34, 0.22, 0.06, 0, 0.02, 0.12),
     h.box(t.steel, 0.18, 0.16, 0.28, 0, 0.02, -0.02),
+    gunCradle(h, t),
     h.buildInto(u, e));
   const p = new xt();
   (p.position.set(0, 0.04, 0.12), u.add(p));
@@ -49749,7 +49646,7 @@ function XM(n, e) {
   p.add(d);
   const m = new Bi(),
     g = 0.92;
-  (gc(m, t, g, 0.048, "box"), m.buildInto(d, e));
+  (plates.gun(m,t,g,.048), m.buildInto(d, e));
   const v = new pi();
   return (
     v.position.set(0, 0, g * 1.03),
@@ -49789,29 +49686,9 @@ function vL(n, e) {
     wheelCount: 5,
     wheelRadius: 0.1,
   }),
-    l.profile(
-      t.hull,
-      [
-        [-0.54, 0],
-        [0.54, 0],
-        [0.58, 0.1],
-        [0.4, 0.27],
-        [-0.48, 0.28],
-        [-0.55, 0.18],
-      ],
-      0.7,
-      0,
-      0.16,
-      0,
-    ),
-    l.box(t.hull, 0.06, 0.32, 0.66, -0.33, 0.56, -0.08, 0, 0.05, -0.1),
-    l.box(t.hull, 0.06, 0.32, 0.66, 0.33, 0.56, -0.08, 0, -0.05, 0.1),
-    l.box(t.hull, 0.22, 0.3, 0.05, -0.2, 0.55, 0.24, -0.12),
-    l.box(t.hull, 0.22, 0.3, 0.05, 0.2, 0.55, 0.24, -0.12),
-    l.box(t.hull, 0.52, 0.15, 0.04, 0, 0.48, -0.4),
-    l.box(t.steel, 0.34, 0.02, 0.24, 0, 0.43, 0.34),
-    l.cyl(t.steel, 0.004, 0.006, 0.52, -0.26, 0.82, -0.24, 0.08, 0, 0, 5),
-    l.box(t.cloth, 0.22, 0.08, 0.12, 0, 0.62, -0.28),
+    plates.howitzer(l,t,false),
+    l.cyl(t.steel,.004,.006,.52,-.26,.82,-.24,.08,0,0,5),
+    howitzerHull(l, t, false),
     l.box(t.hull, 0.06, 0.12, 0.1, 0.3, 0.46, -0.32),
     l.buildInto(r, e));
   const u = new xt();
@@ -49819,13 +49696,14 @@ function vL(n, e) {
   const h = new Bi();
   (h.box(t.trim, 0.3, 0.2, 0.06, 0, 0, 0.14),
     h.box(t.steel, 0.18, 0.16, 0.26, 0, 0, -0.02),
+    gunCradle(h, t),
     h.buildInto(u, e));
   const p = new xt();
   (p.position.set(0, 0.03, 0.14), u.add(p));
   const d = new xt();
   p.add(d);
   const m = new Bi();
-  (gc(m, t, 0.86, 0.044, "box"), m.buildInto(d, e));
+  (plates.gun(m,t,.86,.044,1), m.buildInto(d, e));
   const g = new pi();
   return (
     g.position.set(0, 0, 0.89),
@@ -49889,16 +49767,11 @@ function $M(n, e) {
   ((r.position.y = 0.012), i.add(r));
   const o = [],
     l = new Bi();
-  for (const w of [-1, 1])
-    (l.box(t.hull, 0.07, 0.06, 0.82, w * 0.32, 0.05, -0.46, 0.06, w * 0.34, 0),
-      l.box(t.steel, 0.12, 0.09, 0.05, w * 0.45, 0.04, -0.85));
+  plates.shield(l,t);
   (l.cyl(t.steel, 0.03, 0.03, 0.84, 0, 0.22, 0.05, 0, 0, Math.PI / 2, 8),
     l.box(t.trim, 0.24, 0.18, 0.26, 0, 0.26, 0.06),
-    l.box(t.hull, 0.78, 0.34, 0.022, 0, 0.36, 0.22, -0.14),
-    l.box(t.trim, 0.78, 0.03, 0.05, 0, 0.53, 0.2, -0.14));
-  for (const w of [-1, 1])
-    l.box(t.hull, 0.16, 0.28, 0.022, w * 0.43, 0.33, 0.16, -0.14, w * -0.55, 0);
-  (l.box(t.steel, 0.3, 0.03, 0.3, 0, 0.23, 0.1), l.buildInto(r, e));
+    l.box(t.trim,.264,.036,.225,0,.16,.06));
+  (l.box(t.steel, 0.3, 0.03, 0.3, 0, 0.23, 0.1), fieldGunShield(l, t), l.buildInto(r, e));
   for (const w of [-1, 1]) {
     const S = D1(t, 0.21, 0.1, e);
     (S.position.set(w * 0.46, 0.21, 0.05), r.add(S), o.push(S));
@@ -49931,6 +49804,7 @@ function $M(n, e) {
   (d.box(t.steel, 0.2, 0.17, 0.32, 0, 0, 0),
     d.box(t.trim, 0.26, 0.04, 0.5, 0, 0.09, 0.12),
     d.box(t.trim, 0.03, 0.06, 0.2, 0.14, 0.06, 0),
+    gunCradle(d, t),
     d.buildInto(p, e));
   const m = new xt();
   (m.position.set(0, 0.01, 0.2), p.add(m));
@@ -49938,7 +49812,7 @@ function $M(n, e) {
   m.add(g);
   const v = new Bi(),
     b = 0.84;
-  (gc(v, t, b, 0.036, "double"), v.buildInto(g, e));
+  (plates.gun(v,t,b * 1.03,.036,2), v.buildInto(g, e));
   const _ = new pi();
   return (
     _.position.set(0, 0, b * 1.03),
@@ -50067,6 +49941,8 @@ function xL(n, e, templates, count, team) {
 }
 function bL(n, e, t, templates) {
   switch (n.archetype) {
+    case "firefly":
+    case "shermanUK":
     case "sherman":
       return WM(e, t);
     case "pershing":
@@ -50826,15 +50702,22 @@ class k1 {
             : this.faction === "axis"
               ? "allies"
               : "axis",
-        b = bL(m, v, m.cls === "infantry" ? uniform : i, templates),
+        theatre = periodUnits[m.archetype]?.key,
+        custom = theatre && periodRig(theatre,{
+          Group:xt, Parts:Bi, Point:pi, material:i, field, plates, c:Tc(v),
+        }),
+        b = custom || bL(m, v, m.cls === "infantry" ? uniform : i, templates),
         _ =
           this.hybridRules || m.facing !== void 0
             ? Ur(ws(m))
             : m.side === 0
               ? Math.PI
               : 0;
-      fitRig(b, m);
-      installArmour(b, m.archetype);
+      const chassis = theatre==="firefly" || theatre==="shermanUK" ? "sherman" : m.archetype;
+      if (!custom) fitRig(b, { ...m, archetype:chassis });
+      b.model=theatre ?? m.archetype;
+      installArmour(b, chassis);
+      if(theatre==="firefly") firefly(b,Bi,plates,Tc(v),i);
       b.labelHeight = m.cls === "infantry" ? 1.12 : 1.46;
       ((b.body.rotation.y = _), g.add(b.body));
       const w = this.geometry(new Qs(0.811, 0.855, 64));
@@ -54872,9 +54755,7 @@ function EL(n, e, t, i, r) {
     return 0;
   const l = n.getTileAt(t.q, t.r),
     h =
-      (t.cls === "infantry" ||
-      t.cls === "artillery" ||
-      (t.cls === "antiTank" && t.method === "leg")
+      (DD(t)
         ? e.softAttack
         : e.hardAttack) *
       (e.strength / 10),
@@ -64707,13 +64588,14 @@ function ky(n) {
   );
 }
 function r8(n, e, t) {
+  const issued = EXTRA_SCENARIOS_1944.some(s=>s.id===n.scenarioId);
   const i = W1(n),
     r = i.map((o) => ({ archetype: o.archetype, q: o.q, r: o.r }));
   i.forEach((o, l) => {
     const u = r[l],
       h = l < e.length ? e[l] : null;
     (h
-      ? (wS(o, h.archetype),
+      ? (wS(o, issued ? u.archetype : h.archetype),
         (o.strength = s8(Math.round(h.strength), 1, o.maxStrength)),
         (o.xp = Math.max(0, Math.round(h.xp))))
       : (wS(o, u.archetype),
