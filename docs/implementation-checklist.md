@@ -9,12 +9,12 @@ Baseline main 18c7e02. The GitHub API reports [workflow 52163123433](https://git
 | Validation | Local Node and Python suites, Chromium, browser recovery and [Actions history](https://github.com/pdurney93/Panzer-mission/actions/workflows/metric-replay.yml) | Test on physical devices |
 | Rules | Metric profile, classic save path, 8 m local moves, swept hull checks, load limits and withdrawal carry-over | Replace five-second decision pulses with finer authoritative movement and intercept timing. Validate curved bridge approaches and opposing traffic |
 | Replay | 1× preserves 60 seconds. Private 3D review and restricted JSON and offline map exports. Rewind tests | Side-specific 3D distribution, additional observers and multiplayer support |
-| Desktop | [Forward+ and Cycles output](render-tests/README.md), software Vulkan, native viewer package | GPU timings, capture shutdown reliability and interactive native controls |
-| Art | Ground contact, independent wheel motion, vehicle wear, smoke, terrain detail and scale controls | Photorealism, species and building variety, interiors and independently validated historical specifications |
+| Desktop | [Forward+ and Cycles output](render-tests/README.md), software Vulkan, native viewer package | GPU timings, capture shutdown reliability and a native command client |
+| Art | Ground contact, independent wheel motion, vehicle wear, smoke, terrain detail and scale controls | Photorealism, species and building variety, interior gameplay and independently validated historical specifications |
 | Personnel and terrain | Roster, treatment, suppression, cover, artillery craters and damage stages | Anatomical rigs, further casualty pose variation and terrain contact over shell holes |
-| Combat | Provisional armour tables, fire correction, command succession and Veteran cooperation | Historical loadouts, gun reliability and balance |
+| Combat | Provisional armour tables, fire correction, command succession and Veteran cooperation | Historical loadouts, reliability data and balance |
 | Reuse | Portable rules, doctrine, motion and damage modules with six theatre presets | Extract remaining game logic from bundled UI and author actual period equipment datasets |
-| Film and delivery | Browser capture, stereo mix, FFmpeg, verified short MP4, desktop archive, Android debug package | Hardware playback, release signing and full manual campaign playthroughs |
+| Film and delivery | Browser capture, stereo mix, FFmpeg, verified 1080p minute and six-chapter campaign MP4, desktop archive, Android debug package | Hardware playback, release signing and full manual campaign playthroughs |
 
 The sections below are chronological checkpoints. Check marks refer to the specific tests and versions in each entry. See [asset provenance](ASSET_PROVENANCE.md) and [credits](../CREDITS.md) for sources and terms.
 
@@ -190,3 +190,9 @@ Metric review timing is continuous between recorded events. Authoritative attack
 
 - [x] Player-only map records add unit selection, strength, route traces, shot navigation, friendly ammunition and friendly ranging reports. Enemy ammunition, enemy IDs and private aim offsets remain excluded. Node passed 46 tests. An isolated Chromium page played the exported Havel turn-three HTML with networking disabled. Selection, skipping forward and back, repeated seeks and pause passed. Run `python tests/player_map.py captures/player` to repeat the export.
 - [x] The updated Linux zip passed headless camera and seeking assertions against all three shipped caches. [GitHub Actions 52198610407](https://github.com/pdurney93/Panzer-mission/actions/runs/52198610407) passed. A reduced-quality capture of Havel frames 259 and 384 exited normally with two valid PNGs. The full-quality shutdown issue persists on software Vulkan. Experimental alternate rendering paths were excluded after frame mismatches.
+
+## Optional engagement distances
+
+- [x] The new Long-range fire checkbox is off by default. Scenario authors can configure direct fire limits in metres. The operational survey, limits and test assumptions are described in [metric geometry](metric-prototype.md#long-range-fire-beta). Averages in the source provide context, not per-gun accuracy claims.
+- [x] The setup and reload test placed a target 18 sectors from a Sherman. Changing the target post by 25 m crossed its 1,200 m test limit. A broken gun could not fire. All six Standard long-range stress runs completed and re-executed every turn identically after restoring. Only Teltow was an automated victory. Long-range balance needs additional playtesting. Both default campaigns passed again.
+- [x] All 14 final browser regression suites at 6be3ef8 passed including both spotting, replay, stress and smoke profiles, desktop style switching and campaign progress. The offline APK test passed. The desktop archive and APK both matched 109 runtime files. [GitHub Actions 52199275116](https://github.com/pdurney93/Panzer-mission/actions/runs/52199275116) passed.

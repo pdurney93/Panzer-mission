@@ -53,8 +53,19 @@ In metric WEGO, Fire support also offers short advance and reverse orders.
 A delayed withdrawal takes priority over other orders. An HE spotting
 round precedes the rest of the salvo. Keep the observer in contact.
 
+In new metric WEGO games, Timed crossings lets two vehicles use the same
+lane at different times when their hulls have clearance. Long-range fire
+extends optics and measures deliberate gun range between actual positions.
+Both options are experimental. Leave them off for the tested campaign orders.
+
+The field panel lets vehicles with mixed racks prefer AP, HE or Auto.
+Supply replenishes the rack. A temporary weapon stoppage can carry over
+into the next minute. Resupply also services the gun. It does not replace
+injured crew.
+
 After a WEGO turn choose Save map in the replay list to download the
-player-side diagram. Open it in a browser to play or scrub offline. Save
+player-side diagram. Open it in a browser to play or scrub offline. Click
+a friendly unit to show its movement, or step between shots. Save
 log writes a JSON report. Keep diagnostic captures on your own machine.
 
 PLAYING V27
@@ -63,7 +74,7 @@ Choose Campaigns or Single missions, select a difficulty and pick a turn system.
 In WEGO, plot orders and press Enter to execute both sides together. In
 Sequential PG, issue individual actions and end your side's turn with Enter.
 
-Infantry can fire 2 hexes, recon cars 3, Shermans and Panzer IVs 4,
+In the default rules, infantry can fire 2 hexes, recon cars 3, Shermans and Panzer IVs 4,
 Panthers, Pershings and anti-tank weapons 5, and artillery 7 or 8.
 Scouts can spot for other units. Check the firing unit's line of fire.
 Older saves use the new ranges when resumed. Models shrink during

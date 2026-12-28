@@ -53,3 +53,31 @@ Arrivals, fire decisions and movement priority are still resolved in pulses.
 The calculation assumes heading along each straight segment. A parking
 position can still block an entire approach and mid-leg turns between moving
 hulls are approximate. The rule does not simulate individual soldier collisions.
+
+### Long-range fire (beta)
+
+Select **Long-range fire** during setup for a new metric WEGO operation
+with field rules and hybrid combat. The default retains the shorter
+engagements used by the original campaigns. A saved battle keeps its choice.
+
+The Army Operational Research Group's
+[Survey of Tank Warfare in Europe](https://lmharchive.ca/wp-content/uploads/2014/08/Survey-of-Tank-Warfare-in-Europe.pdf)
+reports mean engagement distances of 1,204 yards in open country and
+405 yards in close country in its section on ranges. Those are about
+1,101 m and 370 m. This sample covers D-Day to 12 August 1944. Terrain,
+spotting and lines of fire should lead to a distribution of distances.
+
+The game uses provisional, independently chosen limits between 450 and
+1,500 metres by weapon platform, plus wider observation sectors. These are
+playtest values. The survey does not establish per-weapon limits. Authors
+can supply a replacement `directFireMetres` map keyed by archetype.
+Deliberate fire checks horizontal distance between actual posts even when
+both shots would appear to cross the same number of sectors. AI planning
+uses the centre for a prospective destination. Actual execution checks
+the arrived post. Dispersion uses metric range. Close reactions, small
+arms and indirect batteries retain their previous sectors. A sight line,
+known target, functioning gun and ammunition are still required.
+
+Reproduce the six-operation save comparison with
+`IFC_LONG_RANGE=1 IFC_METRIC=1 python tests/field_stress.py`. For an
+equipment limit and saved preference check run `python tests/metric_orders.py`.

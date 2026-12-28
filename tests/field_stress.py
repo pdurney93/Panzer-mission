@@ -25,10 +25,12 @@ def expose_engine(route):
     route.fulfill(status=200, body=source, content_type="text/javascript")
 
 
-SIMULATE = """([id,difficulty,timed=false])=>{
+SIMULATE = """([id,difficulty,timed=false,longRange=false])=>{
     game.timedTraffic=timed;
+    game.longRange=longRange;
     const {as,U2,Ir}=simAPI;
     const e=game.createEngineForMission(as(id),difficulty);
+    if(longRange && !e.state.units.some(u=>u.directMetres))throw Error("No extended guns");
     if(timed && !e.ops.rules.timedTraffic) throw Error("Missing timed traffic");
     if(e.ops.rules.metricGeometry) {
       const probe={id:-1,method:"track",archetype:"pershing"};
@@ -83,7 +85,7 @@ if __name__ == "__main__":
         page.goto(f"http://127.0.0.1:{server.server_port}/?metricGeometry=" + os.getenv("IFC_METRIC", "0"))
         page.wait_for_function("window.simAPI && window.game", timeout=120000)
         for mission in MISSIONS:
-            result = page.evaluate(SIMULATE, [mission,os.getenv("IFC_DIFFICULTY","standard"), os.getenv("IFC_TIMED")=="1"])
+            result = page.evaluate(SIMULATE, [mission,os.getenv("IFC_DIFFICULTY","standard"), os.getenv("IFC_TIMED")=="1",os.getenv("IFC_LONG_RANGE")=="1"])
             assert result["status"] != "active", (mission, result)
             print(mission, result, flush=True)
         browser.close()

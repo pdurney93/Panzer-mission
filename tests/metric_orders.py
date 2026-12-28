@@ -17,6 +17,9 @@ def exercise(page, url):
     assert not traffic.is_checked()
     traffic.check()
     assert page.evaluate("game.timedTraffic")
+    extended=page.get_by_test_id("long-range")
+    assert not extended.is_checked()
+    extended.check()
     print(page.evaluate("""()=>{
       const dbg=__IRON_DEBUG__;
       dbg.startMission("havel-gate","standard");
@@ -24,12 +27,19 @@ def exercise(page, url):
       if(e.ops.rules.metricGeometry!==1) throw Error("Not metric by default");
       const vehicle=e.getAliveUnits(0).find(u=>u.cls==="tank" && e.ops.shiftPost(u,-8,true));
       const {id,post,facing,q,r}=vehicle;
+      const probe={...vehicle,q:0,r:0,post:null};
+      const far={q:18,r:0,post:null};
+      if(vehicle.directMetres!==1200 || e.inFireRange(probe,far) ||
+         !e.inFireRange(probe,{...far,post:{x:-1.5,z:0}}) ||
+         !e.inFireRange(probe,{q:16,r:0}) ||
+         e.inFireRange({...probe,parts:["gun"]},{q:1,r:0})) throw Error("Post range limits");
       const origin=e.ops.map.point(vehicle);
       game.selectUnit(id);
       if(game.plotShift(id,80).ok || !game.plotShift(id,-8).ok) throw Error("Reverse planning");
       if(vehicle.post!==post)throw Error("Planning moved actor");
       game.returnToTitle();
       if(!game.continueGame() || game.wegoOrders.get(id)?.shift!==-8) throw Error("Order not restored");
+      if(game.engine.getUnit(id).directMetres!==1200) throw Error("Direct range lost");
       if(!game.engine.ops.rules.timedTraffic) throw Error("Timing mode lost on load");
       if(!dbg.executeWego(true).ok)throw Error("Execution failed");
       const actor=game.engine.getUnit(id), end=game.engine.ops.map.point(actor);

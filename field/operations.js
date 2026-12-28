@@ -1,3 +1,4 @@
+import { directFireMetres } from "./data/engagement.js";
 import { checkBreech, firingDelay } from "./simulation/service.js";
 // Iron Front adapter. The kernels don't know about rendering or mission IDs.
 import { profiles, vehicleTonnes } from "./scale.js";
@@ -102,6 +103,14 @@ export class Operations {
         u.line ??= firingLine(u.team);
       }
       u.scatter = this.rules.dispersion * spacing(this.rules);
+      const reach=(this.rules.directFireMetres ?? directFireMetres)[u.archetype];
+      if(this.rules.metricGeometry && this.rules.longRange && Number.isFinite(reach) && reach>0) {
+        u.directMetres=reach;
+        u.sightSectors=u.cls==="recon" ? 15 : 11;
+      } else {
+        delete u.directMetres;
+        delete u.sightSectors;
+      }
       if (!u.post || u.post.tile !== key(u)) this.place(u);
       this.refresh(u);
     }

@@ -18046,7 +18046,7 @@ function uo(n, e, t, i, r, o = !1, exposure = 1, round) {
       (t === "forest" || t === "town") && (Ee -= 0.08),
       v === "flank" ? (Ee += 0.03) : v === "rear" ? (Ee += 0.06) : (Ee -= 0.02),
       e.immobilized && (Ee += 0.08),
-      (Ee *= aimFactor(u,n.scatter,p?1.6:1.25) * g * (n.parts?.includes("turret") ? .55 : 1)),
+      (Ee *= aimFactor(n.directMetres ? postRange(n,e)/metricSpacing : u,n.scatter,p?1.6:1.25) * g * (n.parts?.includes("turret") ? .55 : 1)),
       (P = er(Ee, 0.06, 0.95) * exposure));
   }
   let L = 0,
@@ -18126,7 +18126,7 @@ const Bf = 12,
 function jy(n, e, t, i, r) {
   const o = { q: t, r: i },
     l = ut(o, r);
-  if (l > n.getAttackRange(e) || e.ammo <= 0) return !1;
+  if (!n.inFireRange(e,r,o) || e.ammo <= 0) return !1;
   const u = n.getTileAt(t, i),
     h = n.getTileAt(r.q, r.r);
   if (!u || !h) return !1;
@@ -18389,7 +18389,7 @@ class Ir {
             ? { timeoutDefeatSummary: i.timeoutDefeatSummary }
             : {}),
         }),
-      i?.fieldRules && (this.state.field = newField(i.ruleProfile, metricMap ? {...i.fieldOverrides, area:4000, metricGeometry:1, ...(i.timedTraffic ? {timedTraffic:true} : {})} : i.fieldOverrides)),
+      i?.fieldRules && (this.state.field = newField(i.ruleProfile, metricMap ? {...i.fieldOverrides, area:4000, metricGeometry:1, ...(i.timedTraffic ? {timedTraffic:true} : {}), ...(i.longRange && i.turnMode==="wego" && i.combatModel!=="classic" ? {longRange:true} : {})} : i.fieldOverrides)),
       i?.combatModel === "classic" && (this.state.combatModel = "classic"),
       i?.turnMode === "wego" && (this.state.turnMode = "wego"),
       i?.crewSight && i.turnMode === "wego" && i.combatModel !== "classic" &&
@@ -18549,8 +18549,16 @@ class Ir {
   hasLineOfSight(e, t) {
     return this.lineClear(e, t);
   }
+  inFireRange(shooter,target,origin=shooter) {
+    const reach=this.getAttackRange(shooter);
+    if(!reach)return false;
+    if(!shooter.directMetres)return ut(origin,target)<=reach;
+    const from=origin.q===shooter.q && origin.r===shooter.r ? shooter : origin;
+    return postRange(from,target)<=shooter.directMetres;
+  }
   getAttackRange(e) {
     if (e.parts?.includes("gun") || (this.wegoSecond!=null && this.ops?.stoppage(e))) return 0;
+    if(e.directMetres)return Math.ceil(e.directMetres/metricSpacing);
     return D2(e, this.isHybrid ? "hybrid" : "classic");
   }
   getVisibleHexes(e) {
@@ -18613,7 +18621,7 @@ class Ir {
   }
   effectiveSpotting(e) {
     const t = ki[this.state.weather ?? "clear"].spottingPenalty;
-    return Math.max(1, e.spotting - t - Number(!!e.crew && !e.leader) - (e.parts?.includes("optics") ? 2 : 0));
+    return Math.max(1, (e.sightSectors??e.spotting) - t - Number(!!e.crew && !e.leader) - (e.parts?.includes("optics") ? 2 : 0));
   }
   movementAllowance(e) {
     const t = ki[this.state.weather ?? "clear"].vehicleMovePenalty;
@@ -19080,7 +19088,9 @@ class Ir {
       return "Unit is shaken and hunkering down (cannot initiate attack)";
     const o = ut(i, r),
       l = this.getAttackRange(i);
-    return o > l
+    if(i.directMetres && !this.inFireRange(i,r))
+      return `Out of range (${Math.ceil(postRange(i,r))}/${i.directMetres} m)`;
+    return !i.directMetres && o > l
       ? `Out of range (${o}/${l})`
       : this.lineClear(i, r)
         ? null
@@ -19217,7 +19227,7 @@ class Ir {
       h = this.fireEstimate(e, t, l.type, o, !1),
       p = ut(e, t),
       d =
-        p <= this.getAttackRange(t) &&
+        this.inFireRange(t,e) &&
         t.ammo > 0 &&
         this.lineClear(t, e) &&
         Gt(t) !== "broken";
@@ -19244,7 +19254,8 @@ class Ir {
         h.zone === "front" ? "Frontal" : h.zone === "flank" ? "Flank" : "Rear",
       N = [];
     if (
-      (h.round && N.push(h.round+" ammunition"),
+      (e.directMetres && N.push(Math.round(postRange(e,t))+" m · "+e.directMetres+" m limit"),
+      h.round && N.push(h.round+" ammunition"),
       h.directionalTarget
         ? N.push(
             `${D} armour ~${Math.round(h.armourMm)}mm vs pen ${Math.round(h.penMm)}mm — ${T}% pen / ${A}% hit`,
@@ -19638,7 +19649,7 @@ class Ir {
           r.strength <= 0 ||
           o.strength <= 0 ||
           r.ammo <= 0 ||
-          ut(r, o) > this.getAttackRange(r) ||
+          !this.inFireRange(r,o) ||
           (this.isHybrid && (Gt(r) === "broken" || Gt(r) === "shaken")) ||
           (b = this.applyStrike(r, o, !1, h).retreated);
       },
@@ -19649,7 +19660,7 @@ class Ir {
           o.strength <= 0 ||
           o.ammo <= 0 ||
           (this.isHybrid && (Gt(o) === "broken" || o.suppression >= 8)) ||
-          ut(o, r) > this.getAttackRange(o) ||
+          !this.inFireRange(o,r) ||
           !this.lineClear(o, r) ||
           (v = this.applyStrike(o, r, !1, h).retreated);
       };
@@ -19721,7 +19732,7 @@ class Ir {
       t.side === e.side ||
       e.ammo <= 0 ||
       !this.acquired(e, t) ||
-      ut(e, t) > this.getAttackRange(e) ||
+      !this.inFireRange(e,t) ||
       !this.lineClear(e, t)
       ? !1
       : Gt(e) !== "broken";
@@ -20155,7 +20166,7 @@ class Ir {
           A.strength <= 0 ||
           T.acted ||
           T.ammo <= 0 ||
-          ut(T, A) > this.getAttackRange(T) ||
+          !this.inFireRange(T,A) ||
           !this.lineClear(T, A) ||
           !this.acquired(T, A) ||
           (T.cls === "artillery" && T.movedThisTurn)
@@ -20181,7 +20192,7 @@ class Ir {
               T.strength <= 0 ||
               A.strength <= 0 ||
               T.ammo <= 0 ||
-              ut(T, A) > this.getAttackRange(T) ||
+              !this.inFireRange(T,A) ||
               (this.state.crewSight && !this.acquired(T, A)) ||
               !this.lineClear(T, A)
             )
@@ -20203,7 +20214,7 @@ class Ir {
               A.strength <= 0 ||
               T.strength <= 0 ||
               A.ammo <= 0 ||
-              ut(A, T) > this.getAttackRange(A) ||
+              !this.inFireRange(A,T) ||
               (this.state.crewSight && !this.acquired(A, T)) ||
               !this.lineClear(A, T)
             )
@@ -54845,7 +54856,7 @@ function EL(n, e, t, i, r) {
   const o = ut({ q: i, r }, t);
   if (
     o < 1 ||
-    o > n.getAttackRange(e) ||
+    !n.inFireRange(e,t,{q:i,r}) ||
     e.ammo <= 0 ||
     !n.canSideSeeUnit(e.side, t) ||
     !n.hasLineOfSight({ q: i, r }, t)
@@ -54946,7 +54957,7 @@ function eT(n, e) {
           g = Object.keys(m).filter((v) => {
             const b = n.getTile(v),
               _ = ut(b, d);
-            return _ <= n.getAttackRange(t) && _ >= 2;
+            return n.inFireRange(t,d,b) && _ >= 2;
           });
         if (g.length > 0) {
           g.sort((b, _) => ut(n.getTile(b), t) - ut(n.getTile(_), t));
@@ -55089,6 +55100,7 @@ function PL() {
       combatModel: t.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: t.turnMode === "sequential" ? "sequential" : "wego",
       crewSight: t.crewSight === true,
+      longRange: t.longRange === true,
       timedTraffic: t.timedTraffic === true,
       fieldRules: t.fieldRules !== false,
     };
@@ -64991,6 +65003,7 @@ class c8 {
       (this.combatModel = i.combatModel),
       (this.turnMode = i.turnMode),
       (this.crewSight = !!i.crewSight),
+      (this.longRange = i.longRange === true),
       (this.timedTraffic = i.timedTraffic === true),
       (this.fieldRules = i.fieldRules !== false),
       (this.campaignProgress = xy()),
@@ -65355,6 +65368,7 @@ class c8 {
       combatModel: this.combatModel,
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      longRange: this.longRange,
       timedTraffic: this.timedTraffic,
       fieldRules: this.fieldRules,
     });
@@ -65798,6 +65812,7 @@ class c8 {
       combatModel: this.combatModel,
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      longRange: this.longRange,
       timedTraffic: this.timedTraffic,
       fieldRules: this.fieldRules,
     });
@@ -66764,6 +66779,7 @@ class c8 {
         this.engine.state.combatModel === "classic" ? "classic" : "hybrid",
       turnMode: this.turnMode,
       crewSight: this.crewSight,
+      longRange: this.longRange,
       timedTraffic: this.timedTraffic,
       fieldRules: this.fieldRules,
       activeTurnMode: this.activeTurnMode,
@@ -68870,6 +68886,14 @@ function f8() {
                                   onChange:event=>{d.timedTraffic=event.target.checked; d.persistSettings(); d.refreshView();}
                                 }),"Timed crossings · share clear lanes between vehicles (beta)"]
                               }),
+                            metricMap && t.fieldRules && t.turnMode==="wego" && t.combatModel==="hybrid" &&
+                              M.jsxs("label", {
+                                className:"crew-sight-option",
+                                children:[M.jsx("input", {
+                                  type:"checkbox",checked:t.longRange,"data-testid":"long-range",
+                                  onChange:event=>{d.longRange=event.target.checked; d.persistSettings(); d.refreshView();}
+                                }),"Long-range fire · extended optics and gun ranges (beta)"]
+                              }),
                             t.turnMode === "wego" && t.combatModel === "hybrid" &&
                               M.jsxs("label", {
                                 className: "crew-sight-option",
@@ -69402,7 +69426,7 @@ function f8() {
                                         children: [
                                           M.jsx("span", { children: "Range" }),
                                           M.jsx("b", {
-                                            children: D2(
+                                            children: _.directMetres ? _.directMetres+" m" : D2(
                                               _,
                                               t.activeCombatModel,
                                             ),
