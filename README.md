@@ -4,7 +4,7 @@
 
 In **WEGO**, both sides plot their orders, then watch the next minute of battle unfold together. Prefer the classic *Panzer General* rhythm? Choose **Sequential PG** and take turns moving and fighting.
 
-Both modes cover 18 scenarios across five campaigns. The Western Front campaigns take you from the beaches of Normandy to the fight for Arnhem Bridge. I hope to add Russian campaigns on the Eastern Front and explore other theatres as the game grows.
+Both modes cover 18 scenarios across five campaigns. The Western Front campaigns take you from the beaches of Normandy to the fight for Arnhem Bridge. I hope to add Soviet campaigns on the Eastern Front and explore other theatres as the game grows.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
 
