@@ -1,7 +1,7 @@
 Iron Front Command
 Copyright 2027 Iron Front Command contributors
 
-Original project code is licensed under the Apache License, Version 2.0.
-The supplied v10 game and Kimi game-3d scaffold, assets/ bundle, third-party
-software and media are separately sourced. See CREDITS.md for scope,
-attribution and source links. This notice also appears in CREDITS.md.
+Original project code, including the original game code in the JavaScript
+bundle, is licensed under the Apache License, Version 2.0. Third-party
+components and media retain their own terms. See CREDITS.md for attribution
+and source links.

@@ -42,4 +42,4 @@ The maps are tactical interpretations of historical locations. Some units use st
 
 [Controls and play instructions](HOW-TO-RUN.txt) · [Version notes and technical guide](GAME-GUIDE.md) · [Project layout](GAME-GUIDE.md#project-layout) · [Offline rendering](docs/CINEMATIC_OFFLINE.md)
 
-Original project code is licensed under [Apache 2.0](LICENSE). The inherited v10 game, Kimi scaffold, bundled files in `assets/`, third-party libraries and media are excluded from that grant. See [licence scope and credits](CREDITS.md#licence-scope) and [NOTICE](NOTICE) before reusing or redistributing files.
+The original game code is licensed under [Apache 2.0](LICENSE). Third-party libraries, fonts, models and other media retain their own terms. See [credits and sources](CREDITS.md#licence-scope) and [NOTICE](NOTICE).
