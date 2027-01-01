@@ -1,6 +1,10 @@
 # Iron Front Command · v28
 
-A turn-based WWII game for Android and desktop browsers. Plot a shared minute of action in WEGO, or play one side at a time in Sequential PG. Both options use the same 18 scenarios and five campaigns.
+**Iron Front Command** is a turn-based WWII wargame for Android and desktop browsers. It’s a mash-up of two favourites from the era of 1990s PC wargaming, combining the simultaneous orders of *Combat Mission* with the hex maps and linked campaigns of *Panzer General*.
+
+In **WEGO**, both sides plot their orders, then watch the next minute of battle unfold together. Prefer the classic *Panzer General* rhythm? Choose **Sequential PG** and take turns moving and fighting.
+
+Both modes cover 18 scenarios across five campaigns. The Western Front campaigns take you from the beaches of Normandy to the fight for Arnhem Bridge. I hope to add Russian campaigns on the Eastern Front and explore other theatres as the game grows.
 
 ![Panzer IV H firing through the trees during turn two of Havel Gate](docs/panzer4-v19.jpg)
 
