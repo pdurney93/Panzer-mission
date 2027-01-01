@@ -2,6 +2,22 @@
 
 The original v10 game supplied the scenarios, rules, AI, audio, WEGO simulation, save data format, base rigs, replay system and UI. Its credits identify the Kimi game-3d scaffold, Three.js, Lucide and Mediabunny. The v11 build adds a continuous landscape, vehicle and soldier geometry, procedural vegetation, new materials, title screen and inspection camera. The menu illustration was generated for this edition with OpenAI ImageGen.
 
+## Licence scope
+
+Iron Front Command
+Copyright 2027 Iron Front Command contributors
+
+Original project code is licensed under the Apache License, Version 2.0.
+The supplied v10 game and Kimi game-3d scaffold, assets/ bundle, third-party
+software and media are separately sourced. See CREDITS.md for scope,
+attribution and source links. This notice also appears in CREDITS.md.
+
+The [Apache 2.0 licence](licenses/Apache-2.0.txt) covers the contributors' original code added from v11 onwards, including the field simulation and rendering modules, Android wrapper, launchers, development tools and tests. It applies only to original contributions where a file mixes sources.
+
+- The earliest repository snapshot (840116b) already contains a compiled v10 game. Its credits name the Kimi game-3d scaffold. No separate scaffold licence or original build sources were supplied in that snapshot. The project makes no Apache grant for the inherited game, scaffold or files in `assets/`. The JavaScript bundle has been modified for this project, including the UI, engine integration and static hosting.
+- Bundled libraries, fonts, models, textures, audio, images and other media retain their respective terms. This includes the meshes embedded in `field/kit.js`, the vendor directory and `field/mp4-muxer.js`. No general permission to reuse unlisted media is implied.
+- Mediabunny 1.66.8 is included under the [Mozilla Public License 2.0](licenses/Mediabunny-LICENSE.txt). Obtain its [corresponding source code](https://github.com/Vanilagy/mediabunny/tree/4a470008c6ec73c0ae614d7446e84374f78770ac) or [download the published package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz).
+
 ## Daylight and collision queries in v26
 
 - [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) from Poly Haven by Greg Zaal and Jarod Guest. CC0. The daylight dome and lighting probe use a 4096 × 2048 JPEG resized from the tone-mapped panorama.

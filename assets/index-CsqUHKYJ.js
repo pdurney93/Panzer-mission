@@ -1,3 +1,4 @@
+// Modified for Iron Front Command v28 to mount the game at the current static page path.
 import { infantryKit } from "../field/infantryKit.js";
 import { periodUnits } from "../field/theatre.js";
 import { periodRig, firefly } from "../field/periodVehicles.js";
@@ -71396,5 +71397,5 @@ const field = fieldKit({
 });
 const Menu = createMenu(ge, M);
 $R.createRoot(document.getElementById("root")).render(
-  M.jsx(ge.StrictMode, { children: M.jsx(wP, { children: M.jsx(p8, {}) }) }),
+  M.jsx(ge.StrictMode, { children: M.jsx(wP, { basename: window.location.pathname, children: M.jsx(p8, {}) }) }),
 );

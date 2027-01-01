@@ -58,7 +58,7 @@ def disk_origin(page, root=ROOT, origin=ORIGIN):
         if not url.startswith(origin_base):
             route.abort()
             return
-        rel = unquote(urlsplit(url).path).lstrip("/") or "index.html"
+        rel = unquote(urlsplit(url[len(origin_base):]).path).lstrip("/") or "index.html"
         target = (base / rel).resolve()
         if not str(target).startswith(str(base) + "/") or not target.is_file():
             route.fulfill(status=404, body=b"not found", content_type="text/plain")
@@ -365,8 +365,9 @@ def main():
         )
         try:
             page = browser.new_page(viewport={"width": 1280, "height": 720})
-            disk_origin(page)
-            exercise(page, ORIGIN)
+            mount = ORIGIN + "Panzer-mission/"
+            disk_origin(page, origin=mount)
+            exercise(page, mount)
         finally:
             browser.close()
 
