@@ -1,4 +1,5 @@
 // Modified for Iron Front Command v28 to mount the game at the current static page path.
+import { createGraphics, initialQuality, monitorGraphics, softwareRenderer } from "../field/graphics.js";
 import { infantryKit } from "../field/infantryKit.js";
 import { periodUnits } from "../field/theatre.js";
 import { periodRig, firefly } from "../field/periodVehicles.js";
@@ -50161,46 +50162,20 @@ function SL(n,daylight) {
 function vy(n, e, t, i, r, o) {
   (n.beginPath(), n.roundRect(e, t, i, r, o), n.fill());
 }
-function ML(n, e) {
-  // Desktop Cinematic multisamples its scene target. Keep the canvas
-  // single-sampled so switching to a lighter preset also drops MSAA.
-  const t = [
-    {
-      canvas: n,
-      antialias: handheld && e === "high",
-      preserveDrawingBuffer: !0,
-      powerPreference: "high-performance",
-    },
-    {
-      canvas: n,
-      antialias: handheld && e === "high",
-      preserveDrawingBuffer: !0,
-      powerPreference: "default",
-    },
-    {
-      canvas: n,
-      antialias: !1,
-      preserveDrawingBuffer: !0,
-      powerPreference: "low-power",
-    },
-  ];
-  let i = null;
-  for (const r of t)
-    try {
-      return new AO(r);
-    } catch (o) {
-      i = o;
-    }
-  throw i instanceof Error
-    ? i
-    : new Error("WebGL context could not be created");
+function ML(canvas, quality) {
+  // Desktop High applies multisampling to the scene target only.
+  return createGraphics(canvas, AO, handheld && quality === "high");
 }
 class k1 {
   constructor(e, t) {
-    ((this.canvas = e),
-      (this.renderer = ML(e, t)),
-      (this.softwareGL=this.isSoftwareRenderer()),
-      (this.display=displayBudget(innerWidth,innerHeight,devicePixelRatio,t,handheld,this.softwareGL)),
+    this.canvas = e;
+    this.renderer = ML(e, t);
+    this.graphics = window.__IRON_GRAPHICS__;
+    this.softwareGL = softwareRenderer(this.graphics.renderer);
+    t = initialQuality(t, this.graphics.renderer);
+    this.graphics.initialQuality = t;
+    console.info("Iron Front WebGL2", this.graphics);
+    ((this.display=displayBudget(innerWidth,innerHeight,devicePixelRatio,t,handheld,this.softwareGL)),
       this.renderer.setPixelRatio(this.display.ratio),
       this.renderer.setSize(window.innerWidth, window.innerHeight, !1),
       (this.renderer.outputColorSpace = zi),
@@ -50504,24 +50479,8 @@ class k1 {
       this.pathLine.geometry.setDrawRange(0, 0),
       (this.focusTarget = null),
       this.hideCinemaRouteLines());
-    const t = this.battlefieldRoot,
-      i = new Set(),
-      r = new Set(),
-      o = new Set();
-    (t.traverse((l) => {
-      if (l instanceof pf)
-        (r.add(l.material), l.material.map && o.add(l.material.map));
-      else if (l instanceof Tt || l instanceof wo || l instanceof bf) {
-        i.add(l.geometry);
-        for (const u of Array.isArray(l.material) ? l.material : [l.material])
-          r.add(u);
-      }
-      l instanceof Oi && l.dispose();
-    }),
-      i.forEach((l) => l.dispose()),
-      o.forEach((l) => l.dispose()),
-      r.forEach((l) => l.dispose()),
-      this.scene.remove(t),
+    this.releaseScene(this.battlefieldRoot);
+    (this.scene.remove(this.battlefieldRoot),
       (this.battlefieldRoot = new xt()),
       this.scene.add(this.battlefieldRoot),
       this.unitVisuals.clear(),
@@ -50531,7 +50490,6 @@ class k1 {
       this.wreckFirstSeen.clear(),
       (this.topCaps = {}),
       (this.tileTopRef = []),
-      this.battlefieldTextures.forEach((l) => l.dispose()),
       (this.battlefieldTextures = []),
       (this.wreckMaterial = null),
       (this.wegoOrderSignature = ""),
@@ -54596,15 +54554,21 @@ class k1 {
         (this.composer.setPixelRatio(this.renderer.getPixelRatio()),
         this.composer.setSize(e, t)));
   }
-  isSoftwareRenderer() {
-    const e = this.renderer.getContext(),
-      t = e.getExtension("WEBGL_debug_renderer_info"),
-      i = String(
-        t
-          ? e.getParameter(t.UNMASKED_RENDERER_WEBGL)
-          : e.getParameter(e.RENDERER),
-      );
-    return /SwiftShader|llvmpipe|Software/i.test(i);
+  restoreGraphics() {
+    const environment = SL(this.renderer);
+    this.envTarget = environment.target;
+    this.envDisposer = environment.dispose;
+    this.scene.environment = environment.target.texture;
+    if (this.qualityTier === "high") this.initPostProcessing("high");
+    this.resize(innerWidth, innerHeight);
+    this.sceneDirty = true;
+    this.render();
+  }
+  disposePostProcessing() {
+    if (!this.composer) return;
+    for (const pass of this.composer.passes) pass.dispose();
+    this.composer.dispose();
+    this.composer = this.optics = this.bloomPass = this.finish = null;
   }
   setQuality(e) {
     if(e==="low") {
@@ -54615,6 +54579,11 @@ class k1 {
       this.hemi.color.setHex(0xe2ecfa);
       this.hemi.groundColor.setHex(0xc3ab94);
       this.setWeather(this.weather??"clear");
+    }
+    if (e !== "high") this.disposePostProcessing();
+    if (e === "low" && this.sun.shadow.map) {
+      this.sun.shadow.map.dispose();
+      this.sun.shadow.map = null;
     }
     if (e === "high" && !this.composer) this.initPostProcessing(e);
     ((this.qualityTier = e),
@@ -54716,6 +54685,8 @@ class k1 {
     return {
       calls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
+      ...this.renderer.info.memory,
+      quality: this.qualityTier,
     };
   }
   screenPosition(e) {
@@ -54728,42 +54699,40 @@ class k1 {
       y: l.top + ((1 - o.y) * l.height) / 2,
     };
   }
-  dispose() {
-    this.disposeReflection?.();
-    (this.controls.removeEventListener("start", this.onUserCameraStart),
-      this.canvas.removeEventListener("pointerdown", this.onUserCameraStart),
-      this.canvas.removeEventListener("wheel", this.onUserCameraStart),
-      this.controls.dispose());
-    const e = new Set(),
-      t = new Set();
-    if (
-      (this.scene.traverse((i) => {
-        if (i instanceof Tt || i instanceof wo || i instanceof bf) {
-          e.add(i.geometry);
-          for (const r of Array.isArray(i.material) ? i.material : [i.material])
-            t.add(r);
-        }
-        (i instanceof Oi && i.dispose(), i instanceof pf && t.add(i.material));
-      }),
-      e.forEach((i) => i.dispose()),
-      t.forEach((i) => {
-        (i instanceof Wf && i.map?.dispose(), i.dispose());
-      }),
-      this.battlefieldTextures.forEach((i) => i.dispose()),
-      (this.battlefieldTextures = []),
-      this.composer)
-    ) {
-      for (const i of this.composer.passes) i.dispose();
-      (this.composer.renderTarget1.dispose(),
-        this.composer.renderTarget2.dispose(),
-        (this.composer = null));
+  releaseScene(root) {
+    const resources = new Set(this.battlefieldTextures);
+    function collectResources(object) {
+      if (object.isInstancedMesh) resources.add(object);
+      if (object.geometry && !object.isSprite) resources.add(object.geometry);
+      if (object.isSprite && object.material.map) resources.add(object.material.map);
+      if (Array.isArray(object.material)) {
+        for (const material of object.material) resources.add(material);
+      } else if (object.material) resources.add(object.material);
     }
-    (this.daylightProbe?.dispose(),this.envDisposer?.(),
-      this.smokeLayer.dispose(),
-      this.fireLayer.dispose(),
-      this.scorchLayer.dispose(),
-      this.textureLib.dispose(),
-      this.renderer.dispose());
+    root.traverse(collectResources);
+    for (const resource of resources) resource.dispose();
+  }
+  releaseGraphics() {
+    // Drop Three's disposal listeners while the old context is still lost.
+    // CPU geometry, images and object identities survive for the next upload.
+    this.disposeReflection?.();
+    this.releaseScene(this.scene);
+    this.disposePostProcessing();
+    this.sun.shadow.dispose();
+    this.sun.shadow.map = null;
+    this.daylightProbe?.dispose();
+    this.daylightProbe = null;
+    this.envDisposer?.();
+    this.textureLib.dispose();
+  }
+  dispose() {
+    this.controls.removeEventListener("start", this.onUserCameraStart);
+    this.canvas.removeEventListener("pointerdown", this.onUserCameraStart);
+    this.canvas.removeEventListener("wheel", this.onUserCameraStart);
+    this.controls.dispose();
+    this.releaseGraphics();
+    this.battlefieldTextures = [];
+    this.renderer.dispose();
   }
 }
 function TL(n, e) {
@@ -55008,7 +54977,7 @@ function by(n, e, t) {
 function PL() {
   const n = {
     muted: !1,
-    quality: handheld ? "low" : "high",
+    quality: handheld ? "low" : null,
     autoCinema: !0,
     autoTurnReview: !0,
     combatModel: "hybrid",
@@ -64948,8 +64917,8 @@ class c8 {
       (this.view.illustrated = !!i.illustrated),
       (this.view.acrylic = !!i.acrylic),
       (this.view.fieldSize = !!i.fieldSize),
-      (this.software = this.view.isSoftwareRenderer()) &&
-        ((this.quality = "low"), this.view.setQuality("low")),
+      (this.software = this.view.softwareGL),
+      (this.quality = this.view.qualityTier),
       this.beginTurnRecording(),
       (this.input = new gD(e)),
       (this.hasSaved = iT()),
@@ -65008,6 +64977,7 @@ class c8 {
             (window.__GAME_READY__ = !0));
         },
       })),
+      this.cleanup.push(monitorGraphics(this)),
       this.loop.start(),
       this.bindEvents(),
       this.refreshView(),
@@ -68327,6 +68297,7 @@ function f8() {
       });
       e.current = he;
     } catch (he) {
+      console.error("Iron Front startup failed", he);
       p(he instanceof Error ? he.message : "WebGL could not be initialised");
     }
     return () => {
@@ -68349,7 +68320,7 @@ function f8() {
               M.jsx("h1", { children: "WebGL is unavailable" }),
               M.jsx("p", {
                 children:
-                  "This 3D battlefield needs WebGL2. Enable hardware acceleration or try a current browser.",
+                  "The browser could not start the 3D battlefield. Check tests/webgl2.html on this server. On Linux, use the window opened by python3 start-local.py.",
               }),
               M.jsx("small", { children: h }),
             ],

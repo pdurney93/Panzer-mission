@@ -204,6 +204,8 @@ Performance graphics are the default on touch-first devices. Switch to High in P
 
 Saves use browser storage. To keep using an existing save, use the same browser profile, hostname and port. If v10 is running on port 8765, stop its launcher before starting this edition.
 
+On Linux, use the window the launcher opens. When it detects mismatched NVIDIA driver versions, it uses a separate Firefox profile with Mesa and keeps that profile for later launches. See [Linux graphics in HOW-TO-RUN.txt](HOW-TO-RUN.txt) for browser selection, software rendering and the independent WebGL2 check.
+
 ## First operation
 
 Choose **Campaigns → Western Shield → Havel Gate → Begin operation**. Click a highlighted hex to plot a move. In WEGO, each unit holds by default until you give it orders. Press **Enter** to execute the turn.

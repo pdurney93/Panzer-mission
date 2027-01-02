@@ -81,10 +81,11 @@ export function fieldKit({
     const img = photo(name),
       tex = new Texture();
     tex.wrapS = tex.wrapT = Repeat;
-    tex.anisotropy = handheld ? 2 : Math.min(8,view.renderer.capabilities.getMaxAnisotropy());
+    const compactTextures = handheld || view.softwareGL;
+    tex.anisotropy = Math.min(compactTextures ? 2 : 8, view.renderer.capabilities.getMaxAnisotropy());
     if (!linear) tex.colorSpace = sRGB;
-    const upload = () => {
-      if (handheld && img.naturalWidth > 1536) {
+    function upload() {
+      if (compactTextures && img.naturalWidth > 1536) {
         const reduced = document.createElement("canvas");
         reduced.width = 1536;
         reduced.height = Math.round(
@@ -97,7 +98,7 @@ export function fieldKit({
       } else tex.image = img;
       tex.needsUpdate = true;
       view.sceneDirty = true;
-    };
+    }
     if (img.complete && img.naturalWidth) upload();
     else img.addEventListener("load", upload, { once: true });
     tex.userData.pending = img;
@@ -251,7 +252,7 @@ export function fieldKit({
     v.sky.scale.x = -1;
     v.sky.rotation.y = 2.4;
     v.sky.renderOrder = -20;
-    const N = handheld ? 1536 : 3072,
+    const N = handheld || v.softwareGL ? 1536 : 3072,
       ctx = canvas(N);
     ctx.fillStyle = "#00ff00";
     ctx.fillRect(0, 0, N, N);

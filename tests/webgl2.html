@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Independent WebGL2 check</title>
+<pre id="output"></pre>
+<script>
+"use strict";
+function checkWebGL2(options) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 16;
+  const result = { requested: options, errors: [] };
+  function recordError(event) {
+    result.errors.push(event.statusMessage || "Context creation failed");
+  }
+  canvas.addEventListener("webglcontextcreationerror", recordError);
+  try {
+    const gl = canvas.getContext("webgl2", options);
+    if (gl) {
+      const debug = gl.getExtension("WEBGL_debug_renderer_info");
+      result.renderer = gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+      result.version = gl.getParameter(gl.VERSION);
+      result.actual = gl.getContextAttributes();
+      const pixel = new Uint8Array(4);
+      gl.clearColor(0, 1, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      result.green = pixel.join() === "0,255,0,255";
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  } catch (error) {
+    result.errors.push(error.message);
+  }
+  return result;
+}
+const results = [
+  checkWebGL2({}),
+  checkWebGL2({preserveDrawingBuffer: false, antialias: false, powerPreference: "default"}),
+  checkWebGL2({preserveDrawingBuffer: true, antialias: false, powerPreference: "high-performance"})
+];
+document.getElementById("output").textContent = JSON.stringify(results, null, 2);
+console.log(results);
+</script>

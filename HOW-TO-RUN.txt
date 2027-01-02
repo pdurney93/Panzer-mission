@@ -41,6 +41,28 @@ In Desktop High, choose Visual style to switch between Natural and Acrylic.
 Both modes generate the terrain and structures locally for every map.
 Mobile starts in Performance. High is available in Preferences.
 
+LINUX GRAPHICS
+--------------
+Use the window opened by python3 start-local.py. If the loaded NVIDIA module
+and installed GLX library differ, the launcher opens Firefox with Mesa on an
+accessible Intel GPU, or software rendering if there is no Intel device.
+These settings apply only to that Firefox process. After a reboot brings the
+driver versions into sync, the launcher stops overriding graphics settings.
+
+The compatibility window keeps its own saves in the Firefox profile under
+~/.local/share/iron-front-command/firefox (or $XDG_DATA_HOME). The launcher
+keeps using this profile on later runs. Your regular browser's saves stay
+in its original profile. Use the same port and profile to continue a game.
+
+Close the game Firefox windows and stop the launcher before changing modes.
+python3 start-local.py --graphics default   opens your regular default browser
+python3 start-local.py --graphics intel     requests Mesa on Intel
+python3 start-local.py --graphics software  requests Mesa software rendering
+
+For a standalone graphics check, open /tests/webgl2.html at the local server
+address. A working configuration reports "green" as true. In the game console,
+window.__IRON_GRAPHICS__ shows context attempts, renderer and recovery counts.
+
 PLANNING AT SCALE
 -----------------
 On desktop with metric maps, Pause > Preferences > Planning models toggles

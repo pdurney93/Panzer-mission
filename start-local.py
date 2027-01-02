@@ -5,7 +5,11 @@ import functools
 import http.server
 import os
 from pathlib import Path
+import shutil
 import socketserver
+import subprocess
+import sys
+import sysconfig
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
@@ -114,10 +118,70 @@ class _BoundedReader:
         self.fileobj.close()
 
 
+def nvidia_mismatch():
+    """Compare the running Linux module with the GLX library, not modinfo on disk."""
+    try:
+        running = Path('/sys/module/nvidia/version').read_text().strip()
+        multiarch = sysconfig.get_config_var('MULTIARCH') or ''
+        glx = Path('/usr/lib') / multiarch / 'libGLX_nvidia.so.0'
+        library = glx.resolve(strict=True).name.partition('libGLX_nvidia.so.')[2]
+        if library.count('.') >= 2 and running != library:
+            return f'NVIDIA module {running} and GLX library {library} differ'
+    except OSError:
+        pass
+    return None
+
+
+def intel_device():
+    for node in Path('/sys/class/drm').glob('renderD*'):
+        device = node / 'device'
+        if (device / 'driver').resolve().name in ('i915', 'xe') and os.access(
+                Path('/dev/dri') / node.name, os.R_OK | os.W_OK):
+            return 'pci-' + device.resolve().name.replace(':', '_').replace('.', '_')
+    return None
+
+
+def launch_game(url, graphics):
+    if not sys.platform.startswith('linux') or graphics == 'default':
+        return webbrowser.open(url)
+
+    data = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
+    profile = data / 'iron-front-command' / 'firefox'
+    mismatch = nvidia_mismatch()
+    # Keep the same localStorage after the driver update takes effect.
+    if graphics == 'auto' and not mismatch and not profile.is_dir():
+        return webbrowser.open(url)
+
+    firefox = shutil.which('firefox')
+    mesa = Path('/usr/share/glvnd/egl_vendor.d/50_mesa.json')
+    env = os.environ.copy()
+    if mismatch:
+        print(f'{mismatch}. A reboot normally completes the driver update.')
+    if not firefox or (not mesa.is_file() and (mismatch or graphics != 'auto')):
+        print('Firefox or Mesa is unavailable. Opening the default browser.')
+        return webbrowser.open(url)
+    if graphics != 'auto' or mismatch:
+        env.update(__GLX_VENDOR_LIBRARY_NAME='mesa',
+                   __EGL_VENDOR_LIBRARY_FILENAMES=str(mesa))
+        intel = intel_device()
+        if graphics != 'software' and intel:
+            env['DRI_PRIME'] = intel
+            print(f'Using Mesa on Intel ({intel}) for this game window.')
+        else:
+            env['LIBGL_ALWAYS_SOFTWARE'] = '1'
+            print('Using Mesa software rendering for this game window.')
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+    print(f'Firefox game profile (separate saves): {profile}')
+    subprocess.Popen([firefox, '-profile', str(profile), '-new-window', url],
+                     env=env, start_new_session=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description='Serve Iron Front Command locally.')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--no-browser', action='store_true')
+    parser.add_argument('--graphics', choices=('auto', 'default', 'intel', 'software'),
+                        default='auto', help='Linux graphics route for the game browser')
     args = parser.parse_args()
     os.chdir(ROOT)
 
@@ -132,7 +196,7 @@ def main():
     print(f'Iron Front Command is running at {url}')
     print('Keep this window open while playing. Press Ctrl+C to stop.')
     if not args.no_browser:
-        webbrowser.open(url)
+        launch_game(url, args.graphics)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
